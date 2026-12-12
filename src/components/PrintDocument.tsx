@@ -846,7 +846,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           <div className="text-right">
             <div className="font-bold text-slate-900">المملكة المغربية</div>
             <div className="font-semibold">
-              وزارة التربية الوطنية والتعليم الأولي والرياضة
+              وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل
             </div>
             <div>الأكاديمية الجهوية: {c.academie || DOTS}</div>
             <div>{c.direction || 'المديرية الإقليمية: ' + DOTS}</div>
@@ -862,7 +862,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           <div className="text-left ltr-inline">
             <div className="font-bold text-slate-900">Royaume du Maroc</div>
             <div className="font-semibold">Ministère de l&apos;Éducation Nationale,</div>
-            <div>du Préscolaire et des Sports</div>
+            <div>du Préscolaire, de la Formation Professionnelle et de la Qualification</div>
             <div>{c.directionFR}</div>
           </div>
         </div>
