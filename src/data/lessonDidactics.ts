@@ -9,6 +9,11 @@
  * النصوص قابلة للتعديل من طرف الأستاذ في بطاقة التحضير؛ هذه قيم أولية مقترحة.
  */
 
+import { DIDACTICS_1BSE } from './didactics/didactics_1bse';
+import { DIDACTICS_2BSE_S2 } from './didactics/didactics_2bse';
+import { DIDACTICS_LSH } from './didactics/didactics_lsh';
+import { DIDACTICS_TCS } from './didactics/didactics_tcs';
+
 export interface LessonDidactics {
   /** المكتسبات القبلية الضرورية */
   prerequisites: string[];
@@ -22,7 +27,7 @@ export interface LessonDidactics {
   remediation: string[];
 }
 
-export const LESSON_DIDACTICS: Record<string, LessonDidactics> = {
+const DIDACTICS_2BSE_S1: Record<string, LessonDidactics> = {
   // ───────────── الثانية باكالوريا علوم تجريبية — الأسدس الأول ─────────────
   '2BSE_S1|L1': {
     prerequisites: [
@@ -227,6 +232,14 @@ export const LESSON_DIDACTICS: Record<string, LessonDidactics> = {
       'أنشطة GeoGebra لربط العمليات العقدية بالتحويلات الهندسية',
     ],
   },
+};
+
+export const LESSON_DIDACTICS: Record<string, LessonDidactics> = {
+  ...DIDACTICS_TCS,
+  ...DIDACTICS_LSH,
+  ...DIDACTICS_1BSE,
+  ...DIDACTICS_2BSE_S1,
+  ...DIDACTICS_2BSE_S2,
 };
 
 export function getLessonDidactics(levelKey: string, chapterId: string): LessonDidactics | null {
