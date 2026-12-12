@@ -1,0 +1,1566 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookCheck,
+  CalendarDays,
+  CalendarRange,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  Download,
+  FileCode2,
+  Plus,
+  Radio,
+  RotateCcw,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { getEventName, type BuiltCurriculum } from '../data/curricula';
+import type {
+  FreeSessionEntry,
+  IndexedItem,
+  LangMode,
+  LogStatus,
+  SemesterState,
+} from '../types';
+import {
+  autoPickItemsForHours,
+  computeClassSlots,
+  computeProgress,
+  DAYS_AR,
+  detectClassSessionsOnDate,
+  findNextScheduledClassSession,
+  formatDateFR,
+  getLogEntry,
+  getPendingHomeworkReminder,
+  isHoliday,
+  isItemCompleted,
+  isoDate,
+  parseIsoDate,
+  pickAutoActiveSession,
+  suggestedEvalDate,
+  suggestedItemDate,
+} from '../utils/schedule';
+import { detectAllSavedLevelsDaySessions } from '../utils/storage';
+import {
+  buildSessionLessonLatex,
+  type SessionLatexSource,
+} from '../utils/sessionLatex';
+import { MathText } from './MathText';
+
+interface TodayViewProps {
+  state: SemesterState;
+  curriculum: BuiltCurriculum;
+  activeClassId: string;
+  setActiveClassId: (id: string) => void;
+  activeDate: string;
+  setActiveDate: (d: string) => void;
+  langMode: LangMode;
+  onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
+  onSwitchToLevelClass?: (targetLevelKey: string, targetClassId: string) => void;
+  onToast: (msg: string) => void;
+  onOpenWeeklyReport?: () => void;
+}
+
+const FREE_KINDS: FreeSessionEntry['kind'][] = [
+  'تمارين ودعم',
+  'تحضير للوطني',
+  'نشاط TICE',
+  'تعويض حصة',
+  'تغيب / تعليق',
+];
+
+export const TodayView: React.FC<TodayViewProps> = ({
+  state,
+  curriculum,
+  activeClassId,
+  setActiveClassId,
+  activeDate,
+  setActiveDate,
+  langMode,
+  onUpdateState,
+  onSwitchToLevelClass,
+  onToast,
+  onOpenWeeklyReport,
+}) => {
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [selectedItems, setSelectedItems] = useState<Record<string, LogStatus>>({});
+  const [selectedEvals, setSelectedEvals] = useState<Record<string, boolean>>({});
+  const [exerciseNote, setExerciseNote] = useState('');
+  const [homeworkNote, setHomeworkNote] = useState('');
+  const [showFreeForm, setShowFreeForm] = useState(false);
+  const [freeKind, setFreeKind] = useState<FreeSessionEntry['kind']>('تمارين ودعم');
+  const [freeChapter, setFreeChapter] = useState(curriculum.chapters[0]?.id || '');
+  const [freeDuration, setFreeDuration] = useState(1);
+  const [freeTitle, setFreeTitle] = useState('');
+  const [freeHw, setFreeHw] = useState('');
+  const [showLatexModal, setShowLatexModal] = useState(false);
+  const [latexLang, setLatexLang] = useState<LangMode>(langMode);
+  const [latexSource, setLatexSource] = useState<SessionLatexSource>('auto');
+
+  // Refresh live session clock every 60 seconds
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const nowDate = useMemo(() => new Date(nowTick), [nowTick]);
+
+  const classSlots = useMemo(
+    () => computeClassSlots(state, activeClassId),
+    [state, activeClassId]
+  );
+
+  // Automatic session detection for active class and across all saved levels on activeDate
+  const activeClassDaySessions = useMemo(
+    () => detectClassSessionsOnDate(state, activeClassId, activeDate, nowDate, classSlots),
+    [state, activeClassId, activeDate, nowDate, classSlots]
+  );
+
+  const detectedSessionHours = useMemo(
+    () => activeClassDaySessions.reduce((acc, s) => acc + s.durationHours, 0),
+    [activeClassDaySessions]
+  );
+
+  const [sessionHours, setSessionHours] = useState<number>(() =>
+    detectedSessionHours > 0 ? detectedSessionHours : 1
+  );
+
+  useEffect(() => {
+    const autoDur = detectedSessionHours > 0 ? detectedSessionHours : 1;
+    setSessionHours(autoDur);
+    setFreeDuration(Math.min(4, Math.max(1, autoDur)));
+    setSelectedItems({});
+  }, [activeClassId, activeDate, detectedSessionHours]);
+
+  const allDaySessions = useMemo(
+    () => detectAllSavedLevelsDaySessions(activeDate, state, nowDate),
+    [activeDate, state, nowDate]
+  );
+
+  const totalDayHours = useMemo(
+    () => allDaySessions.reduce((acc, m) => acc + m.session.durationHours, 0),
+    [allDaySessions]
+  );
+
+  const nextScheduledSession = useMemo(
+    () => findNextScheduledClassSession(state, activeClassId, activeDate),
+    [state, activeClassId, activeDate]
+  );
+
+  const shiftActiveDate = (deltaDays: number) => {
+    const d = parseIsoDate(activeDate);
+    d.setDate(d.getDate() + deltaDays);
+    setActiveDate(isoDate(d));
+  };
+
+  const dayOfWeek = DAYS_AR[parseIsoDate(activeDate).getDay()];
+  const holidayFlag = isHoliday(state, activeDate);
+
+  const pendingItems = useMemo(
+    () =>
+      curriculum.items.filter(
+        (it) => !isItemCompleted(getLogEntry(state, activeClassId, it.id))
+      ),
+    [curriculum.items, state, activeClassId]
+  );
+
+  const { dueItems, lateItems, upcomingItems, dueEvals, isAutoFilledByHours } = useMemo(() => {
+    const due: IndexedItem[] = [];
+    const late: IndexedItem[] = [];
+    const upcoming: IndexedItem[] = [];
+
+    pendingItems.forEach((it) => {
+      const sug = suggestedItemDate(state, curriculum, activeClassId, it, classSlots);
+      if (sug === activeDate) due.push(it);
+      else if (sug && sug < activeDate) late.push(it);
+      else upcoming.push(it);
+    });
+
+    let autoFilled = false;
+    let finalDue = due;
+    let finalUpcoming = upcoming;
+
+    // If a timetable session is detected on this date but no items match exact week1 pacing,
+    // automatically propose pending items matching the detected session hours.
+    if (finalDue.length === 0 && detectedSessionHours > 0 && pendingItems.length > 0) {
+      const autoPicked = autoPickItemsForHours(pendingItems, sessionHours);
+      const pickedIds = new Set(autoPicked.map((x) => x.id));
+      finalDue = autoPicked;
+      finalUpcoming = pendingItems.filter((it) => !pickedIds.has(it.id));
+      autoFilled = true;
+    }
+
+    const evs = Object.keys(curriculum.evUnit).filter((k) => {
+      const logged = state.ev[`${activeClassId}|${k}`]?.date;
+      if (logged) return false;
+      return suggestedEvalDate(state, curriculum, activeClassId, k, classSlots) === activeDate;
+    });
+
+    return {
+      dueItems: finalDue,
+      lateItems: late,
+      upcomingItems: finalUpcoming.slice(0, 4),
+      dueEvals: evs,
+      isAutoFilledByHours: autoFilled,
+    };
+  }, [
+    pendingItems,
+    state,
+    curriculum,
+    activeClassId,
+    activeDate,
+    classSlots,
+    detectedSessionHours,
+    sessionHours,
+  ]);
+
+  const doneToday = useMemo(
+    () =>
+      curriculum.items.filter(
+        (it) => getLogEntry(state, activeClassId, it.id).date === activeDate
+      ),
+    [curriculum.items, state, activeClassId, activeDate]
+  );
+
+  const freeSessionsToday = useMemo(
+    () =>
+      state.freeSessions.filter(
+        (fs) => fs.classId === activeClassId && fs.date === activeDate
+      ),
+    [state.freeSessions, activeClassId, activeDate]
+  );
+
+  const homeworkReminders = useMemo(
+    () => getPendingHomeworkReminder(state, curriculum, activeClassId, activeDate),
+    [state, curriculum, activeClassId, activeDate]
+  );
+
+  // Sync default selections when due items change
+  const getItemChoice = (itemId: string, isDue: boolean): LogStatus | null => {
+    if (itemId in selectedItems) return selectedItems[itemId] || null;
+    return isDue ? 'done' : null;
+  };
+
+  const selectedDraftHours = useMemo(() => {
+    const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
+    const seen = new Set<string>();
+    let total = 0;
+    candidateItems.forEach((it) => {
+      if (seen.has(it.id)) return;
+      seen.add(it.id);
+      const isDue = dueItems.some((d) => d.id === it.id);
+      const status =
+        it.id in selectedItems ? selectedItems[it.id] || null : isDue ? 'done' : null;
+      if (status === 'done') total += it.hours;
+      else if (status === 'in_progress') total += it.hours * 0.5;
+    });
+    return total;
+  }, [dueItems, lateItems, upcomingItems, selectedItems]);
+
+  const handleAutoDetectNow = () => {
+    const now = new Date();
+    setNowTick(now.getTime());
+    const todayIso = isoDate(now);
+    setActiveDate(todayIso);
+
+    const todayMatches = detectAllSavedLevelsDaySessions(todayIso, state, now);
+    if (!todayMatches.length) {
+      onToast(`لا توجد حصص مبرمجة اليوم (${DAYS_AR[now.getDay()]})`);
+      return;
+    }
+
+    const best = pickAutoActiveSession(todayMatches.map((m) => m.session));
+    const chosenMatch =
+      todayMatches.find(
+        (m) =>
+          m.session.classId === best?.classId &&
+          m.session.startH === best?.startH &&
+          m.session.className === best?.className
+      ) || todayMatches[0];
+
+    if (onSwitchToLevelClass) {
+      onSwitchToLevelClass(chosenMatch.levelKey, chosenMatch.session.classId);
+    } else {
+      setActiveClassId(chosenMatch.session.classId);
+    }
+
+    const statusText =
+      chosenMatch.session.status === 'live'
+        ? 'الحصة الجارية الآن'
+        : chosenMatch.session.status === 'upcoming'
+          ? 'الحصة القادمة اليوم'
+          : 'حصة اليوم';
+    onToast(
+      `تم التعرف آلياً على ${statusText}: ${chosenMatch.session.className} (${chosenMatch.session.rangeLabel} · ${chosenMatch.session.durationHours} س)`
+    );
+  };
+
+  const handleAutoFitBySessionHours = () => {
+    const picked = autoPickItemsForHours(pendingItems, sessionHours);
+    if (!picked.length) {
+      onToast('لا توجد فقرات متبقية للاختيار الآلي');
+      return;
+    }
+    const pickedIds = new Set(picked.map((x) => x.id));
+    const next: Record<string, LogStatus> = {};
+    const allVisible = [...dueItems, ...lateItems, ...upcomingItems];
+    allVisible.forEach((it) => {
+      next[it.id] = (pickedIds.has(it.id) ? 'done' : '') as LogStatus;
+    });
+    picked.forEach((it) => {
+      next[it.id] = 'done';
+    });
+    setSelectedItems(next);
+    onToast(`تم تحديد ${picked.length} فقرات بما يوافق مدة الحصة (${sessionHours} س)`);
+  };
+
+  const toggleItem = (itemId: string, isDue: boolean) => {
+    const cur = getItemChoice(itemId, isDue);
+    setSelectedItems((prev) => {
+      const next = { ...prev };
+      if (!cur) next[itemId] = 'done';
+      else if (cur === 'done') next[itemId] = 'in_progress';
+      else next[itemId] = '' as unknown as LogStatus;
+      return next;
+    });
+  };
+
+  const setItemStatusExplicit = (itemId: string, status: LogStatus | null) => {
+    setSelectedItems((prev) => ({
+      ...prev,
+      [itemId]: (status ?? '') as LogStatus,
+    }));
+  };
+
+  const sessionLatexResult = useMemo(() => {
+    if (!showLatexModal) return null;
+    const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
+    const draftSelectedItems: IndexedItem[] = [];
+    const draftStatusById: Record<string, LogStatus> = {};
+    candidateItems.forEach((it) => {
+      const isDue = dueItems.some((d) => d.id === it.id);
+      const status =
+        it.id in selectedItems
+          ? selectedItems[it.id] || null
+          : isDue
+            ? 'done'
+            : null;
+      if (status === 'done' || status === 'in_progress') {
+        draftSelectedItems.push(it);
+        draftStatusById[it.id] = status;
+      }
+    });
+
+    return buildSessionLessonLatex({
+      state,
+      curriculum,
+      activeClassId,
+      activeDate,
+      exportLang: latexLang,
+      sourceMode: latexSource,
+      draftSelectedItems,
+      draftStatusById,
+      draftExercises: exerciseNote,
+      draftHomework: homeworkNote,
+      freeSessionsToday,
+    });
+  }, [
+    showLatexModal,
+    state,
+    curriculum,
+    activeClassId,
+    activeDate,
+    latexLang,
+    latexSource,
+    dueItems,
+    lateItems,
+    upcomingItems,
+    selectedItems,
+    exerciseNote,
+    homeworkNote,
+    freeSessionsToday,
+  ]);
+
+  useEffect(() => {
+    if (!showLatexModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLatexModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLatexModal]);
+
+  const handleDownloadSessionTex = () => {
+    if (!sessionLatexResult) return;
+    const blob = new Blob([sessionLatexResult.tex], {
+      type: 'application/x-tex;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = sessionLatexResult.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onToast(`تم تنزيل ملف ${sessionLatexResult.filename}`);
+  };
+
+  const handleCopySessionTex = async () => {
+    if (!sessionLatexResult) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(sessionLatexResult.tex);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = sessionLatexResult.tex;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      onToast('تم نسخ كود LaTeX (AMS) إلى الحافظة');
+    } catch {
+      onToast('تعذر النسخ التلقائي — يمكنك التحديد والنسخ من مربع المعاينة');
+    }
+  };
+
+  const handleConfirmSession = () => {
+    const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
+    const seen = new Set<string>();
+    const picked: Array<{ id: string; status: LogStatus; weightHours: number }> = [];
+
+    candidateItems.forEach((it) => {
+      if (seen.has(it.id)) return;
+      seen.add(it.id);
+      const isDue = dueItems.some((d) => d.id === it.id);
+      const status = getItemChoice(it.id, isDue);
+      if (status === 'done' || status === 'in_progress') {
+        picked.push({
+          id: it.id,
+          status,
+          weightHours: status === 'in_progress' ? Math.max(0.25, it.hours * 0.5) : Math.max(0.25, it.hours),
+        });
+      }
+    });
+
+    const pickedEvals = dueEvals.filter((k) =>
+      k in selectedEvals ? selectedEvals[k] : true
+    );
+
+    if (!picked.length && !pickedEvals.length) {
+      onToast('حدد عنصرا واحدا على الأقل أو موعد تقويم قبل التأكيد');
+      return;
+    }
+
+    const totalWeight = picked.reduce((acc, p) => acc + p.weightHours, 0) || 1;
+
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      picked.forEach((p, idx) => {
+        const key = `${activeClassId}|${p.id}`;
+        const existing = nextReal[key] || {};
+        const isLast = idx === picked.length - 1;
+        const proportionalHours = Number(
+          ((sessionHours * p.weightHours) / totalWeight).toFixed(2)
+        );
+        nextReal[key] = {
+          ...existing,
+          date: activeDate,
+          status: p.status,
+          actualHours: proportionalHours,
+          note:
+            isLast && exerciseNote.trim()
+              ? [existing.note, exerciseNote.trim()].filter(Boolean).join(' — ')
+              : existing.note,
+          homework:
+            isLast && homeworkNote.trim()
+              ? [existing.homework, homeworkNote.trim()].filter(Boolean).join(' — ')
+              : existing.homework,
+        };
+      });
+
+      const nextEv = { ...prev.ev };
+      pickedEvals.forEach((ek) => {
+        const key = `${activeClassId}|${ek}`;
+        nextEv[key] = { ...(nextEv[key] || {}), date: activeDate };
+      });
+
+      return { ...prev, real: nextReal, ev: nextEv };
+    });
+
+    setSelectedItems({});
+    setSelectedEvals({});
+    setExerciseNote('');
+    setHomeworkNote('');
+    onToast(`تم تسجيل الحصة بنجاح (${sessionHours} س)`);
+  };
+
+  const handleCatchup = () => {
+    const itemsToLog = pendingItems
+      .map((it) => ({
+        it,
+        sug: suggestedItemDate(state, curriculum, activeClassId, it, classSlots),
+      }))
+      .filter((x) => x.sug && x.sug < activeDate);
+
+    const evalsToLog = Object.keys(curriculum.evUnit)
+      .filter((k) => !state.ev[`${activeClassId}|${k}`]?.date)
+      .map((k) => ({
+        k,
+        sug: suggestedEvalDate(state, curriculum, activeClassId, k, classSlots),
+      }))
+      .filter((x) => x.sug && x.sug < activeDate);
+
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      itemsToLog.forEach(({ it, sug }) => {
+        nextReal[`${activeClassId}|${it.id}`] = {
+          ...(nextReal[`${activeClassId}|${it.id}`] || {}),
+          date: sug,
+          status: 'done',
+        };
+      });
+      const nextEv = { ...prev.ev };
+      evalsToLog.forEach(({ k, sug }) => {
+        nextEv[`${activeClassId}|${k}`] = {
+          ...(nextEv[`${activeClassId}|${k}`] || {}),
+          date: sug,
+        };
+      });
+      return { ...prev, real: nextReal, ev: nextEv };
+    });
+
+    onToast(`تم استدراك ${itemsToLog.length} عنصرا و ${evalsToLog.length} موعد تقويم`);
+  };
+
+  const siblingClasses = useMemo(
+    () => state.config.classes.filter((c) => c.id !== activeClassId),
+    [state.config.classes, activeClassId]
+  );
+
+  const handleCopyTodayToClass = (targetClassId: string) => {
+    const targetCls = state.config.classes.find((c) => c.id === targetClassId);
+    if (!targetCls) return;
+    if (!doneToday.length && !freeSessionsToday.length) return;
+
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      doneToday.forEach((it) => {
+        const srcLog = prev.real[`${activeClassId}|${it.id}`];
+        if (!srcLog) return;
+        nextReal[`${targetClassId}|${it.id}`] = {
+          ...srcLog,
+          date: activeDate,
+        };
+      });
+
+      const copiedFree = freeSessionsToday.map((fs, idx) => ({
+        ...fs,
+        id: `FS_${Date.now().toString(36)}_${idx}`,
+        classId: targetClassId,
+      }));
+
+      return {
+        ...prev,
+        real: nextReal,
+        freeSessions: [...prev.freeSessions, ...copiedFree],
+      };
+    });
+
+    onToast(
+      `تم نسخ إنجاز اليوم (${doneToday.length} فقرة${
+        freeSessionsToday.length ? ` + ${freeSessionsToday.length} حصة` : ''
+      }) إلى القسم ${targetCls.nom}`
+    );
+  };
+
+  const handleAddFreeSession = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!freeTitle.trim()) {
+      onToast('أدخل موضوع الحصة المستقلة');
+      return;
+    }
+    const entry: FreeSessionEntry = {
+      id: `FS_${Date.now().toString(36)}`,
+      classId: activeClassId,
+      date: activeDate,
+      chapterId: freeChapter || undefined,
+      kind: freeKind,
+      duration: freeDuration,
+      title: freeTitle.trim(),
+      homework: freeHw.trim() || undefined,
+    };
+    onUpdateState((prev) => ({
+      ...prev,
+      freeSessions: [entry, ...prev.freeSessions],
+    }));
+    setFreeTitle('');
+    setFreeHw('');
+    setShowFreeForm(false);
+    onToast('أُضيفت الحصة المستقلة إلى الدفتر');
+  };
+
+  const handleUndoItem = (itemId: string) => {
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      delete nextReal[`${activeClassId}|${itemId}`];
+      return { ...prev, real: nextReal };
+    });
+    onToast('أُلغي تسجيل العنصر');
+  };
+
+  const handleDeleteFree = (id: string) => {
+    onUpdateState((prev) => ({
+      ...prev,
+      freeSessions: prev.freeSessions.filter((x) => x.id !== id),
+    }));
+    onToast('حُذفت الحصة المستقلة');
+  };
+
+  const renderItemRow = (it: IndexedItem, isDue: boolean) => {
+    const choice = getItemChoice(it.id, isDue);
+    const sug = suggestedItemDate(state, curriculum, activeClassId, it, classSlots);
+    const existing = getLogEntry(state, activeClassId, it.id);
+
+    return (
+      <div
+        key={it.id}
+        className={`flex flex-col sm:flex-row sm:items-center gap-3 py-3 px-4 border-b border-slate-100 last:border-b-0 transition-colors ${
+          choice ? 'bg-teal-50/40' : 'hover:bg-slate-50/70'
+        }`}
+      >
+        <div className="flex items-start gap-3 flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={() => toggleItem(it.id, isDue)}
+            aria-label="تحديد العنصر"
+            className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center border transition-colors shrink-0 ${
+              choice === 'done'
+                ? 'bg-teal-800 border-teal-800 text-white'
+                : choice === 'in_progress'
+                  ? 'bg-amber-600 border-amber-600 text-white'
+                  : 'bg-white border-slate-300 hover:border-teal-600'
+            }`}
+          >
+            {choice === 'done' && <Check className="w-3.5 h-3.5" />}
+            {choice === 'in_progress' && <Clock className="w-3.5 h-3.5" />}
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mb-0.5">
+              <span className="font-semibold text-teal-800">{it.badge}</span>
+              <span aria-hidden="true">·</span>
+              <span>{curriculum.chapterMap[it.ch]?.ar}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{it.hours.toFixed(1)} س</span>
+              {existing.status === 'in_progress' && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-amber-700 font-medium">قيد الإنجاز سابقا</span>
+                </>
+              )}
+            </div>
+
+            {langMode !== 'biof' && (
+              <div className="text-sm text-slate-900 font-medium leading-relaxed">
+                <MathText text={it.ar} />
+              </div>
+            )}
+            {langMode !== 'ar' && (
+              <div
+                className={`ltr-inline text-left ${
+                  langMode === 'biof'
+                    ? 'text-sm text-slate-900 font-medium'
+                    : 'text-xs text-slate-500 mt-0.5'
+                }`}
+              >
+                <MathText text={it.fr} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          <div className="inline-flex bg-slate-100 p-0.5 rounded-md text-xs">
+            <button
+              type="button"
+              onClick={() => setItemStatusExplicit(it.id, choice === 'done' ? null : 'done')}
+              className={`px-2 py-1 rounded whitespace-nowrap transition-colors ${
+                choice === 'done'
+                  ? 'bg-white text-teal-900 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              منجز
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setItemStatusExplicit(it.id, choice === 'in_progress' ? null : 'in_progress')
+              }
+              className={`px-2 py-1 rounded whitespace-nowrap transition-colors ${
+                choice === 'in_progress'
+                  ? 'bg-white text-amber-800 font-semibold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              قيد الإنجاز
+            </button>
+          </div>
+          <span className="font-mono-num text-xs text-slate-400 ltr-inline w-20 text-left">
+            {formatDateFR(sug)}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Automatic Daily Session Recognition Strip */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Radio className="w-4 h-4 text-teal-800 shrink-0" />
+            <span className="font-bold text-slate-900">
+              التعرف الآلي على حصص {dayOfWeek} ({formatDateFR(activeDate)})
+            </span>
+            {allDaySessions.length > 0 && (
+              <span className="text-slate-500 tabular-nums">
+                · {allDaySessions.length} حصة · المجموع {totalDayHours} س
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => shiftActiveDate(-1)}
+                title="اليوم السابق"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+                السابق
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDate(isoDate(new Date()))}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                  activeDate === isoDate(new Date())
+                    ? 'bg-white text-teal-950 shadow-xs'
+                    : 'text-slate-600 hover:bg-white'
+                }`}
+              >
+                اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftActiveDate(1)}
+                title="اليوم التالي"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
+              >
+                التالي
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAutoDetectNow}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-800/30 bg-teal-50/80 text-teal-950 hover:bg-teal-100/80 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Clock className="w-3.5 h-3.5 text-teal-800" />
+              اكتشاف حصة الآن تلقائياً
+            </button>
+          </div>
+        </div>
+
+        {holidayFlag ? (
+          <p className="text-xs text-amber-800 font-medium">
+            يوم عطلة رسمية — لا توجد حصص مبرمجة في هذا التاريخ.
+          </p>
+        ) : allDaySessions.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            لا توجد حصص مبرمجة في جدول الحصص لهذا اليوم ({dayOfWeek}). يمكنك اختيار يوم آخر أو تعديل جدول الحصص من «الأقسام والإعداد».
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {allDaySessions.map((match, idx) => {
+              const isCurrentSelection =
+                match.levelKey === state.levelKey && match.session.classId === activeClassId;
+              const isLive = match.session.status === 'live';
+              const isUpcoming = match.session.status === 'upcoming';
+              return (
+                <button
+                  key={`${match.levelKey}-${match.session.classId}-${match.session.startH}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    if (onSwitchToLevelClass) {
+                      onSwitchToLevelClass(match.levelKey, match.session.classId);
+                    } else {
+                      setActiveClassId(match.session.classId);
+                    }
+                    setSessionHours(match.session.durationHours);
+                  }}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-colors whitespace-nowrap ${
+                    isCurrentSelection
+                      ? 'bg-teal-900 border-teal-900 text-white font-semibold'
+                      : isLive
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-950 hover:bg-emerald-100'
+                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="ltr-inline font-bold">{match.session.className}</span>
+                  {match.levelKey !== state.levelKey && (
+                    <span
+                      className={`ltr-inline text-[10.5px] ${
+                        isCurrentSelection ? 'text-teal-200' : 'text-slate-500'
+                      }`}
+                    >
+                      ({match.levelShort})
+                    </span>
+                  )}
+                  <span
+                    className={`ltr-inline font-mono-num ${
+                      isCurrentSelection ? 'text-teal-100' : 'text-slate-600'
+                    }`}
+                  >
+                    {match.session.rangeLabel}
+                  </span>
+                  <span
+                    className={`font-mono-num font-bold ${
+                      isCurrentSelection ? 'text-amber-300' : 'text-teal-800'
+                    }`}
+                  >
+                    {match.session.durationHours} س
+                  </span>
+                  {isLive && (
+                    <span
+                      className={`text-[10.5px] font-bold ${
+                        isCurrentSelection ? 'text-emerald-300' : 'text-emerald-700'
+                      }`}
+                    >
+                      · جارية الآن
+                    </span>
+                  )}
+                  {!isLive && isUpcoming && (
+                    <span
+                      className={`text-[10.5px] ${
+                        isCurrentSelection ? 'text-teal-200' : 'text-sky-700'
+                      }`}
+                    >
+                      · قادمة
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Parallel Classes Pacing Comparison Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {state.config.classes.map((cls) => {
+          const p = computeProgress(state, curriculum, cls.id);
+          const isSelected = cls.id === activeClassId;
+          const clsTodaySessions = detectClassSessionsOnDate(state, cls.id, activeDate, nowDate);
+          const clsTodayHours = clsTodaySessions.reduce((a, s) => a + s.durationHours, 0);
+          const clsHasLive = clsTodaySessions.some((s) => s.status === 'live');
+          const statusColor =
+            p.delayHours > 5
+              ? 'text-red-700'
+              : p.delayHours > 2
+                ? 'text-amber-700'
+                : 'text-emerald-700';
+          const barColor =
+            p.delayHours > 5
+              ? 'bg-red-600'
+              : p.delayHours > 2
+                ? 'bg-amber-500'
+                : 'bg-teal-700';
+          const statusLabel =
+            p.delayHours > 2
+              ? `تأخر بـ ${p.delayHours} س`
+              : p.delayHours < -2
+                ? `تقدم بـ ${-p.delayHours} س`
+                : 'في الموعد';
+
+          return (
+            <button
+              key={cls.id}
+              type="button"
+              onClick={() => setActiveClassId(cls.id)}
+              className={`text-right p-4 rounded-xl border transition-all bg-white ${
+                isSelected
+                  ? 'border-teal-700 ring-2 ring-teal-700/15 shadow-xs'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="font-bold text-base text-slate-900 ltr-inline">
+                  {cls.nom}
+                </span>
+                <span className={`text-xs font-semibold ${statusColor}`}>
+                  {statusLabel}
+                </span>
+              </div>
+
+              <div className="text-[11.5px] mb-2 tabular-nums">
+                {clsTodaySessions.length > 0 ? (
+                  <span className={clsHasLive ? 'text-emerald-700 font-semibold' : 'text-teal-800 font-medium'}>
+                    {clsHasLive ? 'جارية الآن: ' : 'حصة هذا اليوم: '}
+                    <span className="ltr-inline font-mono-num">
+                      {clsTodaySessions.map((s) => s.rangeLabel).join(' و ')}
+                    </span>{' '}
+                    ({clsTodayHours} س)
+                  </span>
+                ) : (
+                  <span className="text-slate-400">لا توجد حصة مبرمجة في هذا اليوم</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums mb-2">
+                <span>
+                  {p.doneCount}/{p.totalItems} عنصر
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {p.hours.toFixed(1)}/{p.totalHours} س ({p.pct}%)
+                </span>
+                {p.currentWeek && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>الأسبوع {p.currentWeek}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
+                <div
+                  className={`h-full rounded-full ${barColor}`}
+                  style={{ width: `${Math.min(100, p.pct)}%` }}
+                />
+              </div>
+
+              <p className="text-xs text-slate-600 truncate">
+                الموالي:{' '}
+                {p.nextItem ? (
+                  <MathText text={langMode === 'biof' ? p.nextItem.fr : p.nextItem.ar} />
+                ) : (
+                  'البرنامج مكتمل'
+                )}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Homework Reminder Banner from Previous Session */}
+      {homeworkReminders.length > 0 && (
+        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
+          <BookCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <div className="font-semibold text-amber-950">
+              تذكير بواجب الحصة السابقة ({formatDateFR(homeworkReminders[0].date)})
+            </div>
+            <ul className="mt-1 space-y-1 text-amber-900">
+              {homeworkReminders.map((rem, i) => (
+                <li key={i}>
+                  <span className="font-medium">{rem.source}:</span> {rem.homework}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Main Daily Session Logger */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-teal-800" />
+              <label htmlFor="session-date" className="text-sm font-semibold text-slate-800">
+                تاريخ الحصة:
+              </label>
+              <input
+                id="session-date"
+                type="date"
+                value={activeDate}
+                onChange={(e) => setActiveDate(e.target.value)}
+                className="ltr-inline font-mono-num text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span className="font-semibold text-slate-800">{dayOfWeek}</span>
+              <span aria-hidden="true">·</span>
+              {activeClassDaySessions.length > 0 ? (
+                <span className="text-teal-800 font-semibold tabular-nums">
+                  حصة مكتشفة آلياً:{' '}
+                  <span className="ltr-inline font-mono-num">
+                    {activeClassDaySessions.map((s) => `${s.rangeLabel} (${s.durationHours}س)`).join(' + ')}
+                  </span>
+                  {activeClassDaySessions[0].weekNumber
+                    ? ` — الأسبوع ${activeClassDaySessions[0].weekNumber}`
+                    : ''}
+                </span>
+              ) : holidayFlag ? (
+                <span className="text-amber-700 font-medium">يوم عطلة رسمية</span>
+              ) : (
+                <span className="text-slate-500">لا توجد حصة مبرمجة لهذا القسم في هذا اليوم</span>
+              )}
+              {nextScheduledSession && (
+                <button
+                  type="button"
+                  onClick={() => setActiveDate(nextScheduledSession.date)}
+                  className="inline-flex items-center gap-1 text-teal-900 font-semibold hover:underline underline-offset-2 whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                  الحصة القادمة: {nextScheduledSession.dayName}{' '}
+                  <span className="ltr-inline font-mono-num">
+                    {formatDateFR(nextScheduledSession.date)}
+                  </span>{' '}
+                  ({nextScheduledSession.durationHours} س)
+                </button>
+              )}
+            </div>
+
+            {/* Session Duration Selector (Auto-detected from timetable, manually overridable) */}
+            <div className="flex items-center gap-1.5 text-xs">
+              <label htmlFor="session-hours-select" className="text-slate-600 font-semibold whitespace-nowrap">
+                مدة الحصة:
+              </label>
+              <select
+                id="session-hours-select"
+                value={sessionHours}
+                onChange={(e) => {
+                  const nextH = Number(e.target.value);
+                  setSessionHours(nextH);
+                  setFreeDuration(Math.min(4, Math.max(1, nextH)));
+                }}
+                className="font-mono-num font-semibold text-teal-950 border border-slate-300 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-teal-700"
+              >
+                <option value={1}>1 ساعة</option>
+                <option value={2}>2 ساعتان</option>
+                <option value={3}>3 ساعات</option>
+                <option value={4}>4 ساعات</option>
+              </select>
+              {detectedSessionHours > 0 && sessionHours === detectedSessionHours && (
+                <span className="text-[11px] text-teal-700 font-medium whitespace-nowrap">
+                  (آلي من الجدول)
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setLatexLang(langMode);
+                setShowLatexModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-900 hover:text-indigo-950 border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <FileCode2 className="w-4 h-4 text-indigo-700" />
+              تصدير درس الحصة (LaTeX / AMS)
+            </button>
+            {onOpenWeeklyReport && (
+              <button
+                type="button"
+                onClick={onOpenWeeklyReport}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <CalendarRange className="w-4 h-4 text-teal-800" />
+                التقرير الأسبوعي (PDF / نص)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowFreeForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 border border-teal-200 bg-teal-50/50 hover:bg-teal-50 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              تسجيل حصة مستقلة (دعم / تمارين / وطني / غياب)
+            </button>
+          </div>
+        </div>
+
+        {/* Free Session Creator Drawer */}
+        {showFreeForm && (
+          <form
+            onSubmit={handleAddFreeSession}
+            className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                إضافة حصة مستقلة خارج فقرات الدرس
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowFreeForm(false)}
+                className="text-xs text-slate-500 hover:text-slate-800"
+              >
+                إغلاق
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">نوع الحصة</label>
+                <select
+                  value={freeKind}
+                  onChange={(e) => setFreeKind(e.target.value as FreeSessionEntry['kind'])}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                >
+                  {FREE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">الدرس المرتبط</label>
+                <select
+                  value={freeChapter}
+                  onChange={(e) => setFreeChapter(e.target.value)}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                >
+                  <option value="">عام / بدون درس محدد</option>
+                  {curriculum.chapters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.n}. {c.ar}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">المدة (ساعات)</label>
+                <select
+                  value={freeDuration}
+                  onChange={(e) => setFreeDuration(Number(e.target.value))}
+                  className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                >
+                  <option value={1}>1 ساعة</option>
+                  <option value={2}>2 ساعتان</option>
+                  <option value={3}>3 ساعات</option>
+                  <option value={4}>4 ساعات</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">واجب للحصة القادمة</label>
+                <input
+                  type="text"
+                  value={freeHw}
+                  onChange={(e) => setFreeHw(e.target.value)}
+                  placeholder="اختياري..."
+                  className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="text"
+                value={freeTitle}
+                onChange={(e) => setFreeTitle(e.target.value)}
+                placeholder="مثال: تصحيح التمارين 4 و 5 من السلسلة 2 — أو: الاشتغال على موضوع الوطني 2024 الدورة العادية"
+                className="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 whitespace-nowrap"
+              >
+                حفظ الحصة المستقلة
+              </button>
+            </div>
+            {freeKind === 'تغيب / تعليق' && (
+              <p className="text-xs text-amber-800">
+                ملاحظة: تسجيل «تغيب / تعليق» لهذا اليوم يُزيح تلقائياً التواريخ المقترحة للبرنامج الدراسي كما لو كان عطلة.
+              </p>
+            )}
+          </form>
+        )}
+
+        {/* Catch-up banner for unlogged past items */}
+        {lateItems.length > 0 && (
+          <div className="px-4 sm:px-5 py-3 bg-amber-50/50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm text-amber-950">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                يوجد <strong className="tabular-nums">{lateItems.length}</strong> عنصرا من حصص
+                سابقة لم يُسجَّل بعد.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCatchup}
+              className="text-xs font-semibold bg-amber-700 text-white px-3 py-1.5 rounded-lg hover:bg-amber-800 whitespace-nowrap"
+            >
+              استدراك: اعتماد التواريخ المقترحة قبل {formatDateFR(activeDate)}
+            </button>
+          </div>
+        )}
+
+        {/* Suggested Items for Today */}
+        <div>
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-700">
+                العناصر المقترحة لهذه الحصة
+                {isAutoFilledByHours ? ` (تعبئة آلية لـ ${sessionHours} س)` : ''}
+              </span>
+              {dueItems[0] && (
+                <span className="text-teal-900 font-semibold">
+                  · الدرس الجاري: {curriculum.chapterMap[dueItems[0].ch]?.ar}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono-num text-slate-700">
+                المحدد:{' '}
+                <strong
+                  className={
+                    selectedDraftHours > sessionHours + 0.5
+                      ? 'text-amber-700'
+                      : 'text-teal-900'
+                  }
+                >
+                  {selectedDraftHours.toFixed(1)}
+                </strong>{' '}
+                / {sessionHours} س
+              </span>
+              {pendingItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAutoFitBySessionHours}
+                  className="inline-flex items-center gap-1 text-teal-900 font-semibold hover:text-teal-950 border border-teal-200 bg-teal-50/70 hover:bg-teal-100/70 px-2.5 py-1 rounded-md transition-colors whitespace-nowrap"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-teal-700" />
+                  اختيار آلي لـ {sessionHours} س
+                </button>
+              )}
+            </div>
+          </div>
+          {dueItems.length > 0 ? (
+            dueItems.map((it) => renderItemRow(it, true))
+          ) : (
+            <p className="px-4 sm:px-5 py-4 text-sm text-slate-500">
+              لا توجد عناصر مبرمجة آليا في هذا التاريخ؛ يمكنك الضغط على «اختيار آلي لـ {sessionHours} س» أو الاختيار من العناصر السابقة أو الموالية أدناه.
+            </p>
+          )}
+        </div>
+
+        {/* Scheduled Evaluations Due Today */}
+        {dueEvals.length > 0 && (
+          <div>
+            <div className="px-4 sm:px-5 py-2.5 bg-amber-50/70 border-y border-slate-200 text-xs font-bold text-amber-900">
+              محطات التقويم المبرمجة لهذا التاريخ
+            </div>
+            {dueEvals.map((ek) => {
+              const checked = ek in selectedEvals ? selectedEvals[ek] : true;
+              return (
+                <label
+                  key={ek}
+                  className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-amber-50/30 border-b border-slate-100 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedEvals((prev) => ({ ...prev, [ek]: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-teal-800"
+                    />
+                    <span className="text-sm font-semibold text-slate-900">
+                      {getEventName(curriculum.level, ek, langMode === 'biof' ? 'fr' : 'ar')}
+                    </span>
+                  </div>
+                  <span className="font-mono-num text-xs text-slate-500 ltr-inline">
+                    {formatDateFR(
+                      suggestedEvalDate(state, curriculum, activeClassId, ek, classSlots)
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Late items collapsible */}
+        {lateItems.length > 0 && (
+          <details className="border-t border-slate-200">
+            <summary className="px-4 sm:px-5 py-2.5 text-xs font-semibold text-slate-600 bg-slate-50/70 cursor-pointer hover:text-slate-900">
+              العناصر السابقة غير المسجلة ({lateItems.length})
+            </summary>
+            {lateItems.map((it) => renderItemRow(it, false))}
+          </details>
+        )}
+
+        {/* Upcoming items */}
+        {upcomingItems.length > 0 && (
+          <div className="border-t border-slate-200">
+            <div className="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
+              العناصر الموالية (لإضافتها إن أُنجزت في هذه الحصة)
+            </div>
+            {upcomingItems.map((it) => renderItemRow(it, false))}
+          </div>
+        )}
+
+        {/* Exercises & Homework split inputs */}
+        <div className="p-4 sm:p-5 bg-slate-50/50 border-t border-slate-200 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                التمارين والأنشطة المنجزة داخل القسم
+              </label>
+              <textarea
+                rows={2}
+                value={exerciseNote}
+                onChange={(e) => setExerciseNote(e.target.value)}
+                placeholder="مثال: تمرين 2 و 3 من السلسلة 1 — نشاط تطبيقي على السبورة"
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                الواجب المنزلي للحصة القادمة (يظهر كتذكير تلقائي)
+              </label>
+              <textarea
+                rows={2}
+                value={homeworkNote}
+                onChange={(e) => setHomeworkNote(e.target.value)}
+                placeholder="مثال: إعداد التمرين 5 ص 42 للحصة المقبلة"
+                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-700"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleConfirmSession}
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 transition-colors"
+            >
+              <Check className="w-4 h-4" />
+              تأكيد وتسجيل الحصة
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Already Logged Today */}
+      {(doneToday.length > 0 || freeSessionsToday.length > 0) && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 sm:px-5 py-3 bg-emerald-50/60 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-emerald-900">
+              ما تم تسجيله في هذا التاريخ ({formatDateFR(activeDate)})
+            </span>
+            {siblingClasses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-slate-600 font-medium">نسخ نفس الإنجاز إلى:</span>
+                {siblingClasses.map((cls) => (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => handleCopyTodayToClass(cls.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-teal-800/30 bg-white text-teal-950 font-semibold hover:bg-teal-50 transition-colors ltr-inline"
+                  >
+                    <Copy className="w-3 h-3 text-teal-700" />
+                    {cls.nom}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="divide-y divide-slate-100">
+            {doneToday.map((it) => {
+              const log = getLogEntry(state, activeClassId, it.id);
+              return (
+                <div
+                  key={it.id}
+                  className={`px-4 sm:px-5 py-3 flex items-center justify-between gap-3 ${
+                    log.status === 'in_progress' ? 'bg-amber-50/30' : ''
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      <span className="font-semibold text-teal-800">{it.badge}</span>
+                      <span className="mx-1.5">·</span>
+                      <span>
+                        {log.status === 'in_progress' ? 'قيد الإنجاز' : 'منجز بالكامل'}
+                      </span>
+                      {log.actualHours !== undefined && (
+                        <>
+                          <span className="mx-1.5">·</span>
+                          <span className="font-mono-num text-teal-900 font-semibold">
+                            {log.actualHours} س
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="text-sm text-slate-900 font-medium">
+                      <MathText text={langMode === 'biof' ? it.fr : it.ar} />
+                    </div>
+                    {(log.note || log.homework) && (
+                      <div className="text-xs text-slate-600 mt-1 space-x-reverse space-x-3">
+                        {log.note && <span>تمارين: {log.note}</span>}
+                        {log.homework && (
+                          <span className="text-amber-800">واجب: {log.homework}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleUndoItem(it.id)}
+                    className="inline-flex items-center gap-1 text-xs text-red-700 hover:text-red-900 px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    إلغاء
+                  </button>
+                </div>
+              );
+            })}
+
+            {freeSessionsToday.map((fs) => (
+              <div
+                key={fs.id}
+                className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-slate-50/40"
+              >
+                <div>
+                  <div className="text-xs text-slate-500">
+                    <span className="font-semibold text-sky-800">{fs.kind}</span>
+                    <span className="mx-1.5">·</span>
+                    <span className="tabular-nums">{fs.duration} س</span>
+                  </div>
+                  <div className="text-sm font-medium text-slate-900">{fs.title}</div>
+                  {fs.homework && (
+                    <div className="text-xs text-amber-800 mt-0.5">واجب: {fs.homework}</div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteFree(fs.id)}
+                  className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50"
+                  title="حذف الحصة"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Session Lesson LaTeX + AMS Math Export Modal */}
+      {showLatexModal && sessionLatexResult && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="تصدير محتوى درس الحصة بصيغة LaTeX"
+          onClick={() => setShowLatexModal(false)}
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <FileCode2 className="w-4 h-4 text-indigo-700 shrink-0" />
+                  تصدير محتوى درس الحصة بصيغة LaTeX (حزم AMS)
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+                  يدعم <span className="ltr-inline font-mono">amsmath, amssymb, amsthm, mathtools</span> —{' '}
+                  {sessionLatexResult.itemCount} فقرة درس · {sessionLatexResult.freeCount} حصة موازية (
+                  {sessionLatexResult.sourceUsed === 'logged'
+                    ? 'من المحتوى المسجّل في هذا التاريخ'
+                    : 'من العناصر المحددة حالياً في حصة اليوم'}
+                  )
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLatexModal(false)}
+                aria-label="إغلاق النافذة"
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-200/70"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs bg-white">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1.5 text-slate-700 font-semibold">
+                  مصدر المحتوى:
+                  <select
+                    value={latexSource}
+                    onChange={(e) => setLatexSource(e.target.value as SessionLatexSource)}
+                    className="border border-slate-300 rounded-md px-2 py-1 bg-white font-normal"
+                  >
+                    <option value="auto">تلقائي (المسجل أو المحدد)</option>
+                    <option value="planned">العناصر المحددة الآن في المخطط</option>
+                    <option value="logged">المسجل فعليا في تاريخ {formatDateFR(activeDate)}</option>
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-1.5 text-slate-700 font-semibold">
+                  لغة الوثيقة:
+                  <select
+                    value={latexLang}
+                    onChange={(e) => setLatexLang(e.target.value as LangMode)}
+                    className="border border-slate-300 rounded-md px-2 py-1 bg-white font-normal"
+                  >
+                    <option value="bilingual">ثنائي اللغة (عربية + فرنسية)</option>
+                    <option value="ar">العربية فقط</option>
+                    <option value="biof">المسلك الدولي BIOF (فرنسية)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopySessionTex}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border border-slate-300 rounded-lg bg-white text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  نسخ كود LaTeX
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadSessionTex}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold rounded-lg bg-teal-900 text-white hover:bg-teal-950 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  تنزيل ملف .tex
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto p-4 bg-slate-950">
+              <pre
+                dir="ltr"
+                className="text-left text-xs leading-relaxed text-slate-100 font-mono whitespace-pre-wrap select-all"
+              >
+                {sessionLatexResult.tex}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

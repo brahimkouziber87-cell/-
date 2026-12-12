@@ -1,0 +1,1612 @@
+import {
+  Archive,
+  BookOpen,
+  Building2,
+  CalendarRange,
+  CheckSquare,
+  Copy,
+  Download,
+  Eye,
+  FileCode2,
+  History,
+  Layers,
+  ListOrdered,
+  Printer,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CURRICULA, type BuiltCurriculum } from '../data/curricula';
+import type { LangMode, SemesterState } from '../types';
+import {
+  DEFAULT_PRINT_OPTIONS,
+  DEFAULT_PRINT_SECTIONS,
+  PrintDocument,
+  buildPrintPageIndex,
+  resolveInstitutionLogo,
+  type PrintBindingMode,
+  type PrintColorTheme,
+  type PrintDensity,
+  type PrintOptions,
+  type PrintOrientation,
+  type PrintPageIndexEntry,
+  type PrintSectionsConfig,
+  type SemesterBundle,
+} from './PrintDocument';
+import {
+  buildStandalonePairTex,
+  buildTexData,
+  buildTexTemplate,
+} from '../utils/latexExport';
+import { isoDate } from '../utils/schedule';
+import {
+  createSafetySnapshot,
+  exportAllLevelsArchive,
+  getSafetySnapshotInfo,
+  getSavedLevelKeys,
+  mapLegacyLevelCode,
+  normalizeState,
+  restoreSafetySnapshot,
+  saveSemesterState,
+  syncInstitutionProfileAcrossSavedLevels,
+} from '../utils/storage';
+
+interface DataExportViewProps {
+  state: SemesterState;
+  curriculum: BuiltCurriculum;
+  langMode?: LangMode;
+  viewMode?: 'controls' | 'preview';
+  onViewModeChange?: (mode: 'controls' | 'preview') => void;
+  printOptions?: PrintOptions;
+  onChangePrintOptions?: (next: PrintOptions) => void;
+  secondaryBundle?: SemesterBundle | null;
+  allBundles?: SemesterBundle[];
+  selectedAllLevelKeys?: string[];
+  onChangeSelectedAllLevelKeys?: (keys: string[]) => void;
+  hiddenLevelKeys?: string[];
+  onDeleteLevels?: (targetKeys: string[], hideFromList?: boolean) => void;
+  hasSiblingSemester?: boolean;
+  onUpdateState?: (updater: (prev: SemesterState) => SemesterState) => void;
+  onReplaceState: (next: SemesterState, switchLevelKey?: string) => void;
+  onToast: (msg: string) => void;
+  onOpenWeeklyReport?: () => void;
+}
+
+const PRINT_SECTION_LABELS: Array<{ key: keyof PrintSectionsConfig; label: string }> = [
+  { key: 'cover', label: 'صفحة الغلاف الرسمية' },
+  { key: 'toc', label: 'صفحة الفهرس المطبوعة' },
+  { key: 'profile', label: 'البطاقة المهنية وجدول الحصص' },
+  { key: 'dividers', label: 'فواصل المستويات/الأسدسين' },
+  { key: 'pacing', label: 'التوزيع الدوري والعطل' },
+  { key: 'diagnostic', label: 'بطاقة التقويم التشخيصي' },
+  { key: 'lessons', label: 'الدروس والحصص المستقلة' },
+  { key: 'evals', label: 'بطاقات الفروض (142-08) والمبيان' },
+  { key: 'evalPapers', label: 'نصوص ومرفقات الفروض المستوردة' },
+  { key: 'rosters', label: 'لوائح التلاميذ والمراقبة المستمرة' },
+  { key: 'bilan', label: 'حصيلة الأسدس والملاحظات' },
+  { key: 'admin', label: 'السجلات الإدارية (الاجتماعات والرخص)' },
+];
+
+function triggerDownload(filename: string, content: string, mime = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const DataExportView: React.FC<DataExportViewProps> = ({
+  state,
+  curriculum,
+  langMode = 'bilingual',
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  printOptions: controlledPrintOptions,
+  onChangePrintOptions,
+  secondaryBundle = null,
+  allBundles = [],
+  selectedAllLevelKeys = [],
+  onChangeSelectedAllLevelKeys,
+  hiddenLevelKeys = [],
+  onDeleteLevels,
+  hasSiblingSemester = false,
+  onUpdateState,
+  onReplaceState,
+  onToast,
+  onOpenWeeklyReport,
+}) => {
+  const [internalViewMode, setInternalViewMode] = useState<'controls' | 'preview'>('controls');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: 'controls' | 'preview') => {
+    setInternalViewMode(mode);
+    onViewModeChange?.(mode);
+  };
+
+  const [internalPrintOptions, setInternalPrintOptions] =
+    useState<PrintOptions>(DEFAULT_PRINT_OPTIONS);
+  const printOptions = controlledPrintOptions ?? internalPrintOptions;
+  const updatePrintOptions = (next: PrintOptions) => {
+    setInternalPrintOptions(next);
+    onChangePrintOptions?.(next);
+  };
+
+  const [zoom, setZoom] = useState<75 | 90 | 100>(90);
+  const [showSectionFilter, setShowSectionFilter] = useState(false);
+  const [showAllLevelsPicker, setShowAllLevelsPicker] = useState(false);
+  const [showQuickSetupModal, setShowQuickSetupModal] = useState(false);
+  const [quickForm, setQuickForm] = useState({
+    lycee: state.config.lycee,
+    lyceeFR: state.config.lyceeFR,
+    academie: state.config.academie,
+    direction: state.config.direction,
+    directionFR: state.config.directionFR,
+    prof: state.config.prof,
+    profFR: state.config.profFR,
+    annee: state.config.annee,
+    customLogo: state.config.customLogo || '',
+    applyToAllLevels: true,
+  });
+  const [activeAnchorId, setActiveAnchorId] = useState<string>('');
+  const [showTexCodeModal, setShowTexCodeModal] = useState(false);
+  const [latexClassA, setLatexClassA] = useState(state.config.classes[0]?.id || '');
+  const [latexClassB, setLatexClassB] = useState(state.config.classes[1]?.id || '');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteLevel, setConfirmDeleteLevel] = useState(false);
+  const [snapshotInfo, setSnapshotInfo] = useState(() => getSafetySnapshotInfo());
+
+  useEffect(() => {
+    if (!showTexCodeModal && !showQuickSetupModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowTexCodeModal(false);
+        setShowQuickSetupModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showTexCodeModal, showQuickSetupModal]);
+
+  const openQuickSetupModal = () => {
+    setQuickForm({
+      lycee: state.config.lycee,
+      lyceeFR: state.config.lyceeFR,
+      academie: state.config.academie,
+      direction: state.config.direction,
+      directionFR: state.config.directionFR,
+      prof: state.config.prof,
+      profFR: state.config.profFR,
+      annee: state.config.annee,
+      customLogo: state.config.customLogo || '',
+      applyToAllLevels: true,
+    });
+    setShowQuickSetupModal(true);
+  };
+
+  const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 600 * 1024) {
+      onToast('حجم صورة الشعار كبير (الأقصى 600 كيلوبايت)');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setQuickForm((prev) => ({ ...prev, customLogo: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveQuickSetup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const patch = {
+      lycee: quickForm.lycee.trim() || state.config.lycee,
+      lyceeFR: quickForm.lyceeFR.trim() || state.config.lyceeFR,
+      academie: quickForm.academie.trim(),
+      direction: quickForm.direction.trim(),
+      directionFR: quickForm.directionFR.trim(),
+      prof: quickForm.prof.trim() || state.config.prof,
+      profFR: quickForm.profFR.trim() || state.config.profFR,
+      annee: quickForm.annee.trim() || state.config.annee,
+      customLogo: quickForm.customLogo || '',
+    };
+
+    if (quickForm.applyToAllLevels) {
+      syncInstitutionProfileAcrossSavedLevels(patch, state.levelKey);
+    }
+
+    if (onUpdateState) {
+      onUpdateState((prev) => ({
+        ...prev,
+        config: {
+          ...prev.config,
+          ...patch,
+        },
+      }));
+    } else {
+      onReplaceState({
+        ...state,
+        config: {
+          ...state.config,
+          ...patch,
+        },
+      });
+    }
+
+    setShowQuickSetupModal(false);
+    onToast(
+      quickForm.applyToAllLevels
+        ? 'تم تحديث معطيات المؤسسة والشعار وتعميمها على جميع المستويات'
+        : 'تم تحديث معطيات المؤسسة والشعار في المعاينة والطباعة'
+    );
+  };
+
+  useEffect(() => {
+    const validIds = new Set(state.config.classes.map((c) => c.id));
+    if (!latexClassA || !validIds.has(latexClassA)) {
+      setLatexClassA(state.config.classes[0]?.id || '');
+    }
+    if (latexClassB && !validIds.has(latexClassB)) {
+      setLatexClassB(state.config.classes[1]?.id || '');
+    }
+  }, [state.config.classes, latexClassA, latexClassB]);
+
+  const pageIndex = useMemo(
+    () => buildPrintPageIndex({ state, curriculum }, printOptions, secondaryBundle, allBundles),
+    [state, curriculum, printOptions, secondaryBundle, allBundles]
+  );
+
+  const toggleAllLevelKey = (k: string) => {
+    if (!onChangeSelectedAllLevelKeys) return;
+    const exists = selectedAllLevelKeys.includes(k);
+    if (exists) {
+      if (selectedAllLevelKeys.length <= 1) {
+        onToast('يجب الإبقاء على مستوى واحد على الأقل للطباعة');
+        return;
+      }
+      onChangeSelectedAllLevelKeys(selectedAllLevelKeys.filter((item) => item !== k));
+    } else {
+      const next = Object.keys(CURRICULA).filter(
+        (key) => key === k || selectedAllLevelKeys.includes(key)
+      );
+      onChangeSelectedAllLevelKeys(next);
+    }
+  };
+
+  const totalAllModeClasses = useMemo(() => {
+    const seen = new Set<string>();
+    allBundles.forEach((b) => {
+      b.state.config.classes.forEach((cls) => {
+        seen.add(`${b.curriculum.level.trackCode}::${cls.nom.trim().toLowerCase()}`);
+      });
+    });
+    return seen.size;
+  }, [allBundles]);
+
+  const groupedPageIndex = useMemo(() => {
+    const groups: Array<{
+      group: string;
+      items: Array<PrintPageIndexEntry & { pageNumber: number }>;
+    }> = [];
+    const map = new Map<string, Array<PrintPageIndexEntry & { pageNumber: number }>>();
+    pageIndex.forEach((entry, idx) => {
+      const list = map.get(entry.group) || [];
+      if (!map.has(entry.group)) {
+        map.set(entry.group, list);
+        groups.push({ group: entry.group, items: list });
+      }
+      list.push({ ...entry, pageNumber: idx + 1 });
+    });
+    return groups;
+  }, [pageIndex]);
+
+  const enabledSectionsCount = useMemo(
+    () => Object.values(printOptions.sections).filter(Boolean).length,
+    [printOptions.sections]
+  );
+
+  const toggleSection = (key: keyof PrintSectionsConfig) => {
+    updatePrintOptions({
+      ...printOptions,
+      sections: {
+        ...printOptions.sections,
+        [key]: !printOptions.sections[key],
+      },
+    });
+  };
+
+  const handlePrintNow = () => {
+    if (pageIndex.length === 0) {
+      onToast('يرجى تفعيل قسم واحد على الأقل قبل الطباعة');
+      return;
+    }
+    window.print();
+  };
+
+  const handleJumpToPage = (anchorId: string) => {
+    setActiveAnchorId(anchorId);
+    const el = document.getElementById(anchorId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const zoomClass =
+    zoom === 75 ? 'a4-zoom-75' : zoom === 100 ? 'a4-zoom-100' : 'a4-zoom-90';
+
+  const selectedIds = Array.from(new Set([latexClassA, latexClassB].filter(Boolean)));
+
+  // Pair groups for teachers managing > 2 classes
+  const classPairs = useMemo(() => {
+    const pairs: Array<Array<{ id: string; nom: string }>> = [];
+    for (let i = 0; i < state.config.classes.length; i += 2) {
+      pairs.push(state.config.classes.slice(i, i + 2));
+    }
+    return pairs;
+  }, [state.config.classes]);
+
+  const texLayoutOptions = useMemo(
+    () => ({
+      bindingMode: printOptions.bindingMode,
+      colorTheme: printOptions.colorTheme,
+    }),
+    [printOptions.bindingMode, printOptions.colorTheme]
+  );
+
+  const handleExportAllLatexPairs = () => {
+    classPairs.forEach((pair, idx) => {
+      const ids = pair.map((c) => c.id);
+      const slug = pair.map((c) => c.nom.replace(/\s+/g, '_')).join('_');
+      setTimeout(() => {
+        triggerDownload(
+          `${curriculum.level.file}_${slug || `G${idx + 1}`}.tex`,
+          buildStandalonePairTex(state, curriculum, ids, texLayoutOptions)
+        );
+      }, idx * 180);
+    });
+    onToast(`تم تصدير ${classPairs.length} ملفات LaTeX مدمجة مطابقة لإعدادات التسليك`);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+
+        // Automatic pre-import snapshot so accidental overwrite can always be undone
+        createSafetySnapshot('قبل استيراد ملف JSON', state.levelKey);
+        setSnapshotInfo(getSafetySnapshotInfo());
+
+        // Full multi-level archive format
+        if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
+          let count = 0;
+          Object.entries(parsed.levels).forEach(([k, val]) => {
+            const mapped = mapLegacyLevelCode(k) || k;
+            if (!CURRICULA[mapped]) return;
+            const norm = normalizeState(val, mapped);
+            saveSemesterState(norm);
+            count++;
+          });
+          if (parsed.levels[state.levelKey]) {
+            onReplaceState(normalizeState(parsed.levels[state.levelKey], state.levelKey));
+          }
+          onToast(`تم استيراد الأرشيف الكامل (${count} مستويات/أسدس) مع حفظ نقطة أمان`);
+          return;
+        }
+
+        // Single level (v2 or legacy v1 HTML backup!)
+        if (!parsed.config) throw new Error('Invalid JSON');
+        const rawCode = parsed.levelKey || parsed.level;
+        const mappedKey = mapLegacyLevelCode(rawCode);
+        if (rawCode && !mappedKey) {
+          onToast('هذا الملف يخص مستوى غير مدعوم في السلك التأهيلي ولا يمكن خلطه مع المستوى الحالي');
+          return;
+        }
+        const targetKey = mappedKey || state.levelKey;
+        const norm = normalizeState(parsed, targetKey);
+        saveSemesterState(norm);
+        onReplaceState(norm, targetKey !== state.levelKey ? targetKey : undefined);
+        onToast('تم استيراد البيانات مع حفظ نقطة أمان تلقائية للرجوع عند الحاجة');
+      } catch {
+        onToast('ملف JSON غير صالح أو تالف');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleResetProgress = () => {
+    createSafetySnapshot('قبل مسح معطيات الأسدس', state.levelKey);
+    setSnapshotInfo(getSafetySnapshotInfo());
+    onReplaceState({
+      ...state,
+      real: {},
+      freeSessions: [],
+      ev: {},
+      diagnostic: { dates: {}, notes: {}, tiers: {} },
+      bilanSummary: '',
+    });
+    setConfirmReset(false);
+    onToast('تم مسح تواريخ الإنجاز والنقط مع حفظ نقطة أمان احتياطية');
+  };
+
+  const handleRestoreSnapshot = () => {
+    const restored = restoreSafetySnapshot(state.levelKey);
+    if (!restored) {
+      onToast('تعذر استرجاع نقطة الأمان');
+      return;
+    }
+    onReplaceState(restored);
+    onToast('تم استرجاع آخر نقطة أمان بنجاح');
+  };
+
+  const standaloneTexPreview = useMemo(() => {
+    if (!showTexCodeModal) return '';
+    return buildStandalonePairTex(state, curriculum, selectedIds, texLayoutOptions);
+  }, [showTexCodeModal, state, curriculum, selectedIds, texLayoutOptions]);
+
+  const handleCopyFullTex = async () => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(standaloneTexPreview);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = standaloneTexPreview;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      onToast('تم نسخ كود XeLaTeX الرسمي إلى الحافظة');
+    } catch {
+      onToast('تعذر النسخ التلقائي — يمكنك التحديد والنسخ يدويا');
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Output Mode Switcher Header */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('preview')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md font-semibold transition-colors whitespace-nowrap ${
+              viewMode === 'preview'
+                ? 'bg-white text-teal-950 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5 text-teal-700" />
+            معاينة وطباعة الدفتر الكامل (A4)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('controls')}
+            className={`px-3.5 py-2 rounded-md font-semibold transition-colors whitespace-nowrap ${
+              viewMode === 'controls'
+                ? 'bg-white text-teal-950 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            التصدير (LaTeX) والنسخ الاحتياطي
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-600 tabular-nums px-2">
+            {pageIndex.length} صفحة A4
+          </span>
+          <button
+            type="button"
+            onClick={handlePrintNow}
+            disabled={pageIndex.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            طباعة الدفتر كاملاً / حفظ PDF
+          </button>
+          {onOpenWeeklyReport && (
+            <button
+              type="button"
+              onClick={onOpenWeeklyReport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 bg-white text-slate-800 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <CalendarRange className="w-3.5 h-3.5 text-teal-800" />
+              التقرير الأسبوعي
+            </button>
+          )}
+        </div>
+      </div>
+
+      {viewMode === 'preview' ? (
+        <div className="space-y-4">
+          {/* Print Studio Control Bar */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Scope Selector: Current Semester, Full Academic Year (S1+S2), or ALL Classes/Levels */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-600">نطاق الطباعة:</span>
+                <div className="flex flex-wrap items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePrintOptions({ ...printOptions, scope: 'semester' })
+                    }
+                    className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                      printOptions.scope === 'semester'
+                        ? 'bg-white text-teal-950 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    الأسدس الحالي ({curriculum.level.semester === 1 ? 'س1' : 'س2'})
+                  </button>
+                  {hasSiblingSemester && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePrintOptions({ ...printOptions, scope: 'full_year' })
+                      }
+                      className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                        printOptions.scope === 'full_year'
+                          ? 'bg-white text-teal-950 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      السنة الكاملة للمستوى (س1 + س2)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePrintOptions({ ...printOptions, scope: 'all_classes' })
+                    }
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                      printOptions.scope === 'all_classes'
+                        ? 'bg-teal-900 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    جميع الأقسام والمستويات
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Institution Setup + Zoom + Section Customizer */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openQuickSetupModal}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-800/40 bg-teal-50/70 text-teal-950 hover:bg-teal-100/80 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-teal-800" />
+                  تعديل المؤسسة والأكاديمية
+                </button>
+
+                <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-xs tabular-nums">
+                  {([75, 90, 100] as const).map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={() => setZoom(z)}
+                      className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                        zoom === z
+                          ? 'bg-white text-teal-950 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {z}%
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSectionFilter((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                    showSectionFilter
+                      ? 'border-teal-800 bg-teal-50 text-teal-950'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-teal-800" />
+                  تخصيص الأقسام ({enabledSectionsCount}/{PRINT_SECTION_LABELS.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Book-Binding, Orientation, Ink-Saver & Table Density Strip */}
+            <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 whitespace-nowrap">
+                  <BookOpen className="w-3.5 h-3.5 text-teal-800" />
+                  تخطيط الكتاب والتسليك:
+                </span>
+                <select
+                  aria-label="تخطيط تسليك وتجليد الكتاب A4"
+                  value={printOptions.bindingMode}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      bindingMode: e.target.value as PrintBindingMode,
+                    })
+                  }
+                  className="text-xs font-semibold text-teal-950 border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="rtl_single">عربي وجه واحد — تسليك يمين 22مم</option>
+                  <option value="rtl_duplex">عربي وجهين Recto-Verso — 22مم</option>
+                  <option value="ltr_single">فرنسي BIOF — تسليك يسار 22مم</option>
+                  <option value="standard">هوامش عادية متماثلة (10مم)</option>
+                </select>
+
+                <select
+                  aria-label="اتجاه الورقة A4"
+                  value={printOptions.orientation}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      orientation: e.target.value as PrintOrientation,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="portrait">عمودي A4</option>
+                  <option value="landscape">أفقي A4 (للجداول العريضة)</option>
+                </select>
+
+                <select
+                  aria-label="النمط اللوني للطباعة"
+                  value={printOptions.colorTheme}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      colorTheme: e.target.value as PrintColorTheme,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="official">نمط رسمي ملوّن</option>
+                  <option value="ink_saver">اقتصادي للحبر (أبيض وأسود)</option>
+                </select>
+
+                <select
+                  aria-label="كثافة الجداول"
+                  value={printOptions.density}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      density: e.target.value as PrintDensity,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="normal">كثافة عادية</option>
+                  <option value="compact">مضغوط (للوائح 35–42 تلميذ)</option>
+                </select>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                تُحفظ إعدادات الطباعة والتسليك تلقائياً وتُطبّق أيضاً على LaTeX والتقارير.
+              </span>
+            </div>
+
+            {/* All-Classes / Multi-Level Selector Bar */}
+            {printOptions.scope === 'all_classes' && onChangeSelectedAllLevelKeys && (
+              <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="text-slate-700">
+                    <strong>المستويات المضمنة في الدفتر الشامل:</strong>{' '}
+                    <span className="font-semibold text-teal-900 tabular-nums">
+                      {allBundles.length} برامج أسدس · {totalAllModeClasses} أقسام مسندة
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeSelectedAllLevelKeys(getSavedLevelKeys(state.levelKey))
+                      }
+                      className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      المستويات المحفوظة فقط
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const hiddenSet = new Set(hiddenLevelKeys);
+                        const sameSem = Object.values(CURRICULA)
+                          .filter(
+                            (lv) =>
+                              lv.semester === curriculum.level.semester &&
+                              (!hiddenSet.has(lv.key) || lv.key === state.levelKey)
+                          )
+                          .map((lv) => lv.key);
+                        onChangeSelectedAllLevelKeys(sameSem);
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                    >
+                      كل مستويات الأسدس {curriculum.level.semester === 1 ? 'الأول' : 'الثاني'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllLevelsPicker((v) => !v)}
+                      className="px-2.5 py-1 text-[11px] font-semibold border border-teal-800/30 bg-teal-50 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                    >
+                      {showAllLevelsPicker ? 'إخفاء قائمة المستويات' : 'اختيار المستويات يدوياً'}
+                    </button>
+                  </div>
+                </div>
+
+                {showAllLevelsPicker && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+                    {Object.values(CURRICULA)
+                      .filter(
+                        (lv) =>
+                          !hiddenLevelKeys.includes(lv.key) || lv.key === state.levelKey
+                      )
+                      .map((lv) => {
+                      const checked = selectedAllLevelKeys.includes(lv.key);
+                      return (
+                        <label
+                          key={lv.key}
+                          className={`flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer select-none ${
+                            checked
+                              ? 'border-teal-700 bg-teal-50/70 text-teal-950 font-semibold'
+                              : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:bg-slate-100/70'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAllLevelKey(lv.key)}
+                            className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                          />
+                          <span className="truncate">{lv.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Expandable Section Filter Panel */}
+            {showSectionFilter && (
+              <div className="pt-3 border-t border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {PRINT_SECTION_LABELS.map(({ key, label }) => (
+                    <label
+                      key={key}
+                      className="flex items-center gap-2 text-xs text-slate-800 px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={printOptions.sections[key]}
+                        onChange={() => toggleSection(key)}
+                        className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                      />
+                      <span className="truncate font-medium">{label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={printOptions.showPageNumbers !== false}
+                        onChange={(e) =>
+                          updatePrintOptions({
+                            ...printOptions,
+                            showPageNumbers: e.target.checked,
+                          })
+                        }
+                        className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                      />
+                      <span>
+                        إظهار ترقيم الصفحات الرسمي أسفل الأوراق (صفحة X / Y)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={printOptions.includeBlankRosters}
+                        onChange={(e) =>
+                          updatePrintOptions({
+                            ...printOptions,
+                            includeBlankRosters: e.target.checked,
+                          })
+                        }
+                        className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                      />
+                      <span>
+                        تضمين لوائح تلاميذ فارغة للطباعة اليدوية (في حالة عدم استيراد لائحة مسار)
+                      </span>
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePrintOptions({
+                        ...printOptions,
+                        sections: { ...DEFAULT_PRINT_SECTIONS },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-teal-900 border border-teal-200 bg-teal-50/70 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    تحديد جميع أقسام الدفتر
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+              <span>
+                <strong>المعاينة المطابقة للطباعة:</strong>{' '}
+                {printOptions.scope === 'all_classes' && allBundles.length > 0
+                  ? `الدفتر الشامل لجميع الأقسام (${totalAllModeClasses} أقسام عبر ${allBundles.length} برامج)`
+                  : printOptions.scope === 'full_year' && secondaryBundle
+                    ? `${curriculum.level.cover} — السنة الدراسية الكاملة (الأسدس 1 + الأسدس 2)`
+                    : curriculum.level.name}{' '}
+                · اللغة:{' '}
+                {langMode === 'biof'
+                  ? 'خيار فرنسية BIOF'
+                  : langMode === 'ar'
+                    ? 'العربية'
+                    : 'ثنائي AR/FR'}
+              </span>
+              <span>
+                الطباعة نظيفة بحجم A4 بدون رابط المتصفح أسفل الورقة — فعّل «رسومات الخلفية» في نافذة الطباعة.
+              </span>
+            </div>
+          </div>
+
+          {/* Two-Column Preview Workspace: Sticky TOC + Live A4 Pages */}
+          <div className="flex flex-col xl:flex-row gap-5 items-start">
+            {/* Interactive Table of Contents Sidebar */}
+            <aside className="w-full xl:w-64 shrink-0 xl:sticky xl:top-20 bg-white border border-slate-200 rounded-xl p-3.5 max-h-[75vh] overflow-y-auto space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <ListOrdered className="w-4 h-4 text-teal-800 shrink-0" />
+                  <span>فهرس صفحات الدفتر</span>
+                </div>
+                <span className="text-[11px] font-semibold text-teal-900 tabular-nums">
+                  {pageIndex.length} ص
+                </span>
+              </div>
+
+              {groupedPageIndex.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">
+                  لا توجد صفحات مفعّلة حالياً.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {groupedPageIndex.map((grp) => (
+                    <div key={grp.group} className="space-y-1">
+                      <div className="text-[10.5px] font-bold text-slate-400 px-1.5">
+                        {grp.group}
+                      </div>
+                      {grp.items.map((item) => {
+                        const isActive = activeAnchorId === item.anchorId;
+                        return (
+                          <button
+                            key={item.anchorId}
+                            type="button"
+                            onClick={() => handleJumpToPage(item.anchorId)}
+                            className={`w-full flex items-start gap-2 px-2 py-1.5 rounded-lg text-right text-xs transition-colors ${
+                              isActive
+                                ? 'bg-teal-900 text-white font-semibold'
+                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                            }`}
+                          >
+                            <span
+                              className={`font-mono-num text-[10.5px] shrink-0 mt-0.5 ${
+                                isActive ? 'text-amber-300' : 'text-slate-400'
+                              }`}
+                            >
+                              {String(item.pageNumber).padStart(2, '0')}
+                            </span>
+                            <span className="leading-snug">{item.title}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </aside>
+
+            {/* Live Official A4 Paper Stream */}
+            <div className="flex-1 min-w-0 w-full bg-slate-200/70 border border-slate-300 rounded-xl p-3 sm:p-5 overflow-x-auto">
+              {pageIndex.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+                  <p className="text-sm font-semibold text-slate-800">
+                    لم يتم تحديد أي قسم لمعاينته أو طباعته
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePrintOptions({
+                        ...printOptions,
+                        sections: { ...DEFAULT_PRINT_SECTIONS },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950"
+                  >
+                    <CheckSquare className="w-3.5 h-3.5" />
+                    استعادة جميع أقسام الدفتر
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className={`${
+                    printOptions.orientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[215mm]'
+                  } mx-auto ${zoomClass}`}
+                >
+                  <PrintDocument
+                    state={state}
+                    curriculum={curriculum}
+                    langMode={langMode}
+                    isPreview={true}
+                    options={printOptions}
+                    secondaryBundle={secondaryBundle}
+                    allBundles={allBundles}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Official Print / PDF */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Printer className="w-5 h-5 text-teal-800" />
+              <h2 className="text-base font-bold text-slate-900">
+                الطباعة الرسمية ومعاينة الدفتر الكامل (A4)
+              </h2>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              يُنتج الدفتر كاملا وجاهزا للمعاينة والطباعة — للأسدس الحالي أو للسنة الدراسية كاملة أو لجميع الأقسام والمستويات — وفق معايير وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل والمذكرة 142-08: صفحة الغلاف بشعارك الشخصي، البطاقة المهنية وجدول الحصص، التوزيع الدوري، التقويم التشخيصي، الدروس والقدرات المنتظرة والحصص المستقلة، بطاقات الفروض، لوائح التلاميذ، السجلات الإدارية، وحصيلة الأسدس.
+            </p>
+            <div className="pt-1 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setViewMode('preview')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 whitespace-nowrap"
+              >
+                <Eye className="w-4 h-4" />
+                معاينة الدفتر الكامل ({pageIndex.length} صفحة A4)
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintNow}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border border-teal-800 text-teal-900 bg-teal-50/60 rounded-lg hover:bg-teal-100/70 whitespace-nowrap"
+              >
+                <Printer className="w-4 h-4" />
+                طباعة الدفتر / حفظ PDF مباشرة
+              </button>
+              <span className="text-xs text-slate-500">
+                اختر «حفظ بصيغة PDF» وحجم الورق A4 مع تفعيل «رسومات الخلفية».
+              </span>
+            </div>
+          </div>
+
+      {/* XeLaTeX Official Export */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <FileCode2 className="w-5 h-5 text-sky-800" />
+          <h2 className="text-base font-bold text-slate-900">
+            النسخة الرسمية بـ XeLaTeX (لجميع المستويات والأسدسين)
+          </h2>
+        </div>
+        <p className="text-sm text-slate-600">
+          يولّد القالب الرسمي <span className="ltr-inline font-mono text-xs">{curriculum.level.file}.tex</span> مملوءا بجميع معطياتك: البطاقة المهنية، جدول الحصص المرن، التقويم التشخيصي، الدروس، الحصص المستقلة، بطاقات المذكرة 142-08 الكاملة، لوائح التلاميذ، سجل الاجتماعات والرخص، ومعدل المراقبة المستمرة.
+        </p>
+
+        {state.config.classes.length > 2 && (
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-semibold text-slate-700">
+                اختر القسمين المراد تضمينهما في عمودي قالب LaTeX:
+              </span>
+              <select
+                value={latexClassA}
+                onChange={(e) => setLatexClassA(e.target.value)}
+                className="ltr-inline border border-slate-300 rounded px-2 py-1 bg-white"
+              >
+                {state.config.classes.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    العمود A: {k.nom}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={latexClassB}
+                onChange={(e) => setLatexClassB(e.target.value)}
+                className="ltr-inline border border-slate-300 rounded px-2 py-1 bg-white"
+              >
+                <option value="">بدون عمود ثانٍ</option>
+                {state.config.classes.map((k) => (
+                  <option key={k.id} value={k.id} disabled={k.id === latexClassA}>
+                    العمود B: {k.nom}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-600">
+                لديك {state.config.classes.length} أقسام مسندة ({classPairs.length} ثنائيات) — يمكنك تصدير جميع الأقسام دفعة واحدة:
+              </span>
+              <button
+                type="button"
+                onClick={handleExportAllLatexPairs}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-teal-900 text-white rounded-md font-semibold hover:bg-teal-950 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                تصدير ملفات مدمجة لجميع الأقسام ({classPairs.length})
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              triggerDownload(
+                'donnees_cahier.tex',
+                buildTexData(state, curriculum, selectedIds)
+              );
+              onToast('تم تنزيل ملف البيانات donnees_cahier.tex');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-sky-800 text-white rounded-lg hover:bg-sky-900"
+          >
+            <Download className="w-4 h-4" />
+            تنزيل ملف البيانات donnees_cahier.tex
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerDownload(
+                `${curriculum.level.file}.tex`,
+                buildTexTemplate(state, curriculum, selectedIds, false, texLayoutOptions)
+              );
+              onToast(`تم تنزيل القالب ${curriculum.level.file}.tex`);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"
+          >
+            <Download className="w-4 h-4" />
+            تنزيل القالب {curriculum.level.file}.tex
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerDownload(
+                `${curriculum.level.file}_complet.tex`,
+                buildStandalonePairTex(state, curriculum, selectedIds, texLayoutOptions)
+              );
+              onToast('تم تنزيل ملف LaTeX المدمج الجاهز للتجميع الفوري');
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-sky-300 text-sky-900 bg-sky-50 rounded-lg hover:bg-sky-100"
+          >
+            <FileCode2 className="w-4 h-4" />
+            ملف موحد مدمج (.tex)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTexCodeModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"
+          >
+            <Eye className="w-4 h-4 text-sky-800" />
+            معاينة ونسخ كود XeLaTeX
+          </button>
+        </div>
+      </div>
+
+      {/* Local Backup & Restore (with Legacy HTML Backup Support + Auto Safety Snapshots) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Archive className="w-5 h-5 text-amber-700" />
+          <h2 className="text-base font-bold text-slate-900">
+            الحفظ المحلي والنسخ الاحتياطي (JSON)
+          </h2>
+        </div>
+        <p className="text-sm text-slate-600">
+          جميع معطياتك محفوظة محليا على جهازك فقط ولا تُرسل إلى أي خادم خارجي. يحتفظ التطبيق تلقائيا بنقطة أمان فورية قبل أي استيراد أو مسح للبيانات لإتاحة التراجع بضغطة واحدة.
+        </p>
+
+        {snapshotInfo && (
+          <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-amber-950">
+              <History className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                <strong>نقطة أمان تلقائية متاحة:</strong> {snapshotInfo.reason} (
+                <span className="ltr-inline font-mono-num">
+                  {new Date(snapshotInfo.timestamp).toLocaleString('fr-FR')}
+                </span>
+                )
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRestoreSnapshot}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-700 text-white rounded-md font-semibold hover:bg-amber-800 whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              التراجع واسترجاع الحالة السابقة
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              triggerDownload(
+                `${curriculum.level.file}_${isoDate(new Date())}.json`,
+                JSON.stringify(state, null, 2),
+                'application/json'
+              );
+              onToast('تم تصدير نسخة هذا المستوى');
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900"
+          >
+            <Download className="w-4 h-4" />
+            تصدير هذا المستوى (JSON)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerDownload(
+                `archive_cahier_textes_${isoDate(new Date())}.json`,
+                exportAllLevelsArchive(),
+                'application/json'
+              );
+              onToast('تم تصدير الأرشيف الشامل لكل المستويات');
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"
+          >
+            <Archive className="w-4 h-4" />
+            تصدير كل المستويات والأسدسين
+          </button>
+
+          <label className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 cursor-pointer">
+            <Upload className="w-4 h-4" />
+            استيراد ملف JSON (أو نسخة سابقة)
+            <input type="file" accept=".json" onChange={handleImportJson} hidden />
+          </label>
+        </div>
+
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-wrap items-center gap-4">
+            {!confirmReset && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmReset(true);
+                  setConfirmDeleteLevel(false);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                مسح تواريخ الإنجاز والنقط لهذا الأسدس...
+              </button>
+            )}
+
+            {onDeleteLevels && !confirmDeleteLevel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteLevel(true);
+                  setConfirmReset(false);
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                حذف هذا المستوى وإزالته من التطبيق...
+              </button>
+            )}
+          </div>
+
+          {confirmReset && (
+            <div className="flex flex-wrap items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
+              <span className="text-red-900 font-semibold">
+                هل تؤكد مسح كل تواريخ الدروس والفروض لهذا الأسدس؟ (تبقى الإعدادات ولوائح التلاميذ محفوظة وتُؤخذ نقطة أمان قبل المسح)
+              </span>
+              <button
+                type="button"
+                onClick={handleResetProgress}
+                className="px-3 py-1 bg-red-700 text-white rounded font-semibold"
+              >
+                نعم، امسح
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-3 py-1 border border-slate-300 bg-white rounded text-slate-700"
+              >
+                تراجع
+              </button>
+            </div>
+          )}
+
+          {confirmDeleteLevel && onDeleteLevels && (() => {
+            const visibleCount = Object.keys(CURRICULA).filter(
+              (k) => !hiddenLevelKeys.includes(k) || k === state.levelKey
+            ).length;
+            const trackKeys = Object.values(CURRICULA)
+              .filter(
+                (lv) =>
+                  lv.trackCode === curriculum.level.trackCode &&
+                  (!hiddenLevelKeys.includes(lv.key) || lv.key === state.levelKey)
+              )
+              .map((lv) => lv.key);
+            const canHideCurrent = visibleCount > 1;
+            const canHideTrack = trackKeys.length > 1 && visibleCount > trackKeys.length;
+            return (
+              <div className="flex flex-wrap items-center gap-2.5 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
+                <span className="text-red-900 font-semibold">
+                  حذف «{curriculum.level.name}» من الذاكرة المحلية{canHideCurrent ? ' وإزالته من قائمة المستويات' : ''}؟ (تُؤخذ نقطة أمان احتياطية قبل الحذف)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteLevels([state.levelKey], canHideCurrent);
+                    setSnapshotInfo(getSafetySnapshotInfo());
+                    setConfirmDeleteLevel(false);
+                  }}
+                  className="px-3 py-1 bg-red-700 text-white rounded font-semibold hover:bg-red-800"
+                >
+                  {canHideCurrent ? 'حذف الأسدس الحالي فقط' : 'مسح بيانات المستوى الحالي'}
+                </button>
+                {canHideTrack && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeleteLevels(trackKeys, true);
+                      setSnapshotInfo(getSafetySnapshotInfo());
+                      setConfirmDeleteLevel(false);
+                    }}
+                    className="px-3 py-1 border border-red-300 bg-white text-red-800 rounded font-semibold hover:bg-red-100/60"
+                  >
+                    حذف المسلك كاملاً (الأسدس 1 + 2)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteLevel(false)}
+                  className="px-3 py-1 border border-slate-300 bg-white rounded text-slate-700"
+                >
+                  تراجع
+                </button>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+        </>
+      )}
+
+      {/* Full XeLaTeX Source Preview Modal */}
+      {showTexCodeModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="معاينة الشيفرة الكاملة لـ XeLaTeX"
+          onClick={() => setShowTexCodeModal(false)}
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">
+                  معاينة الشيفرة الكاملة لـ XeLaTeX ({curriculum.level.file}_complet.tex)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  جاهز للتجميع في Overleaf أو TeXstudio بمحرك XeLaTeX وحزم AMS Math
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyFullTex}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  نسخ الكود
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerDownload(`${curriculum.level.file}_complet.tex`, standaloneTexPreview);
+                    onToast('تم تنزيل الملف الموحد (.tex)');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-900 text-white hover:bg-teal-950 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  تنزيل .tex
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTexCodeModal(false)}
+                  aria-label="إغلاق"
+                  className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-200/70"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-4 bg-slate-950">
+              <pre
+                dir="ltr"
+                className="text-left text-xs leading-relaxed text-slate-100 font-mono whitespace-pre-wrap select-all"
+              >
+                {standaloneTexPreview}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Institutional Setup Modal (Lycée, Academy, Delegation) */}
+      {showQuickSetupModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="التعديل السريع لمعطيات المؤسسة والأكاديمية والمديرية"
+          onClick={() => setShowQuickSetupModal(false)}
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-2xl w-full overflow-hidden"
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+              <div className="flex items-center gap-2 min-w-0">
+                <Building2 className="w-4 h-4 text-teal-800 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    التعديل السريع لمعطيات المؤسسة والأكاديمية والمديرية
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    تُحدَّث صفحة الغلاف وترويسات جميع صفحات المعاينة والطباعة فوراً
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuickSetupModal(false)}
+                aria-label="إغلاق"
+                className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-200/70"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveQuickSetup} className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    اسم المؤسسة (بالعربية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.lycee}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, lycee: e.target.value }))
+                    }
+                    placeholder="الثانوية التأهيلية..."
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    اسم المؤسسة (بالفرنسية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.lyceeFR}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, lyceeFR: e.target.value }))
+                    }
+                    placeholder="Lycée Qualifiant..."
+                    className="w-full ltr-inline border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    الأكاديمية الجهوية للتربية والتكوين
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.academie}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, academie: e.target.value }))
+                    }
+                    placeholder="جهة طنجة - تطوان - الحسيمة"
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    المديرية الإقليمية (بالعربية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.direction}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, direction: e.target.value }))
+                    }
+                    placeholder="المديرية الإقليمية : ..."
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    المديرية الإقليمية (بالفرنسية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.directionFR}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, directionFR: e.target.value }))
+                    }
+                    placeholder="Direction Provinciale : ..."
+                    className="w-full ltr-inline border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    الأستاذ(ة) (بالعربية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.prof}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, prof: e.target.value }))
+                    }
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    الأستاذ(ة) (بالفرنسية)
+                  </label>
+                  <input
+                    type="text"
+                    value={quickForm.profFR}
+                    onChange={(e) =>
+                      setQuickForm((prev) => ({ ...prev, profFR: e.target.value }))
+                    }
+                    className="w-full ltr-inline border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      الموسم الدراسي
+                    </label>
+                    <input
+                      type="text"
+                      value={quickForm.annee}
+                      onChange={(e) =>
+                        setQuickForm((prev) => ({ ...prev, annee: e.target.value }))
+                      }
+                      className="w-full ltr-inline font-mono-num border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-700"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      شعار المؤسسة / الأستاذ (للغلاف والوثائق)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {resolveInstitutionLogo(quickForm.customLogo) && (
+                        <img
+                          src={resolveInstitutionLogo(quickForm.customLogo)!}
+                          alt="معاينة الشعار"
+                          className="w-9 h-9 object-contain border border-slate-200 rounded p-0.5 bg-slate-50 shrink-0"
+                        />
+                      )}
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer whitespace-nowrap">
+                        <Upload className="w-3.5 h-3.5 text-teal-800" />
+                        رفع شعار
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                          onChange={handleLogoFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                      {quickForm.customLogo && (
+                        <button
+                          type="button"
+                          onClick={() => setQuickForm((prev) => ({ ...prev, customLogo: '' }))}
+                          className="px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+                        >
+                          الافتراضي
+                        </button>
+                      )}
+                      {quickForm.customLogo !== 'NONE' && (
+                        <button
+                          type="button"
+                          onClick={() => setQuickForm((prev) => ({ ...prev, customLogo: 'NONE' }))}
+                          className="px-2 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+                        >
+                          بدون شعار
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 pt-2 border-t border-slate-100 text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={quickForm.applyToAllLevels}
+                  onChange={(e) =>
+                    setQuickForm((prev) => ({
+                      ...prev,
+                      applyToAllLevels: e.target.checked,
+                    }))
+                  }
+                  className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                />
+                <span>
+                  تعميم هذه المعطيات تلقائياً على جميع المستويات والأقسام المحفوظة
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowQuickSetupModal(false)}
+                  className="px-4 py-2 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-teal-900 text-white hover:bg-teal-950 whitespace-nowrap"
+                >
+                  حفظ وتحديث المعاينة
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

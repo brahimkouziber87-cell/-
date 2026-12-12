@@ -1,0 +1,477 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  :root {
+    --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    --font-serif: "Amiri", "Traditional Arabic", Georgia, serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f7f9fa;
+    color: #0f172a;
+  }
+
+  .font-editorial {
+    font-family: var(--font-serif);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ltr-inline {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ==========================================================================
+   On-Screen Official A4 Book Preview Paper Frame
+   ========================================================================== */
+.a4-preview-sheet {
+  background: transparent;
+  color: #0f172a;
+  font-family: "Amiri", "IBM Plex Sans Arabic", serif;
+}
+
+.a4-preview-sheet .print-page {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  margin-bottom: 24px;
+  padding: 20px 22px;
+  box-shadow: 0 3px 14px -4px rgba(15, 23, 42, 0.12);
+  scroll-margin-top: 76px;
+  overflow: hidden;
+}
+
+.a4-preview-sheet .print-page:last-child {
+  margin-bottom: 0;
+}
+
+/* Visual Spiral-Binding Gutter Strip (Screen Preview Only — 22mm scaled) */
+.a4-preview-sheet.print-bind-rtl-single .print-page,
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd) {
+  padding: 20px 84px 22px 24px;
+}
+
+.a4-preview-sheet.print-bind-rtl-single .print-page::before,
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 64px;
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle at 22px 14px, #cbd5e1 4px, transparent 4.6px);
+  background-size: 64px 28px;
+  border-left: 1.5px dashed #94a3b8;
+  pointer-events: none;
+}
+
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even),
+.a4-preview-sheet.print-bind-ltr-single .print-page {
+  padding: 20px 24px 22px 84px;
+}
+
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even)::before,
+.a4-preview-sheet.print-bind-ltr-single .print-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 64px;
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle at 42px 14px, #cbd5e1 4px, transparent 4.6px);
+  background-size: 64px 28px;
+  border-right: 1.5px dashed #94a3b8;
+  pointer-events: none;
+}
+
+.a4-preview-sheet.print-bind-standard .print-page {
+  padding: 20px 22px;
+}
+
+/* Landscape Preview Frame Adjustment */
+.a4-preview-sheet.print-orient-landscape .print-cover-frame,
+.a4-preview-sheet.print-orient-landscape .print-divider-frame {
+  min-height: 175mm !important;
+}
+
+.a4-zoom-75 {
+  zoom: 0.75;
+}
+
+.a4-zoom-90 {
+  zoom: 0.9;
+}
+
+.a4-zoom-100 {
+  zoom: 1;
+}
+
+/* ==========================================================================
+   Crisp High-Clarity Official Tables (Shared in A4 Live Preview & Print)
+   ========================================================================== */
+.a4-preview-sheet table:not(.print-layout-frame),
+#print-area table:not(.print-layout-frame) {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.25pt solid #0f172a;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) th,
+.a4-preview-sheet table:not(.print-layout-frame) td,
+#print-area table:not(.print-layout-frame) th,
+#print-area table:not(.print-layout-frame) td {
+  border: 0.75pt solid #334155 !important;
+  padding: 4.5px 6px;
+  vertical-align: middle;
+  line-height: 1.52;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Extra breathing room for KaTeX fractions/limits inside official tables */
+.a4-preview-sheet table:not(.print-layout-frame) td .katex,
+#print-area table:not(.print-layout-frame) td .katex {
+  font-size: 1.02em;
+  line-height: 1.35;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) td.align-bottom,
+#print-area table:not(.print-layout-frame) td.align-bottom {
+  vertical-align: bottom !important;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) thead th,
+#print-area table:not(.print-layout-frame) thead th {
+  font-weight: 700;
+  padding: 5.5px 6px;
+  border-bottom: 1.5pt solid #0f172a !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) thead tr.bg-teal-900 th,
+#print-area table:not(.print-layout-frame) thead tr.bg-teal-900 th {
+  border-color: #134e4a !important;
+  border-bottom-color: #0f172a !important;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) tbody td,
+#print-area table:not(.print-layout-frame) tbody td {
+  color: #0f172a;
+}
+
+.a4-preview-sheet table:not(.print-layout-frame) tbody tr:nth-child(even):not([class*="bg-"]),
+#print-area table:not(.print-layout-frame) tbody tr:nth-child(even):not([class*="bg-"]) {
+  background-color: #f8fafc;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==========================================================================
+   Compact Table Density Mode (Ideal for 36-42 Student Rosters & Long Units)
+   ========================================================================== */
+.a4-preview-sheet.print-density-compact table:not(.print-layout-frame) th,
+.a4-preview-sheet.print-density-compact table:not(.print-layout-frame) td,
+#print-area.print-density-compact table:not(.print-layout-frame) th,
+#print-area.print-density-compact table:not(.print-layout-frame) td {
+  padding: 2.5px 4.5px !important;
+  line-height: 1.32 !important;
+  font-size: 9px;
+}
+
+.a4-preview-sheet.print-density-compact table:not(.print-layout-frame) thead th,
+#print-area.print-density-compact table:not(.print-layout-frame) thead th {
+  padding: 3.5px 4.5px !important;
+}
+
+.a4-preview-sheet.print-density-compact .print-sig-cell,
+#print-area.print-density-compact .print-sig-cell {
+  height: 44px !important;
+}
+
+/* ==========================================================================
+   Ink-Saver Monochrome Mode (Optimized for School Black & White Laser Printers)
+   ========================================================================== */
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-900,
+#print-area.print-theme-ink-saver .bg-teal-900 {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+  border: 1.4pt solid #0f172a !important;
+}
+
+.a4-preview-sheet.print-theme-ink-saver table:not(.print-layout-frame) thead tr.bg-teal-900 th,
+#print-area.print-theme-ink-saver table:not(.print-layout-frame) thead tr.bg-teal-900 th {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: #0f172a !important;
+}
+
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-50,
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/70,
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/40,
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/30,
+.a4-preview-sheet.print-theme-ink-saver .bg-sky-50\/60,
+.a4-preview-sheet.print-theme-ink-saver .bg-sky-50\/40,
+.a4-preview-sheet.print-theme-ink-saver .bg-amber-50\/40,
+.a4-preview-sheet.print-theme-ink-saver .bg-amber-50\/35,
+#print-area.print-theme-ink-saver .bg-teal-50,
+#print-area.print-theme-ink-saver .bg-teal-50\/70,
+#print-area.print-theme-ink-saver .bg-teal-50\/40,
+#print-area.print-theme-ink-saver .bg-teal-50\/30,
+#print-area.print-theme-ink-saver .bg-sky-50\/60,
+#print-area.print-theme-ink-saver .bg-sky-50\/40,
+#print-area.print-theme-ink-saver .bg-amber-50\/40,
+#print-area.print-theme-ink-saver .bg-amber-50\/35 {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+.a4-preview-sheet.print-theme-ink-saver .text-teal-950,
+.a4-preview-sheet.print-theme-ink-saver .text-teal-900,
+.a4-preview-sheet.print-theme-ink-saver .text-teal-800,
+.a4-preview-sheet.print-theme-ink-saver .text-teal-100,
+.a4-preview-sheet.print-theme-ink-saver .text-sky-900,
+.a4-preview-sheet.print-theme-ink-saver .text-amber-600,
+.a4-preview-sheet.print-theme-ink-saver .text-amber-200,
+.a4-preview-sheet.print-theme-ink-saver .text-amber-900,
+#print-area.print-theme-ink-saver .text-teal-950,
+#print-area.print-theme-ink-saver .text-teal-900,
+#print-area.print-theme-ink-saver .text-teal-800,
+#print-area.print-theme-ink-saver .text-teal-100,
+#print-area.print-theme-ink-saver .text-sky-900,
+#print-area.print-theme-ink-saver .text-amber-600,
+#print-area.print-theme-ink-saver .text-amber-200,
+#print-area.print-theme-ink-saver .text-amber-900 {
+  color: #0f172a !important;
+}
+
+.a4-preview-sheet.print-theme-ink-saver .border-teal-900,
+.a4-preview-sheet.print-theme-ink-saver .border-amber-500,
+.a4-preview-sheet.print-theme-ink-saver .border-sky-700,
+#print-area.print-theme-ink-saver .border-teal-900,
+#print-area.print-theme-ink-saver .border-amber-500,
+#print-area.print-theme-ink-saver .border-sky-700 {
+  border-color: #0f172a !important;
+}
+
+.a4-preview-sheet.print-theme-ink-saver .print-svg-bar,
+#print-area.print-theme-ink-saver .print-svg-bar {
+  fill: #334155 !important;
+}
+
+/* ==========================================================================
+   Official A4 Book Print Layout (Moroccan MEN Standards + 22mm Binding Gutter)
+   Top & bottom @page margins are set to 0mm + margin boxes cleared so browsers
+   NEVER print page URLs (https://...), dates, or titles at the bottom/top.
+   Physical vertical margins (9mm) are supplied by table.print-layout-frame.
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 0mm 22mm 0mm 10mm;
+
+  @top-left {
+    content: none !important;
+  }
+  @top-center {
+    content: none !important;
+  }
+  @top-right {
+    content: none !important;
+  }
+  @bottom-left {
+    content: none !important;
+  }
+  @bottom-center {
+    content: none !important;
+  }
+  @bottom-right {
+    content: none !important;
+  }
+}
+
+@page book-rtl-single {
+  size: A4 portrait;
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-rtl-duplex {
+  size: A4 portrait;
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-rtl-duplex:first {
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-rtl-duplex:left {
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-rtl-duplex:right {
+  margin: 0mm 10mm 0mm 22mm;
+}
+
+@page book-ltr-single {
+  size: A4 portrait;
+  margin: 0mm 10mm 0mm 22mm;
+}
+
+@page book-standard {
+  size: A4 portrait;
+  margin: 0mm 10mm 0mm 10mm;
+}
+
+/* A4 Landscape Book Variants (for Wide Multi-Class Tables & Rosters) */
+@page book-landscape-rtl {
+  size: A4 landscape;
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-landscape-rtl-duplex {
+  size: A4 landscape;
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-landscape-rtl-duplex:left {
+  margin: 0mm 22mm 0mm 10mm;
+}
+
+@page book-landscape-rtl-duplex:right {
+  margin: 0mm 10mm 0mm 22mm;
+}
+
+@page book-landscape-ltr {
+  size: A4 landscape;
+  margin: 0mm 10mm 0mm 22mm;
+}
+
+@page book-landscape-standard {
+  size: A4 landscape;
+  margin: 0mm 10mm 0mm 10mm;
+}
+
+#print-area {
+  display: none;
+}
+
+table.print-layout-frame {
+  width: 100%;
+  border: 0 !important;
+  border-collapse: collapse;
+}
+
+table.print-layout-frame > thead > tr > td,
+table.print-layout-frame > tbody > tr > td,
+table.print-layout-frame > tfoot > tr > td {
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+.print-layout-spacer {
+  height: 9mm;
+  display: block;
+}
+
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-family: "Amiri", "IBM Plex Sans Arabic", serif !important;
+    font-size: 10.5px !important;
+    line-height: 1.48 !important;
+  }
+
+  #app-shell {
+    display: none !important;
+  }
+
+  #print-area {
+    display: block !important;
+  }
+
+  /* Portrait Binding Named Pages */
+  #print-area.print-bind-rtl-single {
+    page: book-rtl-single;
+  }
+
+  #print-area.print-bind-rtl-duplex {
+    page: book-rtl-duplex;
+  }
+
+  #print-area.print-bind-ltr-single {
+    page: book-ltr-single;
+  }
+
+  #print-area.print-bind-standard {
+    page: book-standard;
+  }
+
+  /* Landscape Binding Named Pages */
+  #print-area.print-orient-landscape.print-bind-rtl-single {
+    page: book-landscape-rtl;
+  }
+
+  #print-area.print-orient-landscape.print-bind-rtl-duplex {
+    page: book-landscape-rtl-duplex;
+  }
+
+  #print-area.print-orient-landscape.print-bind-ltr-single {
+    page: book-landscape-ltr;
+  }
+
+  #print-area.print-orient-landscape.print-bind-standard {
+    page: book-landscape-standard;
+  }
+
+  #print-area.print-orient-landscape .print-cover-frame,
+  #print-area.print-orient-landscape .print-divider-frame {
+    min-height: 168mm !important;
+  }
+
+  .print-page {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-exact {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr,
+  .avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

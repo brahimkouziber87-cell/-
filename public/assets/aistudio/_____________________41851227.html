@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفتر النصوص التفاعلي — الرياضيات 2BAC SE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.render && render()"></script>
+<style>
+:root{--navy:#0d5c57;--teal:#0277bd;--gold:#d97706;--soft:#ecf8f6;--line:#a5b6c4;--tag:#e0f2fe;--ok:#15803d;--warn:#d97706;--bad:#b91c1c;--ds:#fef3e2}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Amiri","Traditional Arabic","Segoe UI",Tahoma,sans-serif;background:#f4f7f8;color:#1f2933;font-size:15px}
+header{background:var(--navy);color:#fff;padding:10px 16px;border-bottom:3px solid var(--gold);display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;flex:1}
+header small{opacity:.8}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button,.btn{border:1px solid var(--navy);background:#fff;color:var(--navy);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:14px}
+nav button.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.btn.pri{background:var(--navy);color:#fff}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+main{max-width:1150px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #d9e2e7;border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:18px;color:var(--navy)}
+.card h3{margin:12px 0 6px;font-size:16px;color:var(--teal)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.prog{border-radius:10px;padding:12px;color:#fff}
+.prog b{font-size:18px}
+.bar{height:8px;background:rgba(255,255,255,.35);border-radius:4px;margin-top:6px}
+.bar i{display:block;height:100%;background:#fff;border-radius:4px}
+label{display:block;font-size:13px;color:#52606d;margin-bottom:2px}
+input,select,textarea{font:inherit;font-size:14px;padding:5px 7px;border:1px solid #c5d0d8;border-radius:6px;background:#fff}
+input[type=date]{direction:ltr}
+textarea{width:100%;min-height:60px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #d3dde3;padding:5px 6px;vertical-align:top;text-align:right}
+th{background:var(--navy);color:#fff;font-weight:normal;font-size:13px}
+tr.sec td{background:var(--soft);color:var(--navy);font-weight:bold}
+.badge{display:inline-block;background:var(--tag);color:var(--teal);border:1px solid #7cc2ea;border-radius:4px;font-size:11px;padding:0 5px;margin-left:4px;font-weight:bold}
+.fr{direction:ltr;text-align:left;color:#52606d;font-size:13px;font-family:"Times New Roman",serif}
+.sug{color:#8a99a6;font-size:12px;direction:ltr;display:inline-block}
+.cell input[type=date]{width:100%}
+.cell input[type=text]{width:100%;margin-top:3px;font-size:12px}
+.done{background:#f0fdf4}
+.late{color:var(--bad)}
+.addcls{background:#f4f8f6;border:1px dashed var(--teal,#2a8c82);border-radius:8px;padding:10px 12px;margin:10px 0 14px}
+.clsbox{border:1px solid #d9e2e7;border-right:4px solid var(--navy);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.clsbox .badge{font-size:11px;background:var(--gold);color:#fff;border-radius:4px;padding:1px 6px;vertical-align:middle}
+.item{display:flex;gap:8px;align-items:flex-start;padding:7px;border-bottom:1px solid #edf1f3}
+.item input[type=checkbox]{width:20px;height:20px;margin-top:3px}
+.ev{background:var(--ds)}
+.muted{color:#7b8794;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.chap{background:var(--navy);color:#fff;padding:8px 12px;border-radius:8px 8px 0 0;border-bottom:3px solid var(--gold);display:flex;justify-content:space-between;flex-wrap:wrap}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:8px 18px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+.ltr{direction:ltr;unicode-bidi:isolate}
+#printArea{display:none}
+/* ---------- impression ---------- */
+@page{size:A4;margin:11mm 10mm}
+@media print{
+  body{background:#fff;font-size:11px}
+  header,main,.toast{display:none!important}
+  #printArea{display:block}
+  .page{page-break-after:always;break-after:page}
+  .page:last-child{page-break-after:auto}
+  th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr.sec td,.pband,.ev,.sig th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.pband{background:var(--navy);color:#fff;padding:6px 10px;border-radius:5px;border-bottom:2px solid var(--gold);display:flex;justify-content:space-between;margin-bottom:6px;font-weight:bold}
+.phead{display:flex;justify-content:space-between;border-bottom:1.5px solid var(--navy);font-size:10px;color:var(--navy);margin-bottom:6px;padding-bottom:2px}
+.sig{margin-top:10px}
+.sig th{background:var(--soft);color:var(--navy);font-size:10px}
+.sig td{height:55px}
+.cover{text-align:center;border:3px double var(--navy);padding:40px 20px;min-height:250mm}
+.cover h1{font-size:48px;color:var(--navy);margin:60px 0 10px}
+.cover h2{color:var(--gold);font-size:24px;margin:0 0 30px}
+#printArea table{font-size:10.5px}
+#printArea th,#printArea td{padding:3px 4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>دفتر النصوص التفاعلي <small id="lvname">— الرياضيات · الأسدس الأول</small></h1>
+  <select id="lvl" title="المستوى الدراسي" style="font:inherit;font-size:14px;padding:4px 8px;border-radius:6px;border:1px solid var(--gold);background:#fff;color:var(--navy);font-weight:bold"></select>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+<!-- القالب الرسمي مضمَّن (يُحدَّث آليا من cahier_textes_2BAC_SE_S1.tex) -->
+<script type="text/plain" id="tpl-tex">
+% !TEX TS-program = xelatex
+% ==============================================================================
+% دفتر النصوص -- الرياضيات -- الثانية باكالوريا علوم تجريبية -- الأسدس الأول
+% مطابق للتوزيع الدوري الرسمي وللمذكرة 142-08 (التقويم التربوي في مادة الرياضيات)
+% ==============================================================================
+\documentclass[a4paper,10pt]{article}
+\usepackage[left=1cm, right=1cm, top=1.25cm, bottom=1.55cm, headheight=35pt, footskip=25pt]{geometry}
+
+% --- Core Math, Tables & Graphics ---
+\usepackage{amsmath,amssymb}
+\usepackage[dvipsnames,x11names,table]{xcolor}
+\usepackage{graphicx}
+\usepackage{array,longtable,booktabs}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning}
+\usepackage{fontawesome5}
+
+% --- Polyglossia & Fonts (loaded last to prevent bidi conflicts) ---
+\usepackage{polyglossia}
+\setdefaultlanguage[numerals=maghrib]{arabic}
+\setotherlanguage{french}
+
+\IfFontExistsTF{Amiri}{%
+	\setmainfont[Script=Arabic,Scale=1.08]{Amiri}%
+	\newfontfamily\arabicfont[Script=Arabic,Scale=1.08]{Amiri}%
+}{%
+	\setmainfont[Script=Arabic,Scale=1.08]{Traditional Arabic}%
+	\newfontfamily\arabicfont[Script=Arabic,Scale=1.08]{Traditional Arabic}%
+}
+\IfFontExistsTF{Times New Roman}{%
+	\newfontfamily\frenchfont{Times New Roman}%
+}{%
+	\newfontfamily\frenchfont{Latin Modern Roman}%
+}
+
+\tcbset{before upper=\setRL, before lower=\setRL}
+
+% ==============================================================================
+% 1. PALETTE & METADATA
+% ==============================================================================
+\definecolor{navy}{RGB}{13, 92, 87}
+\definecolor{tealaccent}{RGB}{2, 119, 189}
+\definecolor{gold}{RGB}{217, 119, 6}
+\definecolor{softbg}{RGB}{236, 248, 246}
+\definecolor{linegray}{RGB}{165, 182, 196}
+\definecolor{tagbg}{RGB}{224, 242, 254}
+\definecolor{dsbg}{RGB}{254, 243, 226}
+
+\newcommand{\AnneeScolaire}{2026 / 2027}
+\newcommand{\AcademieAR}{جهة طنجة - تطوان - الحسيمة}
+\newcommand{\DirectionAR}{المديرية الإقليمية : طنجة - أصيلة}
+\newcommand{\DirectionFR}{Direction Provinciale : Tanger-Assilah}
+\newcommand{\LyceeAR}{الثانوية التأهيلية محمد الفقيه الركراكي}
+\newcommand{\LyceeFR}{Lycée Qualifiant Mohammed Elfaqih Erragragui}
+\newcommand{\ProfAR}{ذ. إبراهيم قزيبر}
+\newcommand{\ProfFR}{Pr. Brahim KOUZIBER}
+
+% Parallel classes
+\newcommand{\ClasseA}{2BAC PC1}
+\newcommand{\ClasseB}{2BAC SVT2}
+
+% ==============================================================================
+% 2. RUNNING HEADER & FOOTER
+% ==============================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.7pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navy}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.5pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{gold}\leaders\hrule height \footrulewidth\hfill}}
+
+\fancyhead[R]{\footnotesize\bfseries\textcolor{navy}{\LyceeAR}}
+\fancyhead[C]{\footnotesize\textcolor{tealaccent}{\textbf{دفتر النصوص -- الأسدس الأول} \LR{| Cahier de Textes (S1)}}}
+\fancyhead[L]{\footnotesize\LR{\textbf{\AnneeScolaire}}}
+
+\fancyfoot[R]{\footnotesize\ProfAR\ \LR{(\ProfFR)}}
+\fancyfoot[C]{\footnotesize\textcolor{navy}{\textbf{الرياضيات} \LR{-- 2ème Bac Sciences Expérimentales}}}
+\fancyfoot[L]{\footnotesize\LR{\textbf{\thepage\,/\,\pageref{LastPage}}}}
+
+% ==============================================================================
+% 3. LENGTHS
+% ==============================================================================
+\setlength{\parindent}{0pt}
+\setlength{\tabcolsep}{4pt}
+\setlength{\LTpre}{0pt}
+\setlength{\LTpost}{0pt}
+
+\newlength{\sigcolw}
+\setlength{\sigcolw}{\dimexpr 0.33333\textwidth - 2\tabcolsep - 0.54pt\relax}
+\newlength{\halfcolw}
+\setlength{\halfcolw}{\dimexpr 0.5\textwidth - 2\tabcolsep - 0.6pt\relax}
+\newlength{\hourcolw}
+\setlength{\hourcolw}{\dimexpr 0.125\textwidth - 0.2625cm - 2\tabcolsep - 0.45pt\relax}
+\newlength{\jalonw}
+\setlength{\jalonw}{\dimexpr 0.5\textwidth - 3.25cm - 4\tabcolsep - 1pt\relax}
+\newlength{\vacw}
+\setlength{\vacw}{\dimexpr 0.5\textwidth - 3.4cm - 5\tabcolsep - 1.2pt\relax}
+\newlength{\statcolw}
+\setlength{\statcolw}{\dimexpr 0.16666\textwidth - 2\tabcolsep - 0.47pt\relax}
+\newlength{\diagcolw}
+\setlength{\diagcolw}{\dimexpr 0.5\textwidth - 1.1cm - 3\tabcolsep - 0.8pt\relax}
+\newlength{\quartcolw}
+\setlength{\quartcolw}{\dimexpr (\textwidth - 8\tabcolsep - 2.5pt)/4\relax}
+\newlength{\brackw}
+\setlength{\brackw}{\dimexpr (\textwidth - 5.2cm - 18\tabcolsep - 4.5pt)/7\relax}
+\newlength{\semdatew}
+\setlength{\semdatew}{\dimexpr (\textwidth - 14cm - 14\tabcolsep - 3.6pt)/2\relax}
+
+% ==============================================================================
+% 4. MACROS
+% ==============================================================================
+\newcommand{\chk}{\raisebox{-0.2ex}{\tikz\draw[navy,line width=0.75pt,rounded corners=0.8pt] (0,0) rectangle (0.28,0.28);}}
+\newcommand{\pointilles}{{\color{linegray}\dotfill}}
+
+\newcommand{\badge}[1]{%
+	\tikz[baseline=(X.base)]{%
+		\node[fill=tagbg,draw=tealaccent!70,rounded corners=1.5pt,inner xsep=3.2pt,inner ysep=1.2pt,font=\scriptsize\bfseries\color{tealaccent}] (X) {#1};%
+	}%
+}
+
+\newcommand{\BandeauSection}[2]{%
+	\begin{tcolorbox}[
+		enhanced, colback=navy, colframe=navy, arc=1.5mm,
+		left=3mm, right=3mm, top=1.6mm, bottom=1.6mm,
+		boxrule=0pt, borderline south={1.5pt}{0pt}{gold}, after skip=2.5mm
+		]
+		\color{white}\textbf{\large #1} \hfill \LR{\textbf{\normalsize #2}}%
+	\end{tcolorbox}%
+}
+
+% #1 numéro, #2 titre AR, #3 titre FR, #4 semaines (texte), #5 volume horaire (texte)
+\newcommand{\BandeauLecon}[5]{%
+	\begin{tcolorbox}[
+		enhanced, colback=navy, colframe=navy, arc=2mm,
+		left=3mm, right=3mm, top=1.8mm, bottom=1.8mm,
+		boxrule=0pt, borderline south={1.8pt}{0pt}{gold}, after skip=1.5mm
+		]
+		\color{white}%
+		\textbf{\large الدرس #1 : #2} \hfill \LR{\textbf{\normalsize Chapitre #1 : #3}}\\[1mm]
+		{\footnotesize\color{gold!25!white} الأسدس الأول \quad|\quad الأسابيع : #4 \quad|\quad الغلاف الزمني الرسمي : #5 \quad|\quad الثانية باكالوريا علوم تجريبية}%
+	\end{tcolorbox}%
+}
+
+\newcommand{\SousTitreCours}[2]{%
+	\rowcolor{softbg}%
+	\multicolumn{4}{|>{\columncolor{softbg}}p{\dimexpr 17.8cm + 6\tabcolsep + 3\arrayrulewidth\relax}|}{%
+		\textbf{\textcolor{navy}{\small $\blacktriangleleft$ #1}} \hfill \LR{\textbf{\textcolor{tealaccent}{\footnotesize #2}}}%
+	}\\ \hline
+}
+
+% ------------------------------------------------------------------------------
+% Données de suivi : fournies par l'application (fichier donnees_cahier.tex).
+% Sans ce fichier, le cahier reste vierge (lignes pointillées).
+%   \SetCC{clé}{valeur}  -- clés : L1.3:A (date), L1.3:N (notes), DS1:A, DS1c:A,
+%   DS1:A:moy, DS1:A:b1..b7, DS1:rem, W5:A (dates de la semaine 5), B:L1:A ...
+% ------------------------------------------------------------------------------
+\newcommand{\SetCC}[2]{\expandafter\gdef\csname cc@#1\endcsname{#2}}
+\newcommand{\CC}[1]{\ifcsname cc@#1\endcsname\csname cc@#1\endcsname\fi}
+\newcommand{\CCor}[2]{\ifcsname cc@#1\endcsname\csname cc@#1\endcsname\else #2\fi}
+\newcommand{\CCd}[1]{\ifcsname cc@#1\endcsname\LR{\csname cc@#1\endcsname}\else\dots\dots\dots\fi}
+\newcounter{itemno}
+\gdef\curlesson{D}
+\newcommand{\chkok}{\raisebox{-0.2ex}{\tikz{\draw[navy,line width=0.75pt,rounded corners=0.8pt] (0,0) rectangle (0.28,0.28);\draw[gold,line width=1.2pt] (0.05,0.15)--(0.12,0.05)--(0.26,0.25);}}}
+
+\newcommand{\LigneCours}[3]{%
+	\rowcolor{white}%
+	\stepcounter{itemno}\xdef\curkey{\curlesson.\number\value{itemno}}%
+	\ifcsname cc@\curkey:A\endcsname\chkok\else\ifcsname cc@\curkey:B\endcsname\chkok\else\chk\fi\fi
+	\ \badge{#1}\ {\small\color{black} #2}\newline
+	\hspace*{5mm}\LR{\footnotesize\color{black!75}#3} &
+	\ifcsname cc@\curkey:N\endcsname{\scriptsize\csname cc@\curkey:N\endcsname}\else\pointilles\newline\pointilles\fi &
+	\LR{\scriptsize\CC{\curkey:A}} & \LR{\scriptsize\CC{\curkey:B}} \\ \hline
+}
+
+\newcommand{\LigneLibre}[1]{%
+	\rowcolor{white}%
+	\chk\ \textbf{\footnotesize\textcolor{gold}{#1 :}} \pointilles\newline
+	\pointilles &
+	\pointilles\newline\pointilles &
+	& \\ \hline
+}
+
+\newcommand{\BlocSignatures}{%
+	\vspace{2mm}%
+	\renewcommand{\arraystretch}{1.35}%
+	\begin{longtable}{|>{\centering\arraybackslash}p{\sigcolw}|>{\centering\arraybackslash}p{\sigcolw}|>{\centering\arraybackslash}p{\sigcolw}|}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\footnotesize\color{navy} ملاحظات وتوقيع الأستاذ} \LR{\scriptsize\color{tealaccent} (Professeur)} &
+		\textbf{\footnotesize\color{navy} ملاحظات السيد المدير / الناظر} \LR{\scriptsize\color{tealaccent} (Direction)} &
+		\textbf{\footnotesize\color{navy} ملاحظات السيد المفتش التربوي} \LR{\scriptsize\color{tealaccent} (Inspecteur)} \\* \hline
+		\rowcolor{white}\rule{0pt}{1.05cm} & & \\ \hline
+	\end{longtable}%
+}
+
+% --- Ouverture / fermeture du tableau d'une leçon ---
+\newcommand{\DebutTableauLecon}[1]{%
+	\setcounter{itemno}{0}\gdef\curlesson{L#1}%
+	\renewcommand{\arraystretch}{1.04}%
+	\begin{longtable}{|p{10.3cm}|p{3.6cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
+		\hline
+		\rowcolor{navy}
+		\textcolor{white}{\textbf{\footnotesize فقرات وعناصر الدرس المنجزة} \LR{\scriptsize (Contenu et activités)}} &
+		\textcolor{white}{\textbf{\footnotesize التمارين والواجبات} \LR{\scriptsize (Ex. / DM)}} &
+		\textcolor{white}{\LR{\scriptsize\textbf{\ClasseA}}\newline{\tiny تاريخ الإنجاز}} &
+		\textcolor{white}{\LR{\scriptsize\textbf{\ClasseB}}\newline{\tiny تاريخ الإنجاز}} \\ \hline
+		\endfirsthead
+		\hline
+		\rowcolor{navy}
+		\textcolor{white}{\textbf{\footnotesize تابع الدرس #1 : فقرات وعناصر الدرس} \LR{\scriptsize (Suite)}} &
+		\textcolor{white}{\textbf{\footnotesize التمارين والواجبات}} &
+		\textcolor{white}{\LR{\scriptsize\textbf{\ClasseA}}} &
+		\textcolor{white}{\LR{\scriptsize\textbf{\ClasseB}}} \\ \hline
+		\endhead
+}
+\newcommand{\FinTableauLecon}{%
+		\LigneLibre{دعم / تصحيح سلسلة}
+		\LigneLibre{ملاحظات / تقويم تكويني}
+	\end{longtable}
+	\vfill
+	\BlocSignatures
+	\newpage
+}
+
+% --- Page de collage du sujet (note 142-08 : sujets et barèmes consignés au cahier) ---
+\newcommand{\PageSujet}[2]{%
+	\BandeauSection{#1 : الموضوع وعناصر الإجابة وسلم التنقيط}{#2 : Sujet, corrigé \& barème}
+	\begin{tcolorbox}[enhanced, colback=white, colframe=navy!35, arc=1.5mm, height=19.3cm, valign=center, halign=center]
+		{\color{linegray}\Large يُلصق هنا موضوع الفرض وعناصر الإجابة وسلم التنقيط المفصل}\\[3mm]
+		\LR{\color{linegray}\normalsize (Coller ici le sujet, les éléments de réponse et le barème détaillé)}
+	\end{tcolorbox}
+	\vfill
+	\BlocSignatures
+	\newpage
+}
+
+\newcommand{\LigneComposante}[2]{%
+	\rowcolor{white}#1 & \textbf{#2} & & \\ \hline
+}
+
+% --- Fiche d'un devoir surveillé ---
+% #1 numéro, #2 semaine réalisation, #3 semaine correction, #4 chapitres (texte), #5 lignes \LigneComposante
+\newcommand{\CarteDS}[5]{%
+	\PageSujet{الفرض المحروس رقم #1}{Devoir Surveillé N° #1}
+	\BandeauSection{بطاقة تتبع واستثمار نتائج الفرض المحروس رقم #1 \LR{(DS#1)}}{Rapport \& Analyse du Devoir Surveillé N° #1}
+	\renewcommand{\arraystretch}{1.4}%
+	\begin{longtable}{|>{\raggedleft\arraybackslash}p{\halfcolw}|>{\raggedleft\arraybackslash}p{\halfcolw}|}
+		\hline
+		\rowcolor{white}\textbf{\textcolor{navy}{الفرض المحروس رقم :}} \LR{\textbf{#1 (DS#1)}} \hspace{0.6cm} \textbf{\textcolor{navy}{المدة :}} ساعتان \LR{(2h)} &
+		\textbf{\textcolor{navy}{المستوى والقسم :}} \LR{\ClasseA\ / \ClasseB} \\* \hline
+		\rowcolor{white}\textbf{\textcolor{navy}{الإنجاز :}} الأسبوع #2 -- {\footnotesize\LR{\ClasseA} : \CCd{DS#1:A} \quad \LR{\ClasseB} : \CCd{DS#1:B}} &
+		\textbf{\textcolor{navy}{التصحيح :}} الأسبوع #3 -- {\footnotesize\LR{\ClasseA} : \CCd{DS#1c:A} \quad \LR{\ClasseB} : \CCd{DS#1c:B}} \\* \hline
+		\rowcolor{white}\textbf{\textcolor{navy}{تاريخ إخبار التلاميذ :}} \pointilles &
+		\textbf{\textcolor{navy}{تاريخ تسليم النقط للإدارة :}} \pointilles \\* \hline
+		\rowcolor{white}\multicolumn{2}{|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-0.8pt\relax}|}{\textbf{\textcolor{navy}{الدروس المستهدفة :}} #4} \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\textbf{\textcolor{navy}{1. مواصفات الموضوع (المذكرة 142-08)} \LR{/ Spécifications du sujet :}}\\[1.2mm]
+	\renewcommand{\arraystretch}{1.35}%
+	\begin{longtable}{|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-9cm-8\tabcolsep-2.5pt\relax}|>{\centering\arraybackslash}p{3cm}|>{\centering\arraybackslash}p{3cm}|>{\centering\arraybackslash}p{3cm}|}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\scriptsize المكون} & \textbf{\scriptsize نسبة الأهمية الرسمية} & \textbf{\scriptsize النقطة المخصصة \LR{(/20)}} & \textbf{\scriptsize التمارين المعنية} \\* \hline
+		#5
+	\end{longtable}
+	\vspace{1.2mm}
+	\begin{longtable}{|*{4}{>{\centering\arraybackslash}p{\quartcolw}|}}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\scriptsize أسئلة المستوى 1 (تطبيق مباشر)} & \textbf{\scriptsize أسئلة المستوى 2 (توظيف)} & \textbf{\scriptsize أسئلة المستوى 3 \LR{(10\% -- 20\%)}} & \textbf{\scriptsize نسبة تغطية برنامج الفترة \LR{($\geq 75\%$)}} \\* \hline
+		\rowcolor{white}\LR{\dots\ \%} & \LR{\dots\ \%} & \LR{\dots\ \%} & \LR{\dots\ \%} \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\textbf{\textcolor{navy}{2. المؤشرات الإحصائية وتوزيع النقط} \LR{/ Indicateurs statistiques :}}\\[1.2mm]
+	\renewcommand{\arraystretch}{1.45}%
+	\begin{longtable}{|*{6}{>{\centering\arraybackslash}p{\statcolw}|}}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\scriptsize القسم} & \textbf{\scriptsize الحاضرون} & \textbf{\scriptsize أعلى نقطة} & \textbf{\scriptsize أدنى نقطة} & \textbf{\scriptsize معدل القسم} & \textbf{\scriptsize نسبة النجاح \LR{($\geq 10$)}} \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseA}} & \CC{DS#1:A:n} & \CC{DS#1:A:max} & \CC{DS#1:A:min} & \CC{DS#1:A:moy} & \LR{\CC{DS#1:A:succ}} \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseB}} & \CC{DS#1:B:n} & \CC{DS#1:B:max} & \CC{DS#1:B:min} & \CC{DS#1:B:moy} & \LR{\CC{DS#1:B:succ}} \\ \hline
+	\end{longtable}
+	\vspace{1.2mm}
+	\begin{longtable}{|>{\centering\arraybackslash}p{3cm}|*{7}{>{\centering\arraybackslash}p{\brackw}|}>{\centering\arraybackslash}p{2.2cm}|}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\scriptsize عدد التلاميذ حسب الفئات} &
+		\LR{\scriptsize $[0;5[$} & \LR{\scriptsize $[5;8[$} & \LR{\scriptsize $[8;10[$} & \LR{\scriptsize $[10;12[$} &
+		\LR{\scriptsize $[12;14[$} & \LR{\scriptsize $[14;16[$} & \LR{\scriptsize $[16;20]$} &
+		\textbf{\scriptsize المتغيبون} \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseA}} & \LR{\scriptsize\CC{DS#1:A:b1}} & \LR{\scriptsize\CC{DS#1:A:b2}} & \LR{\scriptsize\CC{DS#1:A:b3}} & \LR{\scriptsize\CC{DS#1:A:b4}} & \LR{\scriptsize\CC{DS#1:A:b5}} & \LR{\scriptsize\CC{DS#1:A:b6}} & \LR{\scriptsize\CC{DS#1:A:b7}} & \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseB}} & \LR{\scriptsize\CC{DS#1:B:b1}} & \LR{\scriptsize\CC{DS#1:B:b2}} & \LR{\scriptsize\CC{DS#1:B:b3}} & \LR{\scriptsize\CC{DS#1:B:b4}} & \LR{\scriptsize\CC{DS#1:B:b5}} & \LR{\scriptsize\CC{DS#1:B:b6}} & \LR{\scriptsize\CC{DS#1:B:b7}} & \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\textbf{\textcolor{navy}{3. تشخيص التعثرات وخطة الدعم والمعالجة} \LR{/ Diagnostic \& remédiation :}}\\[1.2mm]
+	\renewcommand{\arraystretch}{1.4}%
+	\begin{longtable}{|>{\centering\arraybackslash}p{2.2cm}|>{\raggedleft\arraybackslash}p{\diagcolw}|>{\raggedleft\arraybackslash}p{\diagcolw}|}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\footnotesize التمرين} &
+		\textbf{\footnotesize الصعوبات والأخطاء الشائعة المرصودة} &
+		\textbf{\footnotesize أنشطة الدعم والمعالجة المقترحة} \\* \hline
+		\rowcolor{white}\textbf{\footnotesize التمرين 1} & \rule{0pt}{1.1cm} & \\* \hline
+		\rowcolor{white}\textbf{\footnotesize التمرين 2} & \rule{0pt}{1.1cm} & \\* \hline
+		\rowcolor{white}\textbf{\footnotesize التمرين 3} & \rule{0pt}{1.1cm} & \\* \hline
+		\rowcolor{white}\textbf{\footnotesize التمرين 4} & \rule{0pt}{1.1cm} & \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\begin{tcolorbox}[enhanced, colback=softbg, colframe=navy!50, arc=1.5mm, top=1.5mm, bottom=2mm]
+		\textbf{\footnotesize\textcolor{navy}{قرارات التعديل البيداغوجي وتاريخ حصة الدعم :}} \CCor{DS#1:rem}{\pointilles\\[2.5mm]\pointilles}
+	\end{tcolorbox}
+	\vfill
+	\BlocSignatures
+	\newpage
+}
+
+% --- Fiche d'un devoir à la maison ---
+% #1 numéro, #2 semaine de remise du sujet, #3 semaine de correction, #4 chapitres
+\newcommand{\CarteDM}[4]{%
+	\BandeauSection{بطاقة الفرض المنزلي رقم #1 \LR{(DM#1)}}{Devoir à la Maison N° #1}
+	\renewcommand{\arraystretch}{1.4}%
+	\begin{longtable}{|>{\raggedleft\arraybackslash}p{\halfcolw}|>{\raggedleft\arraybackslash}p{\halfcolw}|}
+		\hline
+		\rowcolor{white}\textbf{\textcolor{navy}{إعطاء الموضوع :}} الأسبوع #2 -- {\footnotesize\LR{\ClasseA} : \CCd{DM#1g:A} \quad \LR{\ClasseB} : \CCd{DM#1g:B}} &
+		\textbf{\textcolor{navy}{تاريخ التسليم :}} \pointilles \\* \hline
+		\rowcolor{white}\textbf{\textcolor{navy}{التصحيح (حصة ساعة) :}} الأسبوع #3 -- {\footnotesize\LR{\ClasseA} : \CCd{DM#1c:A} \quad \LR{\ClasseB} : \CCd{DM#1c:B}} &
+		\textbf{\textcolor{navy}{المستوى والقسم :}} \LR{\ClasseA\ / \ClasseB} \\* \hline
+		\rowcolor{white}\multicolumn{2}{|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-2\tabcolsep-0.8pt\relax}|}{\textbf{\textcolor{navy}{الدروس المستهدفة :}} #4 \hfill {\footnotesize أسئلة المستويين 2 و 3 : \LR{30\% -- 60\%}}} \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\begin{tcolorbox}[enhanced, colback=white, colframe=navy!35, arc=1.5mm, height=10.5cm, valign=center, halign=center]
+		{\color{linegray}\large يُلصق هنا موضوع الفرض المنزلي وعناصر الإجابة وسلم التنقيط}\\[2mm]
+		\LR{\color{linegray}\small (Coller ici le sujet du devoir, le corrigé et le barème)}
+	\end{tcolorbox}
+
+	\vspace{2.5mm}
+	\renewcommand{\arraystretch}{1.45}%
+	\begin{longtable}{|*{4}{>{\centering\arraybackslash}p{\quartcolw}|}}
+		\hline
+		\rowcolor{softbg}
+		\textbf{\scriptsize القسم} & \textbf{\scriptsize عدد المسلِّمين في الأجل} & \textbf{\scriptsize عدد غير المسلِّمين} & \textbf{\scriptsize معدل القسم} \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseA}} & \CC{DM#1:A:n} & & \CC{DM#1:A:moy} \\* \hline
+		\rowcolor{white}\LR{\textbf{\scriptsize\ClasseB}} & \CC{DM#1:B:n} & & \CC{DM#1:B:moy} \\ \hline
+	\end{longtable}
+
+	\vspace{2.5mm}
+	\begin{tcolorbox}[enhanced, colback=softbg, colframe=navy!50, arc=1.5mm, top=1.5mm, bottom=2mm]
+		\textbf{\footnotesize\textcolor{navy}{أبرز الصعوبات المرصودة وإجراءات المعالجة :}} \CCor{DM#1:rem}{\pointilles\\[2.5mm]
+		\pointilles\\[2.5mm]
+		\pointilles}
+	\end{tcolorbox}
+	\vfill
+	\BlocSignatures
+	\newpage
+}
+
+% --- Liste des élèves d'une classe ---
+\newcommand{\ListeEleves}[1]{%
+	\BandeauSection{لائحة التلاميذ وتتبع نقط المراقبة المستمرة -- \LR{#1}}{Liste des élèves \& notes -- #1}
+	{\footnotesize
+	\renewcommand{\arraystretch}{1.18}%
+	\begin{longtable}{|>{\centering\arraybackslash}p{0.7cm}|p{4.5cm}|>{\centering\arraybackslash}p{2.4cm}|*{6}{>{\centering\arraybackslash}p{1.1cm}|}p{\dimexpr\textwidth-14.5cm-18\tabcolsep-4.5pt\relax}|}
+		\hline
+		\rowcolor{softbg}
+		\textbf{ر.ت} & \textbf{الاسم الكامل} & \textbf{رقم مسار} & \textbf{\LR{DM1}} & \textbf{\LR{DS1}} & \textbf{\LR{DM2}} & \textbf{\LR{DS2}} & \textbf{\LR{DM3}} & \textbf{\LR{DS3}} & \textbf{ملاحظات} \\ \hline
+		\endhead
+		\rowcolor{white}1 & & & & & & & & & \\ \hline
+		\rowcolor{white}2 & & & & & & & & & \\ \hline
+		\rowcolor{white}3 & & & & & & & & & \\ \hline
+		\rowcolor{white}4 & & & & & & & & & \\ \hline
+		\rowcolor{white}5 & & & & & & & & & \\ \hline
+		\rowcolor{white}6 & & & & & & & & & \\ \hline
+		\rowcolor{white}7 & & & & & & & & & \\ \hline
+		\rowcolor{white}8 & & & & & & & & & \\ \hline
+		\rowcolor{white}9 & & & & & & & & & \\ \hline
+		\rowcolor{white}10 & & & & & & & & & \\ \hline
+		\rowcolor{white}11 & & & & & & & & & \\ \hline
+		\rowcolor{white}12 & & & & & & & & & \\ \hline
+		\rowcolor{white}13 & & & & & & & & & \\ \hline
+		\rowcolor{white}14 & & & & & & & & & \\ \hline
+		\rowcolor{white}15 & & & & & & & & & \\ \hline
+		\rowcolor{white}16 & & & & & & & & & \\ \hline
+		\rowcolor{white}17 & & & & & & & & & \\ \hline
+		\rowcolor{white}18 & & & & & & & & & \\ \hline
+		\rowcolor{white}19 & & & & & & & & & \\ \hline
+		\rowcolor{white}20 & & & & & & & & & \\ \hline
+		\rowcolor{white}21 & & & & & & & & & \\ \hline
+		\rowcolor{white}22 & & & & & & & & & \\ \hline
+		\rowcolor{white}23 & & & & & & & & & \\ \hline
+		\rowcolor{white}24 & & & & & & & & & \\ \hline
+		\rowcolor{white}25 & & & & & & & & & \\ \hline
+		\rowcolor{white}26 & & & & & & & & & \\ \hline
+		\rowcolor{white}27 & & & & & & & & & \\ \hline
+		\rowcolor{white}28 & & & & & & & & & \\ \hline
+		\rowcolor{white}29 & & & & & & & & & \\ \hline
+		\rowcolor{white}30 & & & & & & & & & \\ \hline
+		\rowcolor{white}31 & & & & & & & & & \\ \hline
+		\rowcolor{white}32 & & & & & & & & & \\ \hline
+		\rowcolor{white}33 & & & & & & & & & \\ \hline
+		\rowcolor{white}34 & & & & & & & & & \\ \hline
+		\rowcolor{white}35 & & & & & & & & & \\ \hline
+		\rowcolor{white}36 & & & & & & & & & \\ \hline
+		\rowcolor{white}37 & & & & & & & & & \\ \hline
+		\rowcolor{white}38 & & & & & & & & & \\ \hline
+		\rowcolor{white}39 & & & & & & & & & \\ \hline
+		\rowcolor{white}40 & & & & & & & & & \\ \hline
+	\end{longtable}}
+	\newpage
+}
+
+% ==============================================================================
+% DonnÃ©es de l'application (facultatif)
+\InputIfFileExists{donnees_cahier.tex}{}{}
+
+\begin{document}
+% ==============================================================================
+
+% ==============================================================================
+% PAGE DE COUVERTURE
+% ==============================================================================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+	\draw[navy, line width=2.2pt] ([shift={(0.7cm,-0.7cm)}]current page.north west) rectangle ([shift={(-0.7cm,0.7cm)}]current page.south east);
+	\draw[gold, line width=0.9pt] ([shift={(0.88cm,-0.88cm)}]current page.north west) rectangle ([shift={(-0.88cm,0.88cm)}]current page.south east);
+	\fill[navy] ([shift={(0.88cm,-0.88cm)}]current page.north west) rectangle ([shift={(-0.88cm,-1.35cm)}]current page.north east);
+	\fill[gold] ([shift={(0.88cm,-1.35cm)}]current page.north west) rectangle ([shift={(-0.88cm,-1.44cm)}]current page.north east);
+\end{tikzpicture}
+
+\vspace*{0.6cm}
+\noindent\hspace*{0.03\textwidth}%
+\parbox[t]{0.38\textwidth}{\raggedleft\small
+	\textbf{المملكة المغربية}\\
+	وزارة التربية الوطنية والتعليم الأولي والرياضة\\
+	الأكاديمية الجهوية للتربية والتكوين\\
+	\textbf{\AcademieAR}\\
+	\DirectionAR
+}\hfill
+\parbox[t]{0.18\textwidth}{\centering
+	\vspace{0pt}%
+	\IfFileExists{002.png}{\includegraphics[height=2.2cm]{002.png}}{\rule{0pt}{2cm}}%
+}\hfill
+\parbox[t]{0.38\textwidth}{\LR{\raggedright\small
+		\textbf{Royaume du Maroc}\\
+		Ministère de l'Éducation Nationale,\\
+		du Préscolaire et des Sports\\
+		AREF Tanger-Tétouan-Al Hoceïma\\
+		\DirectionFR
+}}\hspace*{0.03\textwidth}
+
+\vspace{1.1cm}
+\begin{center}
+	\begin{tcolorbox}[
+		enhanced, width=0.88\textwidth, colback=softbg, colframe=navy,
+		boxrule=1.2pt, arc=3mm, top=4mm, bottom=4mm, halign=center
+		]
+		{\large\bfseries\textcolor{navy}{\LyceeAR}}\\[1.5mm]
+		\LR{\normalsize\bfseries\textcolor{tealaccent}{\LyceeFR}}
+	\end{tcolorbox}
+\end{center}
+
+\vspace{1.2cm}
+\begin{center}
+	{\fontsize{34}{40}\selectfont\bfseries\textcolor{navy}{دفتر النصوص}}\\[3.5mm]
+	\LR{\fontsize{21}{25}\selectfont\bfseries\textcolor{gold}{CAHIER DE TEXTES -- SEMESTRE I}}\\[5mm]
+	\textcolor{tealaccent}{\rule{0.58\textwidth}{1.5pt}}\\[4.5mm]
+	{\LARGE\bfseries مادة الرياضيات \quad\LR{| Mathématiques}}\\[2.5mm]
+	{\large السنة الثانية من سلك الباكالوريا — مسلك العلوم التجريبية \quad\textfrench{(2\textsuperscript{ème} Bac Sc. Exp.)}}\\[2mm]
+	{\normalsize\bfseries\textcolor{tealaccent}{الأسدس الأول \quad\LR{| Semestre I}}}
+\end{center}
+
+\vspace{1.2cm}
+\begin{center}
+	\begin{tcolorbox}[
+		enhanced, width=0.84\textwidth, colback=white, colframe=gold,
+		borderline={0.6pt}{2pt}{navy}, arc=2.5mm, left=5mm, right=5mm, top=4.5mm, bottom=4.5mm
+		]
+		\makebox[3.1cm][r]{\textbf{\textcolor{navy}{الأستاذ :}}}\hfill
+		\textbf{\large \ProfAR}\quad\LR{\textbf{(\ProfFR)}}\hfill
+		\LR{\makebox[3.1cm][l]{\textbf{\textcolor{navy}{: Professeur}}}}\\[3.5mm]
+		\makebox[3.1cm][r]{\textbf{\textcolor{navy}{الموسم الدراسي :}}}\hfill
+		\textbf{\large \LR{\AnneeScolaire}}\hfill
+		\LR{\makebox[3.1cm][l]{\textbf{\textcolor{navy}{: Année scolaire}}}}\\[3.5mm]
+		\makebox[3.1cm][r]{\textbf{\textcolor{navy}{الأقسام المسندة :}}}\hfill
+		\LR{\textbf{\large \textcolor{tealaccent}{\ClasseA}\qquad--\qquad\textcolor{tealaccent}{\ClasseB}}}\hfill
+		\LR{\makebox[3.1cm][l]{\textbf{\textcolor{navy}{: Classes}}}}
+	\end{tcolorbox}
+\end{center}
+
+\vfill
+\begin{center}
+	\begin{tcolorbox}[enhanced, width=0.9\textwidth, colback=softbg, colframe=navy!40, arc=1.5mm, left=4mm, right=4mm, top=2.5mm, bottom=2.5mm]
+		\footnotesize
+		\textbf{\textcolor{navy}{مذكرة تنظيمية :}} يُعد دفتر النصوص وثيقة تربوية وإدارية رسمية تعكس سير تنفيذ المقرر الدراسي والأنشطة التقويمية والداعمة بدقة وانتظام، ويُوضع رهن إشارة الإدارة التربوية وهيئة التأطير والمراقبة التربوية عند كل معاينة. تُدوَّن فيه مواضيع الفروض المحروسة والمنزلية وسلالم تنقيطها وتواريخ إجرائها وتقاريرها (المذكرة \LR{142-08}).
+	\end{tcolorbox}
+\end{center}
+
+\newpage
+
+% ==============================================================================
+% FICHE PROFESSIONNELLE + EMPLOI DU TEMPS
+% ==============================================================================
+\BandeauSection{البطاقة المهنية والشخصية وجدول الحصص}{Fiche Professionnelle \& Emploi du Temps}
+
+\renewcommand{\arraystretch}{1.45}
+\begin{longtable}{|>{\raggedleft\arraybackslash}p{\halfcolw}|>{\raggedleft\arraybackslash}p{\halfcolw}|}
+	\hline
+	\rowcolor{softbg}
+	\centering\textbf{\textcolor{navy}{المعطيات المهنية} \LR{/ Données professionnelles}} &
+	\centering\textbf{\textcolor{navy}{المعطيات الشخصية} \LR{/ Données personnelles}} \tabularnewline* \hline
+	\rowcolor{white}\textbf{الإطار / التخصص :} أستاذ التعليم الثانوي التأهيلي — الرياضيات &
+	\textbf{الاسم الكامل :} \ProfAR\ \LR{(\ProfFR)} \\*
+	\rowcolor{white}\textbf{رقم التأجير \LR{(PPR)} :} \pointilles &
+	\textbf{رقم ب.و.ت \LR{(CIN)} :} \pointilles \\*
+	\rowcolor{white}\textbf{الدرجة والرتبة :} \pointilles &
+	\textbf{الهاتف :} \pointilles \\*
+	\rowcolor{white}\textbf{مركز التكوين :} المركز الجهوي لمهن التربية والتكوين طنجة &
+	\textbf{البريد الإلكتروني :} \pointilles \\*
+	\rowcolor{white}\textbf{تاريخ التعيين بالمؤسسة :} \pointilles &
+	\textbf{الأقسام المسندة :} \LR{\ClasseA\quad--\quad\ClasseB} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{جدول الحصص الأسبوعي} \LR{/ Emploi du temps hebdomadaire :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.65}
+\begin{longtable}{|>{\centering\arraybackslash}p{1.8cm}|*{8}{>{\centering\arraybackslash}p{\hourcolw}|}}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\footnotesize اليوم / الحصة}} &
+	\textcolor{white}{\LR{\scriptsize 08h30--09h30}} &
+	\textcolor{white}{\LR{\scriptsize 09h30--10h30}} &
+	\textcolor{white}{\LR{\scriptsize 10h30--11h30}} &
+	\textcolor{white}{\LR{\scriptsize 11h30--12h30}} &
+	\textcolor{white}{\LR{\scriptsize 14h30--15h30}} &
+	\textcolor{white}{\LR{\scriptsize 15h30--16h30}} &
+	\textcolor{white}{\LR{\scriptsize 16h30--17h30}} &
+	\textcolor{white}{\LR{\scriptsize 17h30--18h30}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize الاثنين} \LR{\scriptsize Lun} & \LR{\scriptsize\CC{ET:1:1}} & \LR{\scriptsize\CC{ET:1:2}} & \LR{\scriptsize\CC{ET:1:3}} & \LR{\scriptsize\CC{ET:1:4}} & \LR{\scriptsize\CC{ET:1:5}} & \LR{\scriptsize\CC{ET:1:6}} & \LR{\scriptsize\CC{ET:1:7}} & \LR{\scriptsize\CC{ET:1:8}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize الثلاثاء} \LR{\scriptsize Mar} & \LR{\scriptsize\CC{ET:2:1}} & \LR{\scriptsize\CC{ET:2:2}} & \LR{\scriptsize\CC{ET:2:3}} & \LR{\scriptsize\CC{ET:2:4}} & \LR{\scriptsize\CC{ET:2:5}} & \LR{\scriptsize\CC{ET:2:6}} & \LR{\scriptsize\CC{ET:2:7}} & \LR{\scriptsize\CC{ET:2:8}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize الأربعاء} \LR{\scriptsize Mer} & \LR{\scriptsize\CC{ET:3:1}} & \LR{\scriptsize\CC{ET:3:2}} & \LR{\scriptsize\CC{ET:3:3}} & \LR{\scriptsize\CC{ET:3:4}} & \LR{\scriptsize\CC{ET:3:5}} & \LR{\scriptsize\CC{ET:3:6}} & \LR{\scriptsize\CC{ET:3:7}} & \LR{\scriptsize\CC{ET:3:8}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize الخميس} \LR{\scriptsize Jeu} & \LR{\scriptsize\CC{ET:4:1}} & \LR{\scriptsize\CC{ET:4:2}} & \LR{\scriptsize\CC{ET:4:3}} & \LR{\scriptsize\CC{ET:4:4}} & \LR{\scriptsize\CC{ET:4:5}} & \LR{\scriptsize\CC{ET:4:6}} & \LR{\scriptsize\CC{ET:4:7}} & \LR{\scriptsize\CC{ET:4:8}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize الجمعة} \LR{\scriptsize Ven} & \LR{\scriptsize\CC{ET:5:1}} & \LR{\scriptsize\CC{ET:5:2}} & \LR{\scriptsize\CC{ET:5:3}} & \LR{\scriptsize\CC{ET:5:4}} & \LR{\scriptsize\CC{ET:5:5}} & \LR{\scriptsize\CC{ET:5:6}} & \LR{\scriptsize\CC{ET:5:7}} & \LR{\scriptsize\CC{ET:5:8}} \\* \hline
+	\rowcolor{white}\cellcolor{softbg}\textbf{\footnotesize السبت} \LR{\scriptsize Sam} & \LR{\scriptsize\CC{ET:6:1}} & \LR{\scriptsize\CC{ET:6:2}} & \LR{\scriptsize\CC{ET:6:3}} & \LR{\scriptsize\CC{ET:6:4}} & \LR{\scriptsize\CC{ET:6:5}} & \LR{\scriptsize\CC{ET:6:6}} & \LR{\scriptsize\CC{ET:6:7}} & \LR{\scriptsize\CC{ET:6:8}} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{البنية التربوية للأقسام المسندة} \LR{/ Structure pédagogique des classes :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{|>{\centering\arraybackslash}p{3.6cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{2.2cm}|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth - 9.8cm - 10\tabcolsep - 2.4pt\relax}|}
+	\hline
+	\rowcolor{softbg}
+	\textbf{\footnotesize القسم \LR{(Classe)}} & \textbf{\footnotesize ذكور \LR{(G)}} & \textbf{\footnotesize إناث \LR{(F)}} & \textbf{\footnotesize المجموع} & \textbf{\footnotesize الغلاف الزمني الأسبوعي وملاحظات} \\* \hline
+	\rowcolor{white}\LR{\textbf{\ClasseA}} & \CC{CL:A:g} & \CC{CL:A:f} & \CC{CL:A:t} & 5 ساعات أسبوعيا (\LR{2h + 2h + 1h}) \\* \hline
+	\rowcolor{white}\LR{\textbf{\ClasseB}} & \CC{CL:B:g} & \CC{CL:B:f} & \CC{CL:B:t} & 5 ساعات أسبوعيا (\LR{2h + 2h + 1h}) \\ \hline
+\end{longtable}
+
+\vfill
+\BlocSignatures
+\newpage
+
+% ==============================================================================
+% CALENDRIER & VACANCES & ABSENCES
+% ==============================================================================
+\BandeauSection{اليومية المدرسية والعطل الرسمية -- الأسدس الأول \LR{(\AnneeScolaire)}}{Calendrier Scolaire \& Vacances (Semestre I)}
+
+\textbf{\textcolor{navy}{1. المحطات التربوية والتقويمية للأسدس الأول} \LR{/ Jalons pédagogiques du Semestre I :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.38}
+\begin{longtable}{|>{\centering\arraybackslash}p{2.7cm}|>{\raggedleft\arraybackslash}p{\jalonw}|>{\raggedright\arraybackslash}p{\jalonw}|>{\centering\arraybackslash}p{3.8cm}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\footnotesize المحطة}} &
+	\textcolor{white}{\textbf{\footnotesize العملية التربوية}} &
+	\textcolor{white}{\LR{\textbf{\footnotesize Opération pédagogique}}} &
+	\textcolor{white}{\textbf{\footnotesize الفترة الزمنية}} \\* \hline
+	\rowcolor{white}\textbf{\footnotesize الدخول المدرسي} & انطلاق الموسم، التقويم التشخيصي والدعم الوقائي & \LR{Rentrée scolaire \& Évaluation diagnostique} & \LR{Septembre 2026} \\* \hline
+	\rowcolor{white}\textbf{\footnotesize إرساء الموارد} & إنجاز الدروس السبعة للأسدس الأول (60 ساعة) & \LR{Mise en œuvre des 7 chapitres du S1 (60 h)} & الأسابيع 1 -- 15 \\* \hline
+	\rowcolor{white}\textbf{\footnotesize الفروض المنزلية} & إعطاء وتصحيح الفروض المنزلية الثلاثة (\LR{DM1, DM2, DM3}) & \LR{3 devoirs à la maison} & الأسابيع 3، 7، 13 \\* \hline
+	\rowcolor{white}\textbf{\footnotesize الفروض المحروسة} & إنجاز وتصحيح الفروض المحروسة الثلاثة (\LR{DS1, DS2, DS3}) & \LR{3 devoirs surveillés (2h)} & الأسابيع 5، 11، 14 \\* \hline
+	\rowcolor{white}\textbf{\footnotesize نهاية الأسدس I} & مسك النقط، حصيلة الأسدس، عطلة منتصف السنة & \LR{Saisie des notes \& bilan du S1} & \LR{Fin Janvier 2027} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{2. العطل المدرسية والأعياد الوطنية والدينية خلال الأسدس الأول} \LR{/ Vacances et jours fériés (S1) :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.35}
+\begin{longtable}{|>{\centering\arraybackslash}p{0.8cm}|>{\raggedleft\arraybackslash}p{\vacw}|>{\raggedright\arraybackslash}p{\vacw}|>{\centering\arraybackslash}p{4.4cm}|>{\centering\arraybackslash}p{1.6cm}|}
+	\hline
+	\rowcolor{softbg}
+	\textbf{\scriptsize ر.ت} &
+	\textbf{\scriptsize العطلة أو المناسبة} &
+	\LR{\textbf{\scriptsize Vacances / Fête}} &
+	\textbf{\scriptsize التاريخ / الفترة} &
+	\textbf{\scriptsize عدد الأيام} \\* \hline
+	\rowcolor{white}1 & العطلة البينية الأولى & \LR{1\textsuperscript{ères} vacances intermédiaires} & {\scriptsize حسب المقرر الوزاري} \LR{\scriptsize (Oct./Nov. 2026)} & \\* \hline
+	\rowcolor{white}2 & ذكرى المسيرة الخضراء المظفرة & \LR{Anniversaire de la Marche Verte} & \LR{Vendredi 06 Nov. 2026} & 1 \\* \hline
+	\rowcolor{white}3 & عيد الاستقلال المجيد & \LR{Fête de l'Indépendance} & \LR{Mercredi 18 Nov. 2026} & 1 \\* \hline
+	\rowcolor{white}4 & العطلة البينية الثانية & \LR{2\textsuperscript{èmes} vacances intermédiaires} & {\scriptsize حسب المقرر الوزاري} \LR{\scriptsize (Déc. 2026)} & \\* \hline
+	\rowcolor{white}5 & فاتح السنة الميلادية & \LR{Jour de l'An} & \LR{Vendredi 01 Janv. 2027} & 1 \\* \hline
+	\rowcolor{white}6 & ذكرى تقديم وثيقة الاستقلال & \LR{Manifeste de l'Indépendance} & \LR{Lundi 11 Janv. 2027} & 1 \\* \hline
+	\rowcolor{white}7 & رأس السنة الأمازيغية & \LR{Nouvel An Amazigh} & \LR{Jeudi 14 Janv. 2027} & 1 \\* \hline
+	\rowcolor{white}8 & عطلة منتصف السنة الدراسية & \LR{Vacances de mi-année scolaire} & {\scriptsize حسب المقرر الوزاري} \LR{\scriptsize (Fin Janv. 2027)} & \\ \hline
+\end{longtable}
+{\scriptsize\textcolor{navy}{ملاحظة :} عيد المولد النبوي الشريف (12 ربيع الأول 1448) يصادف أواخر غشت 2026، أي قبل الدخول المدرسي. تُتمَّم التواريخ وعدد الأيام وفق المقرر الوزاري لتنظيم السنة الدراسية \LR{2026/2027}.}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{3. سجل الرخص والتغيبات المبررة خلال الأسدس الأول} \LR{/ Registre des autorisations et absences (S1) :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.4}
+\begin{longtable}{|>{\centering\arraybackslash}p{0.8cm}|>{\centering\arraybackslash}p{3.4cm}|>{\centering\arraybackslash}p{2.7cm}|>{\centering\arraybackslash}p{2.7cm}|>{\centering\arraybackslash}p{1.8cm}|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth - 11.4cm - 12\tabcolsep - 2.8pt\relax}|}
+	\hline
+	\rowcolor{softbg}
+	\textbf{\scriptsize ر.ت} & \textbf{\scriptsize نوع الرخصة} & \textbf{\scriptsize من \LR{(Du)}} & \textbf{\scriptsize إلى \LR{(Au)}} & \textbf{\scriptsize عدد الأيام} & \textbf{\scriptsize ملاحظات / مرجع} \\* \hline
+	\rowcolor{white}1 & & & & & \\* \hline
+	\rowcolor{white}2 & & & & & \\* \hline
+	\rowcolor{white}3 & & & & & \\ \hline
+\end{longtable}
+
+\vfill
+\BlocSignatures
+\newpage
+
+% ==============================================================================
+% REGISTRE DES RÉUNIONS
+% ==============================================================================
+\BandeauSection{سجل الاجتماعات واللقاءات التربوية}{Registre des réunions \& rencontres pédagogiques}
+
+\renewcommand{\arraystretch}{1.6}
+\begin{longtable}{|>{\centering\arraybackslash}p{0.8cm}|>{\centering\arraybackslash}p{2.4cm}|>{\raggedleft\arraybackslash}p{4.2cm}|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-10.4cm-10\tabcolsep-2.4pt\relax}|>{\centering\arraybackslash}p{3cm}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\scriptsize ر.ت}} & \textcolor{white}{\textbf{\scriptsize التاريخ}} & \textcolor{white}{\textbf{\scriptsize نوع اللقاء}} & \textcolor{white}{\textbf{\scriptsize جدول الأعمال والقرارات المتخذة}} & \textcolor{white}{\textbf{\scriptsize الإمضاء}} \\* \hline
+	\rowcolor{white}1 & & {\scriptsize المجلس التعليمي لمادة الرياضيات} & & \\* \hline
+	\rowcolor{white}2 & & {\scriptsize مجلس القسم (\LR{\ClasseA})} & & \\* \hline
+	\rowcolor{white}3 & & {\scriptsize مجلس القسم (\LR{\ClasseB})} & & \\* \hline
+	\rowcolor{white}4 & & {\scriptsize لقاء تربوي / زيارة السيد المفتش} & & \\* \hline
+	\rowcolor{white}5 & & & & \\* \hline
+	\rowcolor{white}6 & & & & \\* \hline
+	\rowcolor{white}7 & & & & \\* \hline
+	\rowcolor{white}8 & & & & \\* \hline
+	\rowcolor{white}9 & & & & \\* \hline
+	\rowcolor{white}10 & & & & \\ \hline
+\end{longtable}
+
+\vfill
+\BlocSignatures
+\newpage
+
+% ==============================================================================
+% LISTES DES ÉLÈVES
+% ==============================================================================
+\ListeEleves{\ClasseA}
+\ListeEleves{\ClasseB}
+
+% ==============================================================================
+% RÉPARTITION PÉRIODIQUE (OFFICIELLE) & PLAN DU CONTRÔLE CONTINU
+% ==============================================================================
+\BandeauSection{التوزيع الدوري الأسبوعي للأسدس الأول (مطابق للتوزيع الرسمي)}{Répartition hebdomadaire officielle (S1)}
+
+\renewcommand{\arraystretch}{1.32}
+\begin{longtable}{|>{\centering\arraybackslash}p{1.3cm}|>{\raggedleft\arraybackslash}p{6cm}|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{2.6cm}|>{\centering\arraybackslash}p{2.6cm}|>{\centering\arraybackslash}p{\semdatew}|>{\centering\arraybackslash}p{\semdatew}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\scriptsize الأسبوع}} & \textcolor{white}{\textbf{\scriptsize المضمون}} & \textcolor{white}{\textbf{\scriptsize الساعات}} &
+	\textcolor{white}{\textbf{\scriptsize الفرض المنزلي}} & \textcolor{white}{\textbf{\scriptsize الفرض المحروس}} &
+	\textcolor{white}{\LR{\scriptsize\textbf{\ClasseA}}} & \textcolor{white}{\LR{\scriptsize\textbf{\ClasseB}}} \\* \hline
+	\rowcolor{white}1 & النهايات والاتصال & 5 & & & \LR{\scriptsize\CC{W1:A}} & \LR{\scriptsize\CC{W1:B}} \\* \hline
+	\rowcolor{white}2 & النهايات والاتصال & 5 & & & \LR{\scriptsize\CC{W2:A}} & \LR{\scriptsize\CC{W2:B}} \\* \hline
+	\rowcolor{white}3 & النهايات والاتصال & 5 & {\scriptsize إعطاء \LR{DM1}} & & \LR{\scriptsize\CC{W3:A}} & \LR{\scriptsize\CC{W3:B}} \\* \hline
+	\rowcolor{white}4 & الاشتقاق & 4 & {\scriptsize تصحيح \LR{DM1} (1س)} & & \LR{\scriptsize\CC{W4:A}} & \LR{\scriptsize\CC{W4:B}} \\* \hline
+	\rowcolor{white}5 & الاشتقاق + دراسة الدوال & \LR{2+1} & & {\scriptsize إنجاز \LR{DS1} (2س)} & \LR{\scriptsize\CC{W5:A}} & \LR{\scriptsize\CC{W5:B}} \\* \hline
+	\rowcolor{white}6 & دراسة الدوال & 3 & & {\scriptsize تصحيح \LR{DS1} (2س)} & \LR{\scriptsize\CC{W6:A}} & \LR{\scriptsize\CC{W6:B}} \\* \hline
+	\rowcolor{white}7 & المتتاليات العددية & 5 & {\scriptsize إعطاء \LR{DM2}} & & \LR{\scriptsize\CC{W7:A}} & \LR{\scriptsize\CC{W7:B}} \\* \hline
+	\rowcolor{white}8 & المتتاليات العددية & 5 & & & \LR{\scriptsize\CC{W8:A}} & \LR{\scriptsize\CC{W8:B}} \\* \hline
+	\rowcolor{white}9 & الدوال الأصلية + الدوال اللوغاريتمية & \LR{2+2} & {\scriptsize تصحيح \LR{DM2} (1س)} & & \LR{\scriptsize\CC{W9:A}} & \LR{\scriptsize\CC{W9:B}} \\* \hline
+	\rowcolor{white}10 & الدوال اللوغاريتمية & 5 & & & \LR{\scriptsize\CC{W10:A}} & \LR{\scriptsize\CC{W10:B}} \\* \hline
+	\rowcolor{white}11 & الدوال اللوغاريتمية & 3 & & {\scriptsize إنجاز \LR{DS2} (2س)} & \LR{\scriptsize\CC{W11:A}} & \LR{\scriptsize\CC{W11:B}} \\* \hline
+	\rowcolor{white}12 & الأعداد العقدية & 3 & & {\scriptsize تصحيح \LR{DS2} (2س)} & \LR{\scriptsize\CC{W12:A}} & \LR{\scriptsize\CC{W12:B}} \\* \hline
+	\rowcolor{white}13 & الأعداد العقدية & 5 & {\scriptsize إعطاء \LR{DM3}} & & \LR{\scriptsize\CC{W13:A}} & \LR{\scriptsize\CC{W13:B}} \\* \hline
+	\rowcolor{white}14 & الأعداد العقدية & 2 & {\scriptsize تصحيح \LR{DM3} (1س)} & {\scriptsize إنجاز \LR{DS3} (2س)} & \LR{\scriptsize\CC{W14:A}} & \LR{\scriptsize\CC{W14:B}} \\* \hline
+	\rowcolor{white}15 & الأعداد العقدية & 3 & & {\scriptsize تصحيح \LR{DS3} (2س)} & \LR{\scriptsize\CC{W15:A}} & \LR{\scriptsize\CC{W15:B}} \\ \hline
+	\rowcolor{softbg}
+	\multicolumn{2}{|>{\columncolor{softbg}\raggedleft\arraybackslash}p{\dimexpr 7.3cm+2\tabcolsep+0.4pt\relax}|}{\textbf{\footnotesize المجموع : 60 ساعة لإرساء الموارد + 15 ساعة للتقويم}} &
+	\textbf{\footnotesize 75} & \multicolumn{4}{>{\columncolor{softbg}\centering\arraybackslash}p{\dimexpr 5.2cm+2\semdatew+6\tabcolsep+1.2pt\relax}|}{\footnotesize \LR{15} أسبوعا \LR{× 5} ساعات} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{الغلاف الزمني لكل درس} \LR{/ Volume horaire par chapitre :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.35}
+\begin{longtable}{|>{\centering\arraybackslash}p{0.9cm}|>{\raggedleft\arraybackslash}p{5.4cm}|>{\raggedright\arraybackslash}p{5.4cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{\dimexpr\textwidth-13.7cm-10\tabcolsep-2.4pt\relax}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\scriptsize رقم}} & \textcolor{white}{\textbf{\scriptsize عنوان الدرس}} & \textcolor{white}{\LR{\textbf{\scriptsize Intitulé du chapitre}}} &
+	\textcolor{white}{\textbf{\scriptsize الغلاف}} & \textcolor{white}{\textbf{\scriptsize الأسابيع}} \\* \hline
+	\rowcolor{white}1 & النهايات والاتصال & \LR{Limites et continuité} & \LR{15 h} & 1 -- 3 \\* \hline
+	\rowcolor{white}2 & الاشتقاق & \LR{Dérivation} & \LR{6 h} & 4 -- 5 \\* \hline
+	\rowcolor{white}3 & دراسة الدوال & \LR{Étude des fonctions} & \LR{4 h} & 5 -- 6 \\* \hline
+	\rowcolor{white}4 & المتتاليات العددية & \LR{Suites numériques} & \LR{10 h} & 7 -- 8 \\* \hline
+	\rowcolor{white}5 & الدوال الأصلية & \LR{Fonctions primitives} & \LR{2 h} & 9 \\* \hline
+	\rowcolor{white}6 & الدوال اللوغاريتمية & \LR{Fonctions logarithmiques} & \LR{10 h} & 9 -- 11 \\* \hline
+	\rowcolor{white}7 & الأعداد العقدية & \LR{Nombres complexes} & \LR{13 h} & 12 -- 15 \\ \hline
+\end{longtable}
+
+\vfill
+\BlocSignatures
+\newpage
+
+\BandeauSection{مخطط المراقبة المستمرة للأسدس الأول (المذكرة 142-08)}{Planification du contrôle continu (S1)}
+
+\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{|>{\centering\arraybackslash}p{2.2cm}|>{\centering\arraybackslash}p{1.4cm}|>{\centering\arraybackslash}p{1.4cm}|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-11.4cm-14\tabcolsep-3.2pt\relax}|>{\centering\arraybackslash}p{1.2cm}|>{\centering\arraybackslash}p{2.6cm}|>{\centering\arraybackslash}p{2.6cm}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\scriptsize الفرض}} & \textcolor{white}{\textbf{\scriptsize الإنجاز}} & \textcolor{white}{\textbf{\scriptsize التصحيح}} &
+	\textcolor{white}{\textbf{\scriptsize المكونات ونسب الأهمية}} & \textcolor{white}{\textbf{\scriptsize المدة}} &
+	\textcolor{white}{\textbf{\scriptsize التاريخ} \LR{\scriptsize \ClasseA}} & \textcolor{white}{\textbf{\scriptsize التاريخ} \LR{\scriptsize \ClasseB}} \\* \hline
+	\rowcolor{white}\textbf{\scriptsize منزلي 1} \LR{\scriptsize (DM1)} & ش 3 & ش 4 & النهايات والاتصال & -- & \CCd{DM1g:A} & \CCd{DM1g:B} \\* \hline
+	\rowcolor{dsbg}\textbf{\scriptsize محروس 1} \LR{\scriptsize (DS1)} & ش 5 & ش 6 & الاتصال \textbf{50\%} -- الاشتقاق \textbf{50\%} & \LR{2h} & \CCd{DS1:A} & \CCd{DS1:B} \\* \hline
+	\rowcolor{white}\textbf{\scriptsize منزلي 2} \LR{\scriptsize (DM2)} & ش 7 & ش 9 & دراسة الدوال -- المتتاليات العددية & -- & \CCd{DM2g:A} & \CCd{DM2g:B} \\* \hline
+	\rowcolor{dsbg}\textbf{\scriptsize محروس 2} \LR{\scriptsize (DS2)} & ش 11 & ش 12 & دراسة الدوال \textbf{40\%} -- المتتاليات \textbf{45\%} -- الدوال الأصلية \textbf{15\%} & \LR{2h} & \CCd{DS2:A} & \CCd{DS2:B} \\* \hline
+	\rowcolor{white}\textbf{\scriptsize منزلي 3} \LR{\scriptsize (DM3)} & ش 13 & ش 14 & الدوال اللوغاريتمية -- الأعداد العقدية & -- & \CCd{DM3g:A} & \CCd{DM3g:B} \\* \hline
+	\rowcolor{dsbg}\textbf{\scriptsize محروس 3} \LR{\scriptsize (DS3)} & ش 14 & ش 15 & الدوال اللوغاريتمية \textbf{40\%} -- الأعداد العقدية \textbf{60\%} & \LR{2h} & \CCd{DS3:A} & \CCd{DS3:B} \\ \hline
+\end{longtable}
+
+\vspace{4.5mm}
+\begin{tcolorbox}[enhanced, colback=softbg, colframe=tealaccent!70, arc=1.5mm, left=3mm, right=3mm, top=2mm, bottom=2mm]
+	\footnotesize
+	\textbf{\textcolor{navy}{مقتضيات المذكرة 142-08 الواجب احترامها :}}
+	\begin{itemize}\setlength{\itemsep}{1.5pt}
+		\item يُخبَر التلاميذ مسبقا بمواعيد الفروض، بتنسيق مع أساتذة القسم لتفادي إرهاق التلاميذ.
+		\item يُنجز كل فرض محروس في ساعتين (\LR{2h})، ويُقدَّم تقرير عنه وتُرد الأوراق مصححة وتُسلَّم النقط للإدارة في الأسبوع الموالي لإجرائه.
+		\item يغطي موضوع الفرض ما لا يقل عن \LR{75\%} من برنامج الفترة المقوَّمة، مع احترام نسب أهمية المكونات المبينة أعلاه.
+		\item الفرض المحروس: أسئلة المستوى الثالث بين \LR{10\%} و\LR{20\%}، مع التوازن بين المستويين الأول والثاني.
+		\item الفرض المنزلي: أسئلة المستويين الثاني والثالث بنسبة بين \LR{30\%} و\LR{60\%}.
+		\item يُمنح التلميذ المتغيب بمبرر فرصة استدراك، ويستحق المتغيب بدون مبرر نقطة الصفر.
+	\end{itemize}
+\end{tcolorbox}
+
+\vfill
+\BlocSignatures
+\newpage
+
+% ==============================================================================
+% ÉVALUATION DIAGNOSTIQUE
+% ==============================================================================
+\BandeauSection{بطاقة التقويم التشخيصي والدعم الوقائي}{Évaluation Diagnostique \& Remédiation Préventive}
+
+\renewcommand{\arraystretch}{1.35}
+\begin{longtable}{|>{\raggedleft\arraybackslash}p{\halfcolw}|>{\raggedleft\arraybackslash}p{\halfcolw}|}
+	\hline
+	\rowcolor{white}\textbf{\textcolor{navy}{فترة الإنجاز :}} بداية شتنبر 2026 (قبل انطلاق الأسبوع 1) &
+	\textbf{\textcolor{navy}{المستوى والأقسام :}} \LR{\ClasseA\quad--\quad\ClasseB} \\ \hline
+\end{longtable}
+
+\vspace{2.5mm}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{10.3cm}|p{3.6cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\footnotesize المحاور والمكتسبات القبلية المستهدفة} \LR{\scriptsize (Prérequis évalués)}} &
+	\textcolor{white}{\textbf{\footnotesize أنشطة الدعم المنجزة}} &
+	\textcolor{white}{\LR{\scriptsize\textbf{\ClasseA}}} &
+	\textcolor{white}{\LR{\scriptsize\textbf{\ClasseB}}} \\* \hline
+	\LigneCours{استقبال}{تعارف، تقديم المنهاج السنوي، وميثاق القسم والتقويم}{Prise de contact, présentation du programme et modalités d'évaluation}
+	\LigneCours{رائز}{تمرير رائز التقويم التشخيصي للمكتسبات القبلية}{Passation du test diagnostique des prérequis}
+	\LigneCours{تصحيح}{تصحيح جماعي للرائز وتفييء المتعلمين حسب التعثرات}{Correction collective et identification des difficultés fréquentes}
+	\LigneCours{دعم 1}{الحساب الجبري، التعميل، وحل المعادلات والمتراجحات}{Calcul algébrique, factorisation, équations et inéquations}
+	\LigneCours{دعم 2}{عموميات حول الدوال العددية، النهايات والاشتقاق (السنة الأولى)}{Généralités sur les fonctions, limites et dérivation (1\textsuperscript{ère} année)}
+	\LigneCours{دعم 3}{المتتاليات العددية، الاستدلال بالترجع، والحساب المثلثي}{Suites numériques, raisonnement par récurrence et trigonométrie}
+	\LigneCours{دعم 4}{الحساب المتجهي والهندسة التحليلية في المستوى (تمهيدا للأعداد العقدية)}{Calcul vectoriel et géométrie analytique du plan}
+	\LigneLibre{حصيلة التشخيص}
+\end{longtable}
+
+\vspace{3mm}
+\begin{tcolorbox}[enhanced, colback=softbg, colframe=navy!50, arc=1.5mm, top=1.5mm, bottom=2mm]
+	\textbf{\footnotesize\textcolor{navy}{خلاصة نتائج التقويم التشخيصي وخطة التدخل :}} \pointilles\\[2.5mm]
+	\pointilles\\[2.5mm]
+	\pointilles
+\end{tcolorbox}
+
+\vfill
+\BlocSignatures
+\newpage
+
+% ==============================================================================
+% LEÇON 1 : LIMITES ET CONTINUITÉ (15 h — S1 à S3)
+% ==============================================================================
+\BandeauLecon{1}{النهايات والاتصال}{Limites et Continuité}{1 -- 3}{15 ساعة}
+\DebutTableauLecon{1}
+	\SousTitreCours{I. الاتصال في نقطة والاتصال على مجال}{I. Continuité en un point et sur un intervalle}
+	\LigneCours{تذكير}{تذكير حول حساب النهايات (النهايات الاعتيادية والعمليات)}{Rappels sur les limites usuelles et opérations}
+	\LigneCours{تعريف}{الاتصال في نقطة $x_0$ : $\lim_{x\to x_0} f(x)=f(x_0)$}{Continuité en un point $x_0$ -- Exemples et contre-exemples}
+	\LigneCours{خاصية}{الاتصال على اليمين وعلى اليسار في نقطة}{Continuité à droite et à gauche en $x_0$}
+	\LigneCours{تطبيق}{دراسة اتصال دالة معرفة بأجزاء عند نقطة الربط}{Application : fonction définie par morceaux}
+	\LigneCours{تعريف}{الاتصال على مجال -- قصور دالة -- اتصال الدوال الاعتيادية}{Continuité sur un intervalle, restriction, fonctions usuelles}
+	\LigneCours{خاصية}{العمليات على الدوال المتصلة}{Opérations : $f+g$, $fg$, $\frac{f}{g}$, $|f|$}
+	\LigneCours{خاصية}{اتصال مركب دالتين ونهاية مركب دالتين}{Continuité et limite de $g\circ f$}
+	\SousTitreCours{II. صورة مجال ومبرهنة القيم الوسيطية}{II. Image d'un intervalle et T.V.I.}
+	\LigneCours{خاصية}{صورة قطعة ومجال بدالة متصلة، وبدالة متصلة ورتيبة قطعا}{Image d'un segment / intervalle par une fonction continue (strictement monotone)}
+	\LigneCours{مبرهنة}{مبرهنة القيم الوسيطية ونتائجها على المعادلة $f(x)=0$}{T.V.I. : existence et unicité d'une solution de $f(x)=0$}
+	\LigneCours{طريقة}{طريقة التفرع الثنائي لتأطير حل معادلة}{Méthode de dichotomie pour encadrer $\alpha$}
+	\SousTitreCours{III. الدالة العكسية ودالة الجذر من الرتبة $n$}{III. Fonction réciproque et fonction racine $n$-ième}
+	\LigneCours{مبرهنة}{الدالة العكسية لدالة متصلة ورتيبة قطعا: اتصالها، رتابتها، والتماثل المبياني}{Bijection réciproque $f^{-1}$ : continuité, monotonie, symétrie des courbes}
+	\LigneCours{تعريف}{دالة الجذر من الرتبة $n$ وخاصياتها، والعمليات على الجذور}{Fonction $\sqrt[n]{x}$, propriétés et opérations}
+	\LigneCours{خاصية}{اتصال ونهاية الدالة $x\mapsto\sqrt[n]{u(x)}$}{Continuité et limite de $\sqrt[n]{u}$}
+	\LigneCours{تعريف}{القوة الجذرية لعدد حقيقي موجب قطعا وخاصياتها}{Puissances rationnelles d'un réel strictement positif}
+	\LigneCours{تطبيق}{حساب نهايات وحل معادلات ومتراجحات تتضمن جذورا من الرتبة $n$}{Applications : limites, équations et inéquations}
+\FinTableauLecon
+
+\CarteDM{1}{3}{4}{النهايات والاتصال \LR{(Limites et continuité)}}
+
+% ==============================================================================
+% LEÇON 2 : DÉRIVATION (6 h — S4 à S5)
+% ==============================================================================
+\BandeauLecon{2}{الاشتقاق}{Dérivation}{4 -- 5}{6 ساعات}
+\DebutTableauLecon{2}
+	\SousTitreCours{I. الاشتقاق في نقطة}{I. Dérivabilité en un point}
+	\LigneCours{تذكير}{الاشتقاق في نقطة والتأويل الهندسي: معادلة المماس}{Dérivabilité en $x_0$ et équation de la tangente}
+	\LigneCours{تعريف}{الاشتقاق على اليمين وعلى اليسار -- نصف المماس}{Dérivabilité à droite / à gauche -- demi-tangentes}
+	\LigneCours{خاصية}{كل دالة قابلة للاشتقاق في نقطة متصلة فيها -- مثال مضاد}{Dérivabilité implique continuité -- contre-exemple}
+	\SousTitreCours{II. الاشتقاق على مجال}{II. Dérivabilité sur un intervalle}
+	\LigneCours{خاصية}{الدالة المشتقة، العمليات، ومشتقات الدوال الاعتيادية}{Fonction dérivée, opérations et dérivées usuelles}
+	\LigneCours{مبرهنة}{مشتقة مركب دالتين $(g\circ f)'$}{Dérivée d'une fonction composée}
+	\LigneCours{مبرهنة}{قابلية اشتقاق الدالة العكسية ومشتقتها $(f^{-1})'$}{Dérivabilité et dérivée de la fonction réciproque}
+	\LigneCours{تطبيق}{مشتقة الدالة $\sqrt[n]{u}$ والدالة $u^r$ ($r\in\mathbb{Q}^*$)}{Dérivée de $\sqrt[n]{u}$ et de $u^r$}
+	\LigneCours{تعريف}{المشتقة الثانية والمشتقات المتتالية}{Dérivée seconde et dérivées successives}
+\FinTableauLecon
+
+\CarteDS{1}{5}{6}{النهايات والاتصال + الاشتقاق \LR{(Limites, continuité \& dérivation)}}{%
+	\LigneComposante{النهايات والاتصال}{50\%}
+	\LigneComposante{الاشتقاق}{50\%}}
+
+% ==============================================================================
+% LEÇON 3 : ÉTUDE DES FONCTIONS (4 h — S5 à S6)
+% ==============================================================================
+\BandeauLecon{3}{دراسة الدوال}{Étude des Fonctions}{5 -- 6}{4 ساعات}
+\DebutTableauLecon{3}
+	\SousTitreCours{I. تطبيقات الاشتقاق}{I. Applications de la dérivation}
+	\LigneCours{مبرهنة}{رتابة دالة قابلة للاشتقاق على مجال، ومطاريفها}{Sens de variation et extremums}
+	\LigneCours{تعريف}{تقعر وتحدب منحنى ونقطة الانعطاف باستعمال $f''$}{Concavité, convexité et point d'inflexion}
+	\SousTitreCours{II. الفروع اللانهائية وعناصر التماثل}{II. Branches infinies et éléments de symétrie}
+	\LigneCours{طريقة}{المقاربات الأفقية والعمودية والمائلة، والاتجاهات المقاربة}{Asymptotes et directions asymptotiques (branches paraboliques)}
+	\LigneCours{خاصية}{محور تماثل ومركز تماثل منحنى دالة}{Axe et centre de symétrie d'une courbe}
+	\LigneCours{طريقة}{الوضع النسبي لمنحنى ومستقيم أو منحنيين}{Position relative d'une courbe et d'une droite}
+	\SousTitreCours{III. دراسة دوال وتمثيلها المبياني}{III. Étude et représentation graphique}
+	\LigneCours{تطبيق}{دراسة شاملة لدوال حدودية وجذرية ولاجذرية ومثلثية وتمثيلها}{Étude complète de fonctions polynômes, rationnelles, irrationnelles, trigonométriques}
+	\LigneCours{تطبيق}{استغلال المنحنى لحل معادلات ومتراجحات مبيانيا}{Résolution graphique d'équations et d'inéquations}
+\FinTableauLecon
+
+% ==============================================================================
+% LEÇON 4 : SUITES NUMÉRIQUES (10 h — S7 à S8)
+% ==============================================================================
+\BandeauLecon{4}{المتتاليات العددية}{Suites Numériques}{7 -- 8}{10 ساعات}
+\DebutTableauLecon{4}
+	\SousTitreCours{I. تذكير}{I. Rappels}
+	\LigneCours{تذكير}{الاستدلال بالترجع، المتتاليات المكبورة والمصغورة والمحدودة، والرتابة}{Raisonnement par récurrence, suites bornées et monotonie}
+	\LigneCours{تذكير}{المتتاليات الحسابية والهندسية: الحد العام ومجموع حدود متتابعة}{Suites arithmétiques et géométriques : terme général et somme}
+	\SousTitreCours{II. نهاية متتالية عددية}{II. Limite d'une suite numérique}
+	\LigneCours{تعريف}{المتتالية المتقاربة والمتتالية المتباعدة}{Suite convergente, suite divergente}
+	\LigneCours{خاصية}{نهايات المتتاليات المرجعية: $n^r$ ($r\in\mathbb{Q}^*$) و $q^n$ حسب قيم $q$}{Limites de référence : $n^r$ et $q^n$}
+	\LigneCours{خاصية}{العمليات على النهايات ومصاديق التقارب (المقارنة والتأطير)}{Opérations sur les limites, comparaison et encadrement}
+	\LigneCours{مبرهنة}{تقارب كل متتالية تزايدية ومكبورة أو تناقصية ومصغورة}{Convergence des suites monotones bornées}
+	\SousTitreCours{III. المتتاليات من نوع $v_n=f(u_n)$ و $u_{n+1}=f(u_n)$}{III. Suites $f(u_n)$ et suites récurrentes}
+	\LigneCours{خاصية}{نهاية المتتالية $v_n=f(u_n)$ حيث $f$ متصلة}{Limite de $f(u_n)$ pour $f$ continue}
+	\LigneCours{مبرهنة}{المتتالية $u_{n+1}=f(u_n)$: إذا تقاربت نحو $\ell$ فإن $f(\ell)=\ell$}{Suites récurrentes : la limite vérifie $f(\ell)=\ell$}
+	\LigneCours{تطبيق}{دراسة متتاليات ترجعية باستعمال متتالية مساعدة}{Étude de suites récurrentes à l'aide d'une suite auxiliaire}
+\FinTableauLecon
+
+\CarteDM{2}{7}{9}{دراسة الدوال + المتتاليات العددية \LR{(Étude des fonctions \& suites)}}
+
+% ==============================================================================
+% LEÇON 5 : FONCTIONS PRIMITIVES (2 h — S9)
+% ==============================================================================
+\BandeauLecon{5}{الدوال الأصلية}{Fonctions Primitives}{9}{ساعتان}
+\DebutTableauLecon{5}
+	\SousTitreCours{I. تعريف وخاصيات}{I. Définition et propriétés}
+	\LigneCours{تعريف}{الدالة الأصلية لدالة على مجال، ووجودها لكل دالة متصلة}{Primitive sur un intervalle -- existence pour une fonction continue}
+	\LigneCours{خاصية}{مجموعة الدوال الأصلية $F+c$، والدالة الأصلية التي تحقق $F(x_0)=y_0$}{Ensemble des primitives et condition initiale}
+	\SousTitreCours{II. العمليات والجدول}{II. Opérations et tableau}
+	\LigneCours{خاصية}{الدالة الأصلية لـ $f+g$ و $\lambda f$، وجدول الدوال الأصلية الاعتيادية}{Linéarité et tableau des primitives usuelles}
+	\LigneCours{تطبيق}{الأشكال المركبة: $u'u^r$، $\frac{u'}{u^2}$، $\frac{u'}{\sqrt{u}}$، $u'\cdot(v'\circ u)$}{Formes composées usuelles}
+\FinTableauLecon
+
+% ==============================================================================
+% LEÇON 6 : FONCTIONS LOGARITHMIQUES (10 h — S9 à S11)
+% ==============================================================================
+\BandeauLecon{6}{الدوال اللوغاريتمية}{Fonctions Logarithmiques}{9 -- 11}{10 ساعات}
+\DebutTableauLecon{6}
+	\SousTitreCours{I. دالة اللوغاريتم النبيري}{I. Fonction logarithme népérien}
+	\LigneCours{تعريف}{$\ln$ هي الدالة الأصلية لـ $x\mapsto\frac{1}{x}$ على $]0,+\infty[$ التي تنعدم في 1}{Définition de $\ln$}
+	\LigneCours{خاصية}{الخاصيات الجبرية: $\ln(ab)$، $\ln\frac{a}{b}$، $\ln(a^r)$ -- العدد $e$}{Propriétés algébriques -- le nombre $e$}
+	\LigneCours{طريقة}{حل معادلات ومتراجحات ونظمات تتضمن $\ln$}{Équations, inéquations et systèmes}
+	\SousTitreCours{II. دراسة الدالة $\ln$}{II. Étude de la fonction $\ln$}
+	\LigneCours{خاصية}{النهايات الاعتيادية: $\lim_{0^+}x\ln x$، $\lim_{+\infty}\frac{\ln x}{x}$، $\lim_{0}\frac{\ln(1+x)}{x}$ ...}{Limites usuelles}
+	\LigneCours{تطبيق}{التغيرات والفروع اللانهائية والتمثيل المبياني للدالة $\ln$}{Variations, branches infinies et courbe de $\ln$}
+	\LigneCours{خاصية}{مشتقة $\ln|u|$ والدوال الأصلية لدالة من الشكل $\frac{u'}{u}$}{Dérivée de $\ln|u|$ et primitives de $\frac{u'}{u}$}
+	\LigneCours{تطبيق}{دراسة دوال لوغاريتمية وتمثيلها المبياني}{Étude de fonctions comportant $\ln$}
+	\SousTitreCours{III. دالة اللوغاريتم للأساس $a$}{III. Logarithme de base $a$}
+	\LigneCours{تعريف}{الدالة $\log_a$ واللوغاريتم العشري $\log$، وخاصياتهما}{Fonction $\log_a$ et logarithme décimal}
+\FinTableauLecon
+
+\CarteDS{2}{11}{12}{دراسة الدوال + المتتاليات العددية + الدوال الأصلية}{%
+	\LigneComposante{دراسة الدوال}{40\%}
+	\LigneComposante{المتتاليات العددية}{45\%}
+	\LigneComposante{الدوال الأصلية}{15\%}}
+
+% ==============================================================================
+% LEÇON 7 : NOMBRES COMPLEXES (13 h — S12 à S15)
+% ==============================================================================
+\BandeauLecon{7}{الأعداد العقدية}{Nombres Complexes}{12 -- 15}{13 ساعة}
+\DebutTableauLecon{7}
+	\SousTitreCours{I. الشكل الجبري والتمثيل الهندسي}{I. Forme algébrique et représentation géométrique}
+	\LigneCours{تعريف}{المجموعة $\mathbb{C}$، الشكل الجبري، الجزء الحقيقي والجزء التخيلي، تساوي عددين عقديين}{L'ensemble $\mathbb{C}$, forme algébrique, égalité}
+	\LigneCours{تعريف}{التمثيل الهندسي: لحق نقطة، لحق متجهة، لحق منتصف قطعة}{Affixe d'un point, d'un vecteur, du milieu}
+	\LigneCours{خاصية}{العمليات في $\mathbb{C}$ وتأويلها الهندسي، واستقامية ثلاث نقط}{Opérations, interprétation géométrique, alignement}
+	\SousTitreCours{II. المرافق والمعيار}{II. Conjugué et module}
+	\LigneCours{خاصية}{مرافق عدد عقدي وخاصياته}{Conjugué et propriétés}
+	\LigneCours{خاصية}{معيار عدد عقدي وخاصياته، والمسافة $AB=|z_B-z_A|$}{Module, propriétés et distance}
+	\SousTitreCours{III. الشكل المثلثي والشكل الأسي}{III. Forme trigonométrique et forme exponentielle}
+	\LigneCours{تعريف}{عمدة عدد عقدي غير منعدم، والشكل المثلثي}{Argument et forme trigonométrique}
+	\LigneCours{خاصية}{عمدة جداء وخارج وقوة، وصيغة موافر}{Arguments d'un produit, d'un quotient -- formule de Moivre}
+	\LigneCours{تعريف}{الترميز الأسي $e^{i\theta}$ وصيغتا أولير، وتطبيقات (الإخطاط)}{Notation exponentielle, formules d'Euler, linéarisation}
+	\SousTitreCours{IV. المعادلات والتحويلات}{IV. Équations et transformations}
+	\LigneCours{طريقة}{المعادلة من الدرجة الثانية ذات المعاملات الحقيقية في $\mathbb{C}$}{Équation du second degré à coefficients réels}
+	\LigneCours{خاصية}{الكتابة العقدية للإزاحة والتحاكي والدوران}{Écriture complexe : translation, homothétie, rotation}
+	\LigneCours{تطبيق}{التأويل الهندسي لـ $\frac{z_C-z_A}{z_B-z_A}$: الاستقامية، التعامد، طبيعة مثلث، تداور}{Interprétation de $\frac{c-a}{b-a}$ : alignement, orthogonalité, triangles}
+\FinTableauLecon
+
+\CarteDM{3}{13}{14}{الدوال اللوغاريتمية + الأعداد العقدية \LR{(Logarithmes \& complexes)}}
+
+\CarteDS{3}{14}{15}{الدوال اللوغاريتمية + الأعداد العقدية \LR{(Logarithmes \& nombres complexes)}}{%
+	\LigneComposante{الدوال اللوغاريتمية}{40\%}
+	\LigneComposante{الأعداد العقدية}{60\%}}
+
+% ==============================================================================
+% BILAN DU SEMESTRE I
+% ==============================================================================
+\BandeauSection{حصيلة الأسدس الأول}{Bilan du Semestre I}
+
+\textbf{\textcolor{navy}{1. نسبة إنجاز البرنامج} \LR{/ Taux de réalisation du programme :}}\\[1.5mm]
+\renewcommand{\arraystretch}{1.5}
+\begin{longtable}{|>{\raggedleft\arraybackslash}p{\dimexpr\textwidth-10cm-8\tabcolsep-2.5pt\relax}|>{\centering\arraybackslash}p{2.5cm}|>{\centering\arraybackslash}p{3.75cm}|>{\centering\arraybackslash}p{3.75cm}|}
+	\hline
+	\rowcolor{navy}
+	\textcolor{white}{\textbf{\scriptsize الدرس}} & \textcolor{white}{\textbf{\scriptsize الغلاف الرسمي}} & \textcolor{white}{\LR{\scriptsize\textbf{\ClasseA}}\ {\scriptsize(الساعات المنجزة)}} & \textcolor{white}{\LR{\scriptsize\textbf{\ClasseB}}\ {\scriptsize(الساعات المنجزة)}} \\* \hline
+	\rowcolor{white}النهايات والاتصال & 15 & \CC{B:L1:A} & \CC{B:L1:B} \\* \hline
+	\rowcolor{white}الاشتقاق & 6 & \CC{B:L2:A} & \CC{B:L2:B} \\* \hline
+	\rowcolor{white}دراسة الدوال & 4 & \CC{B:L3:A} & \CC{B:L3:B} \\* \hline
+	\rowcolor{white}المتتاليات العددية & 10 & \CC{B:L4:A} & \CC{B:L4:B} \\* \hline
+	\rowcolor{white}الدوال الأصلية & 2 & \CC{B:L5:A} & \CC{B:L5:B} \\* \hline
+	\rowcolor{white}الدوال اللوغاريتمية & 10 & \CC{B:L6:A} & \CC{B:L6:B} \\* \hline
+	\rowcolor{white}الأعداد العقدية & 13 & \CC{B:L7:A} & \CC{B:L7:B} \\* \hline
+	\rowcolor{softbg}\textbf{المجموع / نسبة الإنجاز} & \textbf{60} & \CCor{B:tot:A}{\LR{\dots\ h \quad / \quad \dots\ \%}} & \CCor{B:tot:B}{\LR{\dots\ h \quad / \quad \dots\ \%}} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\textbf{\textcolor{navy}{2. معدلات المراقبة المستمرة} \LR{/ Moyennes du contrôle continu :}}\\[1.5mm]
+\begin{longtable}{|>{\centering\arraybackslash}p{2.6cm}|*{6}{>{\centering\arraybackslash}p{\dimexpr(\textwidth-6.3cm-16\tabcolsep-4pt)/6\relax}|}>{\centering\arraybackslash}p{3.4cm}|}
+	\hline
+	\rowcolor{softbg}
+	\textbf{\scriptsize القسم} & \LR{\scriptsize\textbf{DM1}} & \LR{\scriptsize\textbf{DS1}} & \LR{\scriptsize\textbf{DM2}} & \LR{\scriptsize\textbf{DS2}} & \LR{\scriptsize\textbf{DM3}} & \LR{\scriptsize\textbf{DS3}} & \textbf{\scriptsize معدل المراقبة المستمرة} \\* \hline
+	\rowcolor{white}\LR{\textbf{\ClasseA}} & \CC{DM1:A:moy} & \CC{DS1:A:moy} & \CC{DM2:A:moy} & \CC{DS2:A:moy} & \CC{DM3:A:moy} & \CC{DS3:A:moy} & \CC{CC:A:moy} \\* \hline
+	\rowcolor{white}\LR{\textbf{\ClasseB}} & \CC{DM1:B:moy} & \CC{DS1:B:moy} & \CC{DM2:B:moy} & \CC{DS2:B:moy} & \CC{DM3:B:moy} & \CC{DS3:B:moy} & \CC{CC:B:moy} \\ \hline
+\end{longtable}
+
+\vspace{4mm}
+\begin{tcolorbox}[enhanced, colback=softbg, colframe=navy!50, arc=1.5mm, top=1.5mm, bottom=2mm]
+	\textbf{\footnotesize\textcolor{navy}{أنشطة الدعم المنجزة، الصعوبات المسجلة، والتعديلات المقترحة للأسدس الثاني :}} \pointilles\\[2.5mm]
+	\pointilles\\[2.5mm]
+	\pointilles\\[2.5mm]
+	\pointilles
+\end{tcolorbox}
+
+\vfill
+\BlocSignatures
+
+\end{document}
+</script>
+
+<script>
+"use strict";
+const r = String.raw;
+// =====================================================================
+// 1. البرنامج الرسمي (مطابق لـ cahier_textes_2BAC_SE_S1.tex)
+// =====================================================================
+const LEVELS = {};
+LEVELS['2BSE'] = {name:'الثانية باكالوريا علوم تجريبية',nameFR:'2ème Bac Sciences Expérimentales',short:'2BAC SE',
+ cover:'السنة الثانية من سلك الباكالوريا — مسلك العلوم التجريبية',coverFR:r`2\textsuperscript{ème} Bac Sc. Exp.`,
+ file:'cahier_textes_2BAC_SE_S1',key:'cdt-2bacse-s1-v1',cls:['2BAC PC1','2BAC SVT2'],prog:[
+ {id:'L1',ar:'النهايات والاتصال',fr:'Limites et continuité',h:15,w:'1 – 3',sec:[
+  {ar:'I. الاتصال في نقطة والاتصال على مجال',fr:'I. Continuité en un point et sur un intervalle',it:[
+   ['تذكير','تذكير حول حساب النهايات (النهايات الاعتيادية والعمليات)','Rappels sur les limites usuelles et opérations'],
+   ['تعريف',r`الاتصال في نقطة $x_0$ : $\lim_{x\to x_0} f(x)=f(x_0)$`,'Continuité en un point – exemples et contre-exemples'],
+   ['خاصية','الاتصال على اليمين وعلى اليسار في نقطة',r`Continuité à droite et à gauche en $x_0$`],
+   ['تطبيق','دراسة اتصال دالة معرفة بأجزاء عند نقطة الربط','Fonction définie par morceaux'],
+   ['تعريف','الاتصال على مجال – قصور دالة – اتصال الدوال الاعتيادية','Continuité sur un intervalle, restriction'],
+   ['خاصية','العمليات على الدوال المتصلة',r`Opérations : $f+g$, $fg$, $\frac{f}{g}$, $|f|$`],
+   ['خاصية','اتصال مركب دالتين ونهاية مركب دالتين',r`Continuité et limite de $g\circ f$`]]},
+  {ar:'II. صورة مجال ومبرهنة القيم الوسيطية',fr:'II. Image d\'un intervalle et T.V.I.',it:[
+   ['خاصية','صورة قطعة ومجال بدالة متصلة، وبدالة متصلة ورتيبة قطعا','Image d\'un intervalle par une fonction continue'],
+   ['مبرهنة',r`مبرهنة القيم الوسيطية ونتائجها على المعادلة $f(x)=0$`,'T.V.I. : existence et unicité d\'une solution'],
+   ['طريقة','طريقة التفرع الثنائي لتأطير حل معادلة',r`Méthode de dichotomie pour encadrer $\alpha$`]]},
+  {ar:r`III. الدالة العكسية ودالة الجذر من الرتبة $n$`,fr:r`III. Fonction réciproque et racine $n$-ième`,it:[
+   ['مبرهنة','الدالة العكسية لدالة متصلة ورتيبة قطعا: اتصالها، رتابتها، والتماثل المبياني',r`Bijection réciproque $f^{-1}$`],
+   ['تعريف',r`دالة الجذر من الرتبة $n$ وخاصياتها، والعمليات على الجذور`,r`Fonction $\sqrt[n]{x}$ et propriétés`],
+   ['خاصية',r`اتصال ونهاية الدالة $x\mapsto\sqrt[n]{u(x)}$`,r`Continuité et limite de $\sqrt[n]{u}$`],
+   ['تعريف','القوة الجذرية لعدد حقيقي موجب قطعا وخاصياتها','Puissances rationnelles'],
+   ['تطبيق',r`حساب نهايات وحل معادلات ومتراجحات تتضمن جذورا من الرتبة $n$`,'Limites, équations et inéquations']]}]},
+ {id:'L2',ar:'الاشتقاق',fr:'Dérivation',h:6,w:'4 – 5',sec:[
+  {ar:'I. الاشتقاق في نقطة',fr:'I. Dérivabilité en un point',it:[
+   ['تذكير','الاشتقاق في نقطة والتأويل الهندسي: معادلة المماس',r`Dérivabilité en $x_0$ et tangente`],
+   ['تعريف','الاشتقاق على اليمين وعلى اليسار – نصف المماس','Demi-tangentes'],
+   ['خاصية','كل دالة قابلة للاشتقاق في نقطة متصلة فيها – مثال مضاد','Dérivabilité implique continuité']]},
+  {ar:'II. الاشتقاق على مجال',fr:'II. Dérivabilité sur un intervalle',it:[
+   ['خاصية','الدالة المشتقة، العمليات، ومشتقات الدوال الاعتيادية','Fonction dérivée et dérivées usuelles'],
+   ['مبرهنة',r`مشتقة مركب دالتين $(g\circ f)'$`,'Dérivée d\'une fonction composée'],
+   ['مبرهنة',r`قابلية اشتقاق الدالة العكسية ومشتقتها $(f^{-1})'$`,'Dérivée de la fonction réciproque'],
+   ['تطبيق',r`مشتقة الدالة $\sqrt[n]{u}$ والدالة $u^r$ ($r\in\mathbb{Q}^*$)`,r`Dérivée de $\sqrt[n]{u}$ et de $u^r$`],
+   ['تعريف','المشتقة الثانية والمشتقات المتتالية','Dérivée seconde']]}]},
+ {id:'L3',ar:'دراسة الدوال',fr:'Étude des fonctions',h:4,w:'5 – 6',sec:[
+  {ar:'I. تطبيقات الاشتقاق',fr:'I. Applications de la dérivation',it:[
+   ['مبرهنة','رتابة دالة قابلة للاشتقاق على مجال، ومطاريفها','Sens de variation et extremums'],
+   ['تعريف',r`تقعر وتحدب منحنى ونقطة الانعطاف باستعمال $f''$`,'Concavité et point d\'inflexion']]},
+  {ar:'II. الفروع اللانهائية وعناصر التماثل',fr:'II. Branches infinies et symétries',it:[
+   ['طريقة','المقاربات الأفقية والعمودية والمائلة، والاتجاهات المقاربة','Asymptotes et branches paraboliques'],
+   ['خاصية','محور تماثل ومركز تماثل منحنى دالة','Axe et centre de symétrie'],
+   ['طريقة','الوضع النسبي لمنحنى ومستقيم أو منحنيين','Position relative']]},
+  {ar:'III. دراسة دوال وتمثيلها المبياني',fr:'III. Étude et représentation graphique',it:[
+   ['تطبيق','دراسة شاملة لدوال حدودية وجذرية ولاجذرية ومثلثية وتمثيلها','Étude complète de fonctions'],
+   ['تطبيق','استغلال المنحنى لحل معادلات ومتراجحات مبيانيا','Résolution graphique']]}]},
+ {id:'L4',ar:'المتتاليات العددية',fr:'Suites numériques',h:10,w:'7 – 8',sec:[
+  {ar:'I. تذكير',fr:'I. Rappels',it:[
+   ['تذكير','الاستدلال بالترجع، المتتاليات المكبورة والمصغورة والمحدودة، والرتابة','Récurrence, suites bornées, monotonie'],
+   ['تذكير','المتتاليات الحسابية والهندسية: الحد العام ومجموع حدود متتابعة','Suites arithmétiques et géométriques']]},
+  {ar:'II. نهاية متتالية عددية',fr:'II. Limite d\'une suite',it:[
+   ['تعريف','المتتالية المتقاربة والمتتالية المتباعدة','Convergence et divergence'],
+   ['خاصية',r`نهايات المتتاليات المرجعية: $n^r$ و $q^n$ حسب قيم $q$`,r`Limites de référence $n^r$, $q^n$`],
+   ['خاصية','العمليات على النهايات ومصاديق التقارب (المقارنة والتأطير)','Opérations, comparaison, encadrement'],
+   ['مبرهنة','تقارب كل متتالية تزايدية ومكبورة أو تناقصية ومصغورة','Suites monotones bornées']]},
+  {ar:r`III. المتتاليات $f(u_n)$ و $u_{n+1}=f(u_n)$`,fr:'III. Suites récurrentes',it:[
+   ['خاصية',r`نهاية المتتالية $v_n=f(u_n)$ حيث $f$ متصلة`,r`Limite de $f(u_n)$`],
+   ['مبرهنة',r`المتتالية $u_{n+1}=f(u_n)$: إذا تقاربت نحو $\ell$ فإن $f(\ell)=\ell$`,r`La limite vérifie $f(\ell)=\ell$`],
+   ['تطبيق','دراسة متتاليات ترجعية باستعمال متتالية مساعدة','Suite auxiliaire']]}]},
+ {id:'L5',ar:'الدوال الأصلية',fr:'Fonctions primitives',h:2,w:'9',sec:[
+  {ar:'I. تعريف وخاصيات',fr:'I. Définition et propriétés',it:[
+   ['تعريف','الدالة الأصلية لدالة على مجال، ووجودها لكل دالة متصلة','Primitive et existence'],
+   ['خاصية',r`مجموعة الدوال الأصلية $F+c$، والدالة الأصلية التي تحقق $F(x_0)=y_0$`,'Condition initiale']]},
+  {ar:'II. العمليات والجدول',fr:'II. Opérations et tableau',it:[
+   ['خاصية',r`الدالة الأصلية لـ $f+g$ و $\lambda f$، وجدول الدوال الأصلية الاعتيادية`,'Linéarité et primitives usuelles'],
+   ['تطبيق',r`الأشكال المركبة: $u'u^r$، $\frac{u'}{u^2}$، $\frac{u'}{\sqrt{u}}$`,'Formes composées']]}]},
+ {id:'L6',ar:'الدوال اللوغاريتمية',fr:'Fonctions logarithmiques',h:10,w:'9 – 11',sec:[
+  {ar:'I. دالة اللوغاريتم النبيري',fr:'I. Logarithme népérien',it:[
+   ['تعريف',r`$\ln$ هي الدالة الأصلية لـ $x\mapsto\frac{1}{x}$ على $]0,+\infty[$ التي تنعدم في 1`,r`Définition de $\ln$`],
+   ['خاصية',r`الخاصيات الجبرية: $\ln(ab)$، $\ln\frac{a}{b}$، $\ln(a^r)$ – العدد $e$`,'Propriétés algébriques'],
+   ['طريقة',r`حل معادلات ومتراجحات ونظمات تتضمن $\ln$`,'Équations et inéquations']]},
+  {ar:r`II. دراسة الدالة $\ln$`,fr:r`II. Étude de $\ln$`,it:[
+   ['خاصية',r`النهايات الاعتيادية: $\lim_{x\to 0^+}x\ln x$، $\lim_{x\to+\infty}\frac{\ln x}{x}$ ...`,'Limites usuelles'],
+   ['تطبيق',r`التغيرات والفروع اللانهائية والتمثيل المبياني للدالة $\ln$`,'Variations et courbe'],
+   ['خاصية',r`مشتقة $\ln|u|$ والدوال الأصلية لدالة من الشكل $\frac{u'}{u}$`,r`Primitives de $\frac{u'}{u}$`],
+   ['تطبيق','دراسة دوال لوغاريتمية وتمثيلها المبياني','Étude de fonctions logarithmiques']]},
+  {ar:r`III. دالة اللوغاريتم للأساس $a$`,fr:r`III. Logarithme de base $a$`,it:[
+   ['تعريف',r`الدالة $\log_a$ واللوغاريتم العشري $\log$، وخاصياتهما`,'Logarithme décimal']]}]},
+ {id:'L7',ar:'الأعداد العقدية',fr:'Nombres complexes',h:13,w:'12 – 15',sec:[
+  {ar:'I. الشكل الجبري والتمثيل الهندسي',fr:'I. Forme algébrique',it:[
+   ['تعريف',r`المجموعة $\mathbb{C}$، الشكل الجبري، الجزء الحقيقي والتخيلي، تساوي عددين عقديين`,'Forme algébrique, égalité'],
+   ['تعريف','التمثيل الهندسي: لحق نقطة، لحق متجهة، لحق منتصف قطعة','Affixes'],
+   ['خاصية',r`العمليات في $\mathbb{C}$ وتأويلها الهندسي، واستقامية ثلاث نقط`,'Opérations et alignement']]},
+  {ar:'II. المرافق والمعيار',fr:'II. Conjugué et module',it:[
+   ['خاصية','مرافق عدد عقدي وخاصياته','Conjugué'],
+   ['خاصية',r`معيار عدد عقدي وخاصياته، والمسافة $AB=|z_B-z_A|$`,'Module et distance']]},
+  {ar:'III. الشكل المثلثي والشكل الأسي',fr:'III. Formes trigonométrique et exponentielle',it:[
+   ['تعريف','عمدة عدد عقدي غير منعدم، والشكل المثلثي','Argument, forme trigonométrique'],
+   ['خاصية','عمدة جداء وخارج وقوة، وصيغة موافر','Formule de Moivre'],
+   ['تعريف',r`الترميز الأسي $e^{i\theta}$ وصيغتا أولير، وتطبيقات (الإخطاط)`,'Notation exponentielle, Euler']]},
+  {ar:'IV. المعادلات والتحويلات',fr:'IV. Équations et transformations',it:[
+   ['طريقة',r`المعادلة من الدرجة الثانية ذات المعاملات الحقيقية في $\mathbb{C}$`,'Équation du second degré'],
+   ['خاصية','الكتابة العقدية للإزاحة والتحاكي والدوران','Translation, homothétie, rotation'],
+   ['تطبيق',r`التأويل الهندسي لـ $\frac{z_C-z_A}{z_B-z_A}$: الاستقامية، التعامد، طبيعة مثلث`,'Interprétation géométrique']]}]}
+],
+// التوزيع الأسبوعي الرسمي: [مفتاح، عدد الساعات] — الساعة 0 = حدث بدون حصة (إعطاء فرض منزلي)
+weeks:[
+ [['L1',5]],[['L1',5]],[['DM1g',0],['L1',5]],[['DM1c',1],['L2',4]],[['L2',2],['L3',1],['DS1',2]],
+ [['DS1c',2],['L3',3]],[['DM2g',0],['L4',5]],[['L4',5]],[['DM2c',1],['L5',2],['L6',2]],[['L6',5]],
+ [['L6',3],['DS2',2]],[['DS2c',2],['L7',3]],[['DM3g',0],['L7',5]],[['DM3c',1],['L7',4]],[['L7',1],['RV',2],['DS3',2]],[['DS3c',2]]],
+evals:[
+ {id:'DM1',type:'DM',n:1,g:'DM1g',c:'DM1c',after:'L1',ch:'النهايات والاتصال'},
+ {id:'DS1',type:'DS',n:1,g:'DS1',c:'DS1c',after:'L2',ch:'النهايات والاتصال + الاشتقاق',comp:[['النهايات والاتصال',50],['الاشتقاق',50]]},
+ {id:'DM2',type:'DM',n:2,g:'DM2g',c:'DM2c',after:'L4',ch:'دراسة الدوال + المتتاليات العددية'},
+ {id:'DS2',type:'DS',n:2,g:'DS2',c:'DS2c',after:'L6',ch:'دراسة الدوال + المتتاليات + الدوال الأصلية',comp:[['دراسة الدوال',40],['المتتاليات العددية',45],['الدوال الأصلية',15]]},
+ {id:'DM3',type:'DM',n:3,g:'DM3g',c:'DM3c',after:'L7',ch:'الدوال اللوغاريتمية + الأعداد العقدية'},
+ {id:'DS3',type:'DS',n:3,g:'DS3',c:'DS3c',after:'L7',ch:'الدوال اللوغاريتمية + الأعداد العقدية',comp:[['الدوال اللوغاريتمية',40],['الأعداد العقدية',60]]}]};
+
+// ---------------------------------------------------------------------
+// الجذع المشترك العلمي — الأسدس الأول (التوزيع الدوري الرسمي + المذكرة 142-08)
+// ---------------------------------------------------------------------
+LEVELS['TCS'] = {name:'الجذع المشترك العلمي',nameFR:'Tronc Commun Scientifique',short:'TCS',
+ cover:'الجذع المشترك العلمي — السلك الثانوي التأهيلي',coverFR:'Tronc Commun Scientifique',
+ file:'cahier_textes_TCS_S1',key:'cdt-tcs-s1-v1',cls:['TCS1','TCS2'],
+ diag:[['دعم 1','الحساب العددي: القوى، الجذور المربعة، المتطابقات الهامة والنشر والتعميل','Calcul numérique : puissances, racines carrées, identités remarquables'],
+  ['دعم 2','المعادلات والمتراجحات من الدرجة الأولى والنظمات (السلك الإعدادي)','Équations, inéquations du 1er degré et systèmes (collège)'],
+  ['دعم 3','الهندسة المستوية: مبرهنة طاليس، مبرهنة فيتاغورس، المتجهات والإزاحة','Géométrie plane : Thalès, Pythagore, vecteurs et translation'],
+  ['دعم 4','المعلم، معادلة مستقيم، الدالة الخطية والدالة التآلفية، والإحصاء','Repère, équation de droite, fonctions linéaires/affines, statistiques']],
+ prog:[
+ {id:'L1',ar:'الحسابيات في ℕ',tex:r`الحسابيات في $\mathbb{N}$`,fr:'Arithmétique dans ℕ',texFR:r`Arithmétique dans $\mathbb{N}$`,h:7,w:'1 – 2',sec:[
+  {ar:'I. الأعداد الزوجية والفردية — المضاعفات والقواسم',fr:'I. Parité, multiples et diviseurs',it:[
+   ['تعريف',r`مجموعة الأعداد الصحيحة الطبيعية $\mathbb{N}$ ومجموعاتها الجزئية`,r`L'ensemble $\mathbb{N}$ et notations`],
+   ['تعريف','العدد الزوجي والعدد الفردي','Nombres pairs et impairs'],
+   ['خاصية','زوجية مجموع وجداء عددين صحيحين طبيعيين','Parité d\'une somme et d\'un produit'],
+   ['تعريف','مضاعفات عدد وقواسمه، ومصاديق قابلية القسمة','Multiples, diviseurs et critères de divisibilité']]},
+  {ar:'II. الأعداد الأولية',fr:'II. Nombres premiers',it:[
+   ['تعريف','العدد الأولي — التعرف على عدد أولي','Nombre premier — reconnaître un nombre premier'],
+   ['خاصية','تفكيك عدد صحيح طبيعي إلى جداء عوامل أولية','Décomposition en produit de facteurs premiers'],
+   ['تعريف','القاسم المشترك الأكبر والمضاعف المشترك الأصغر لعددين','PGCD et PPCM de deux entiers'],
+   ['تطبيق','مسائل في الحسابيات: الأعداد الأولية فيما بينها، تبسيط الكسور','Problèmes : nombres premiers entre eux, fractions']]}]},
+ {id:'L2',ar:'الحساب المتجهي في المستوى',fr:'Calcul vectoriel dans le plan',h:5,w:'2 – 3',sec:[
+  {ar:'I. المتجهات والعمليات عليها',fr:'I. Vecteurs et opérations',it:[
+   ['تذكير','المتجهة، تساوي متجهتين، مجموع متجهتين وعلاقة شال','Égalité, somme de vecteurs, relation de Chasles'],
+   ['تعريف','ضرب متجهة في عدد حقيقي وخاصياته','Produit d\'un vecteur par un réel'],
+   ['تعريف','استقامية متجهتين، واستقامية ثلاث نقط','Colinéarité de deux vecteurs, alignement'],
+   ['خاصية','منتصف قطعة، والتعريف المتجهي لمستقيم','Milieu d\'un segment, définition vectorielle d\'une droite'],
+   ['تطبيق','إنشاء نقط معرفة بعلاقات متجهية، وإثبات استقامية نقط وتوازي مستقيمات','Constructions et démonstrations vectorielles']]}]},
+ {id:'L3',ar:'الإسقاط في المستوى',fr:'La projection dans le plan',h:5,w:'3 – 4',sec:[
+  {ar:'I. الإسقاط على مستقيم',fr:'I. Projection sur une droite',it:[
+   ['تعريف','الإسقاط على مستقيم بتواز مع مستقيم','Projection sur une droite parallèlement à une droite'],
+   ['تعريف','الإسقاط العمودي على مستقيم','Projection orthogonale'],
+   ['خاصية','مسقط منتصف قطعة — مبرهنة طاليس ومبرهنة طاليس العكسية','Projeté du milieu, théorème de Thalès et réciproque'],
+   ['خاصية','الحفاظ على معامل استقامية متجهتين بالإسقاط','Conservation du coefficient de colinéarité'],
+   ['تطبيق','إثبات توازي مستقيمات وحساب نسب باستعمال الإسقاط','Applications de la projection']]}]},
+ {id:'L4',ar:'مجموعات الأعداد',fr:'Ensembles de nombres',h:5,w:'4 – 5',sec:[
+  {ar:'I. المجموعات والعمليات',fr:'I. Ensembles et opérations',it:[
+   ['تعريف',r`المجموعات $\mathbb{N}$ و$\mathbb{Z}$ و$\mathbb{D}$ و$\mathbb{Q}$ و$\mathbb{R}$ والعلاقات بينها`,r`Les ensembles $\mathbb{N},\mathbb{Z},\mathbb{D},\mathbb{Q},\mathbb{R}$`],
+   ['خاصية','العمليات في ℝ، القوى، والمتطابقات الهامة','Opérations, puissances et identités remarquables'],
+   ['تعريف','الجذور المربعة وخاصياتها','Racines carrées et propriétés'],
+   ['طريقة','الكتابة العلمية لعدد عشري ورتبة قدره','Écriture scientifique et ordre de grandeur'],
+   ['تطبيق','تبسيط تعابير عددية وجبرية','Simplification d\'expressions']]}]},
+ {id:'L5',ar:'الترتيب في ℝ',tex:r`الترتيب في $\mathbb{R}$`,fr:'Ordre dans ℝ',texFR:r`Ordre dans $\mathbb{R}$`,h:6,w:'6 – 7',sec:[
+  {ar:'I. الترتيب والعمليات',fr:'I. Ordre et opérations',it:[
+   ['خاصية','الترتيب والجمع والضرب — مقارنة عددين','Ordre et opérations, comparaison'],
+   ['تعريف','المجالات في ℝ وتقاطعها واتحادها','Intervalles de ℝ']]},
+  {ar:'II. القيمة المطلقة والتأطير',fr:'II. Valeur absolue et encadrement',it:[
+   ['تعريف','القيمة المطلقة لعدد حقيقي وخاصياتها، والمسافة بين عددين',r`Valeur absolue et distance $|x-y|$`],
+   ['طريقة',r`حل معادلات ومتراجحات من نوع $|x-a|=r$ و$|x-a|\le r$`,'Équations et inéquations avec valeur absolue'],
+   ['تعريف','التأطير، القيمة المقربة بتفريط وبإفراط، والدقة','Encadrement, valeurs approchées'],
+   ['تطبيق','تأطير مجموع وجداء وخارج، وتقريب عدد','Encadrement de sommes, produits et quotients']]}]},
+ {id:'L6',ar:'المستقيم في المستوى',fr:'La droite dans le plan',h:5,w:'7 – 8',sec:[
+  {ar:'I. المعلم والإحداثيات',fr:'I. Repère et coordonnées',it:[
+   ['تعريف','معلم في المستوى، إحداثيتا نقطة وإحداثيتا متجهة','Repère, coordonnées d\'un point et d\'un vecteur'],
+   ['خاصية','شرط استقامية متجهتين (المحددة)، إحداثيتا المنتصف، والمسافة في معلم متعامد ممنظم',r`Colinéarité ($\det$), milieu, distance`]]},
+  {ar:'II. معادلات مستقيم',fr:'II. Équations d\'une droite',it:[
+   ['تعريف','تمثيل بارامتري لمستقيم','Représentation paramétrique'],
+   ['تعريف','معادلة ديكارتية لمستقيم، والمعادلة المختصرة والميل','Équation cartésienne, équation réduite, pente'],
+   ['خاصية','توازي مستقيمين وتعامدهما — تقاطع مستقيمين','Parallélisme, orthogonalité et intersection']]}]},
+ {id:'L7',ar:'الحدوديات',fr:'Les polynômes',h:4,w:'8 – 9',sec:[
+  {ar:'I. الحدوديات',fr:'I. Polynômes',it:[
+   ['تعريف','حدودية، درجتها، وتساوي حدوديتين','Polynôme, degré, égalité'],
+   ['خاصية',r`جذر حدودية — القسمة على $x-a$`,r`Racine, divisibilité par $x-a$`],
+   ['طريقة','القسمة الإقليدية وتقنية هورنر — تعميل حدودية','Division euclidienne, factorisation'],
+   ['تطبيق','حل معادلات ومتراجحات باستعمال التعميل','Applications : équations et inéquations']]}]},
+ {id:'L8',ar:'المعادلات والمتراجحات والنظمات',fr:'Équations, inéquations et systèmes',h:8,w:'10 – 11',sec:[
+  {ar:'I. المعادلات والمتراجحات بمجهول واحد',fr:'I. Équations et inéquations à une inconnue',it:[
+   ['تذكير','المعادلات والمتراجحات من الدرجة الأولى بمجهول واحد — إشارة الحدانية','Premier degré, signe de ax+b'],
+   ['تعريف',r`المعادلة من الدرجة الثانية والمميز $\Delta$`,r`Équation du second degré, discriminant $\Delta$`],
+   ['خاصية','مجموع وجداء جذري معادلة من الدرجة الثانية، وتعميل ثلاثية الحدود','Somme et produit des racines, factorisation'],
+   ['طريقة','إشارة ثلاثية الحدود والمتراجحات من الدرجة الثانية','Signe du trinôme, inéquations du second degré']]},
+  {ar:'II. النظمات',fr:'II. Systèmes',it:[
+   ['طريقة','نظمة معادلتين من الدرجة الأولى بمجهولين: المحددة، التعويض، التأليفة الخطية',r`Systèmes $2\times2$ : déterminant, substitution, combinaison`],
+   ['طريقة','المتراجحات من الدرجة الأولى بمجهولين — الحل المبياني','Inéquations à deux inconnues, résolution graphique'],
+   ['تطبيق','مسائل تؤول إلى معادلات أو نظمات','Problèmes']]}]},
+ {id:'L9',ar:'الحساب المثلثي',fr:'Calcul trigonométrique',h:10,w:'12 – 14',sec:[
+  {ar:'I. الدائرة المثلثية والزوايا الموجهة',fr:'I. Cercle trigonométrique et angles orientés',it:[
+   ['تعريف','الراديان، والعلاقة بين الوحدات','Le radian'],
+   ['تعريف','الدائرة المثلثية والأفاصيل المنحنية لنقطة، والأفصول المنحني الرئيسي','Cercle trigonométrique, abscisses curvilignes'],
+   ['تعريف','الزوايا الموجهة لمتجهتين وعلاقة شال','Angles orientés, relation de Chasles']]},
+  {ar:'II. النسب المثلثية',fr:'II. Rapports trigonométriques',it:[
+   ['تعريف','جيب التمام والجيب والظل لعدد حقيقي',r`$\cos x$, $\sin x$, $\tan x$`],
+   ['خاصية',r`العلاقات الأساسية: $\cos^2x+\sin^2x=1$ و$1+\tan^2x=\frac{1}{\cos^2x}$`,'Relations fondamentales'],
+   ['خاصية','النسب المثلثية للزوايا المترابطة والقيم الاعتيادية','Angles associés, valeurs remarquables'],
+   ['طريقة',r`المعادلات المثلثية الأساسية $\cos x=a$، $\sin x=a$، $\tan x=a$`,'Équations trigonométriques'],
+   ['طريقة','المتراجحات المثلثية وتمثيل الحلول على الدائرة المثلثية','Inéquations trigonométriques'],
+   ['تطبيق','العلاقات المترية في المثلث وحساب المساحات','Relations métriques dans le triangle']]}]},
+ {id:'L10',ar:'الإحصاء',fr:'Statistiques',h:5,w:'14 – 15',sec:[
+  {ar:'I. الإحصاء الوصفي',fr:'I. Statistique descriptive',it:[
+   ['تعريف','المصطلحات: الساكنة، الميزة، الحصيص، التردد، الحصيص المتراكم','Vocabulaire : population, caractère, effectif, fréquence'],
+   ['طريقة','التمثيلات المبيانية: المخطط بالعصي، المدراج، المضلع، المخطط الدائري','Représentations graphiques'],
+   ['تعريف','مقاييس الوضع: المنوال، المعدل الحسابي، الوسيط','Mode, moyenne, médiane'],
+   ['تعريف','مقاييس التشتت: المدى، الانحراف المتوسط، المغايرة والانحراف الطرازي','Étendue, écart moyen, variance, écart-type']]}]}],
+ weeks:[
+  [['L1',5]],[['L1',2],['L2',3]],[['DM1g',0],['L2',2],['L3',3]],[['L3',2],['L4',3]],[['DM1c',1],['L4',2],['DS1',2]],
+  [['DS1c',2],['L5',3]],[['DM2g',0],['L5',3],['L6',2]],[['L6',3],['L7',2]],[['DM2c',1],['L7',2],['DS2',2]],[['DS2c',2],['L8',3]],
+  [['DM3g',0],['L8',5]],[['L9',5]],[['DM3c',1],['L9',4]],[['L9',1],['L10',4]],[['L10',1],['RV',2],['DS3',2]],[['DS3c',2]]],
+ evals:[
+  {id:'DM1',type:'DM',n:1,g:'DM1g',c:'DM1c',after:'L3',ch:'الحسابيات + الحساب المتجهي + الإسقاط'},
+  {id:'DS1',type:'DS',n:1,g:'DS1',c:'DS1c',after:'L4',ch:'الحسابيات + الحساب المتجهي + الإسقاط',comp:[['الحسابيات في ℕ',60],['الحساب المتجهي',25],['الإسقاط',15]]},
+  {id:'DM2',type:'DM',n:2,g:'DM2g',c:'DM2c',after:'L6',ch:'مجموعات الأعداد + الترتيب + المستقيم'},
+  {id:'DS2',type:'DS',n:2,g:'DS2',c:'DS2c',after:'L7',ch:'مجموعات الأعداد + الترتيب في ℝ + المستقيم',comp:[['مجموعات الأعداد',30],['الترتيب في ℝ',40],['المستقيم في المستوى',30]]},
+  {id:'DM3',type:'DM',n:3,g:'DM3g',c:'DM3c',after:'L8',ch:'الحدوديات + المعادلات والمتراجحات والنظمات'},
+  {id:'DS3',type:'DS',n:3,g:'DS3',c:'DS3c',after:'L10',ch:'الحدوديات + المعادلات والنظمات + الحساب المثلثي + الإحصاء',comp:[['الحدوديات',15],['المعادلات والمتراجحات والنظمات',30],['الحساب المثلثي',40],['الإحصاء',15]]}]};
+
+// ---------------------------------------------------------------------
+// الأولى باكالوريا علوم تجريبية — الأسدس الأول
+// ---------------------------------------------------------------------
+LEVELS['1BSE'] = {name:'الأولى باكالوريا علوم تجريبية',nameFR:'1ère Bac Sciences Expérimentales',short:'1BAC SE',
+ cover:'السنة الأولى من سلك الباكالوريا — مسلك العلوم التجريبية',coverFR:r`1\textsuperscript{ère} Bac Sc. Exp.`,
+ file:'cahier_textes_1BAC_SE_S1',key:'cdt-1bacse-s1-v1',cls:['1BAC SE1','1BAC SE2'],
+ diag:[['دعم 1','الحساب الجبري، المعادلات والمتراجحات من الدرجة الثانية، وإشارة ثلاثية الحدود','Calcul algébrique, second degré, signe du trinôme'],
+  ['دعم 2','الترتيب في ℝ، القيمة المطلقة، والتأطير','Ordre dans ℝ, valeur absolue, encadrement'],
+  ['دعم 3','الدوال العددية (الجذع المشترك): التمثيل المبياني، الدالة الحدودية من الدرجة الثانية والدالة المتخاطة','Fonctions numériques du tronc commun'],
+  ['دعم 4','الحساب المتجهي، المستقيم في المستوى، والحساب المثلثي (الجذع المشترك)','Calcul vectoriel, droite, trigonométrie (TC)']],
+ prog:[
+ {id:'L1',ar:'مبادئ في المنطق',fr:'Notions de logique',h:7,w:'1 – 2',sec:[
+  {ar:'I. العبارات والعمليات المنطقية',fr:'I. Propositions et connecteurs',it:[
+   ['تعريف','العبارة، الدالة العبارية، والمكممات',r`Proposition, fonction propositionnelle, quantificateurs $\forall,\exists$`],
+   ['تعريف','نفي عبارة، العطف والفصل المنطقيان','Négation, conjonction, disjonction'],
+   ['تعريف','الاستلزام والتكافؤ المنطقي',r`Implication $\Rightarrow$ et équivalence $\Leftrightarrow$`],
+   ['خاصية','القوانين المنطقية: قانونا موركان، الاستلزام المضاد للعكس','Lois logiques : De Morgan, contraposée']]},
+  {ar:'II. أنواع الاستدلالات',fr:'II. Types de raisonnement',it:[
+   ['طريقة','الاستدلال بالمثال المضاد والاستدلال بالخلف','Contre-exemple, raisonnement par l\'absurde'],
+   ['طريقة','الاستدلال بفصل الحالات وبالتكافؤات المتتالية والاستدلال بالاستلزام المضاد للعكس','Disjonction des cas, équivalences, contraposée'],
+   ['طريقة','الاستدلال بالترجع','Raisonnement par récurrence']]}]},
+ {id:'L2',ar:'عموميات حول الدوال',fr:'Généralités sur les fonctions',h:15,w:'2 – 5',sec:[
+  {ar:'I. مفاهيم أساسية',fr:'I. Notions de base',it:[
+   ['تذكير','مجموعة تعريف دالة عددية، وتساوي دالتين','Domaine de définition, égalité de deux fonctions'],
+   ['تعريف','الدالة الزوجية والدالة الفردية والتأويل الهندسي','Parité et interprétation géométrique'],
+   ['تعريف','الدالة المكبورة والمصغورة والمحدودة','Fonctions majorées, minorées, bornées']]},
+  {ar:'II. الرتابة والمطاريف',fr:'II. Monotonie et extremums',it:[
+   ['تعريف','رتابة دالة على مجال ومعدل التغير','Monotonie, taux de variation'],
+   ['تعريف','القيم القصوى والقيم الدنيا لدالة (المطاريف)','Extremums'],
+   ['خاصية','مقارنة دالتين والتأويل المبياني','Comparaison de deux fonctions']]},
+  {ar:'III. دوال مرجعية',fr:'III. Fonctions de référence',it:[
+   ['خاصية',r`دراسة وتمثيل الدالة $x\mapsto ax^2+bx+c$`,r`La fonction $x\mapsto ax^2+bx+c$`],
+   ['خاصية',r`دراسة وتمثيل الدالة $x\mapsto\frac{ax+b}{cx+d}$`,'La fonction homographique'],
+   ['خاصية',r`الدالتان $x\mapsto\sqrt{x+a}$ و$x\mapsto ax^3$`,r`Les fonctions $\sqrt{x+a}$ et $ax^3$`],
+   ['تعريف','الدالة الدورية','Fonctions périodiques']]},
+  {ar:'IV. مركب دالتين وتطبيقات',fr:'IV. Composée et applications',it:[
+   ['تعريف',r`مركب دالتين $g\circ f$ ورتابته`,'Composée de deux fonctions et monotonie'],
+   ['تطبيق','محور تماثل ومركز تماثل منحنى دالة','Axe et centre de symétrie'],
+   ['تطبيق','الحل المبياني لمعادلات ومتراجحات','Résolution graphique d\'équations et d\'inéquations']]}]},
+ {id:'L3',ar:'المرجح في المستوى',fr:'Barycentre dans le plan',h:6,w:'6 – 7',sec:[
+  {ar:'I. مرجح نقطتين ومرجح عدة نقط',fr:'I. Barycentre de points pondérés',it:[
+   ['تعريف','النقطة المتزنة ومرجح نقطتين','Barycentre de deux points pondérés'],
+   ['خاصية','الخاصية المميزة، ثبات المرجح، وإحداثيتا المرجح','Propriété caractéristique, homogénéité, coordonnées'],
+   ['تعريف','مرجح ثلاث نقط وأربع نقط','Barycentre de trois et quatre points'],
+   ['خاصية','تجميعية المرجح','Associativité du barycentre'],
+   ['تطبيق','إنشاء المرجح، إثبات استقامية نقط وتلاقي مستقيمات، وتحديد مجموعات نقط','Constructions, alignement, concours, lieux']]}]},
+ {id:'L4',ar:'الجداء السلمي وتطبيقاته',fr:'Produit scalaire et applications',h:14,w:'7 – 10',sec:[
+  {ar:'I. الجداء السلمي في المستوى',fr:'I. Produit scalaire',it:[
+   ['تعريف','تعريف الجداء السلمي وصيغه (الإسقاط العمودي، النظيم والزاوية)','Définitions du produit scalaire'],
+   ['خاصية','خاصيات الجداء السلمي، التعامد، والمتطابقات الهامة','Propriétés, orthogonalité'],
+   ['خاصية','العلاقات المترية في المثلث: مبرهنة الكاشي، مبرهنة المتوسط، المساحة وقانون الجيوب','Al-Kashi, médiane, aire, loi des sinus']]},
+  {ar:'II. تحليلية الجداء السلمي',fr:'II. Produit scalaire analytique',it:[
+   ['خاصية','الصيغة التحليلية للجداء السلمي، النظيم والمسافة في معلم متعامد ممنظم','Expression analytique, norme, distance'],
+   ['تعريف','متجهة منظمية على مستقيم، ومعادلة مستقيم معرف بنقطة ومتجهة منظمية','Vecteur normal, équation d\'une droite'],
+   ['خاصية','مسافة نقطة عن مستقيم','Distance d\'un point à une droite'],
+   ['تعريف','معادلة ديكارتية لدائرة وتمثيل بارامتري لدائرة','Équation cartésienne et paramétrique d\'un cercle'],
+   ['طريقة',r`الدائرة المحددة بقطر، ودراسة المجموعة $x^2+y^2+ax+by+c=0$`,'Cercle de diamètre [AB], ensemble de points'],
+   ['خاصية','الوضع النسبي لمستقيم ودائرة، والمماس لدائرة','Position relative droite–cercle, tangente'],
+   ['تطبيق','متراجحات من الدرجة الثانية بمجهولين وتمثيلها (داخل دائرة)','Inéquations et régions du plan']]}]},
+ {id:'L5',ar:'المتتاليات العددية',fr:'Suites numériques',h:10,w:'11 – 13',sec:[
+  {ar:'I. عموميات',fr:'I. Généralités',it:[
+   ['تعريف','متتالية عددية، الحد العام، والمتتالية الترجعية','Suite numérique, terme général, suite récurrente'],
+   ['تعريف','المتتالية المكبورة والمصغورة والمحدودة','Suites majorées, minorées, bornées'],
+   ['تعريف','رتابة متتالية','Monotonie d\'une suite'],
+   ['طريقة','الاستدلال بالترجع لدراسة متتالية','Récurrence et suites']]},
+  {ar:'II. المتتاليات الحسابية والهندسية',fr:'II. Suites arithmétiques et géométriques',it:[
+   ['تعريف','المتتالية الحسابية: الأساس، الحد العام، ومجموع حدود متتابعة','Suite arithmétique, somme de termes'],
+   ['تعريف','المتتالية الهندسية: الأساس، الحد العام، ومجموع حدود متتابعة','Suite géométrique, somme de termes'],
+   ['تطبيق',r`دراسة متتاليات من نوع $u_{n+1}=au_n+b$ ومسائل تطبيقية`,r`Suites $u_{n+1}=au_n+b$ et problèmes`]]}]},
+ {id:'L6',ar:'الحساب المثلثي',fr:'Calcul trigonométrique',h:8,w:'13 – 15',sec:[
+  {ar:'I. صيغ التحويل',fr:'I. Formules de transformation',it:[
+   ['تذكير','الزوايا الموجهة، النسب المثلثية والزوايا المترابطة','Rappels : angles orientés, angles associés'],
+   ['خاصية',r`صيغ الجمع: $\cos(a\pm b)$، $\sin(a\pm b)$، $\tan(a\pm b)$`,'Formules d\'addition'],
+   ['خاصية',r`صيغ الضعف، والتعبير بدلالة $\tan\frac{a}{2}$`,'Formules de duplication'],
+   ['خاصية','تحويل مجموع إلى جداء وجداء إلى مجموع','Transformation somme--produit'],
+   ['خاصية',r`تحويل التعبير $a\cos x+b\sin x$`,r`Transformation de $a\cos x+b\sin x$`]]},
+  {ar:'II. المعادلات والمتراجحات المثلثية',fr:'II. Équations et inéquations',it:[
+   ['طريقة','حل معادلات ومتراجحات مثلثية','Équations et inéquations trigonométriques']]}]}],
+ weeks:[
+  [['L1',5]],[['DM1g',0],['L1',2],['L2',3]],[['L2',5]],[['DM1c',1],['L2',4]],[['L2',3],['DS1',2]],
+  [['DS1c',2],['L3',3]],[['DM2g',0],['L3',3],['L4',2]],[['L4',5]],[['DM2c',1],['L4',4]],[['L4',3],['DS2',2]],
+  [['DM3g',0],['DS2c',2],['L5',3]],[['L5',5]],[['DM3c',1],['L5',2],['L6',2]],[['L6',5]],[['L6',1],['RV',2],['DS3',2]],[['DS3c',2]]],
+ evals:[
+  {id:'DM1',type:'DM',n:1,g:'DM1g',c:'DM1c',after:'L1',ch:'مبادئ في المنطق + عموميات حول الدوال'},
+  {id:'DS1',type:'DS',n:1,g:'DS1',c:'DS1c',after:'L2',ch:'مبادئ في المنطق + عموميات حول الدوال',comp:[['مبادئ في المنطق',35],['عموميات حول الدوال',65]]},
+  {id:'DM2',type:'DM',n:2,g:'DM2g',c:'DM2c',after:'L3',ch:'المرجح + الجداء السلمي'},
+  {id:'DS2',type:'DS',n:2,g:'DS2',c:'DS2c',after:'L4',ch:'المرجح + الجداء السلمي وتطبيقاته',comp:[['المرجح في المستوى',40],['الجداء السلمي وتطبيقاته',60]]},
+  {id:'DM3',type:'DM',n:3,g:'DM3g',c:'DM3c',after:'L5',ch:'تحليلية الجداء السلمي + المتتاليات العددية'},
+  {id:'DS3',type:'DS',n:3,g:'DS3',c:'DS3c',after:'L6',ch:'تحليلية الجداء السلمي + المتتاليات العددية + الحساب المثلثي',comp:[['تحليلية الجداء السلمي',10],['المتتاليات العددية',50],['الحساب المثلثي',40]]}]};
+
+// المستوى النشيط (يُحفظ في المتصفح، ويمكن فرضه بـ ‎#TCS أو ‎#1BSE في الرابط)
+const LV=(()=>{let h=decodeURIComponent(location.hash.slice(1));if(LEVELS[h])return h;try{h=localStorage.getItem('cdt-level');}catch(e){}return LEVELS[h]?h:'2BSE';})();
+const LVD=LEVELS[LV], PROG=LVD.prog, WEEKS=LVD.weeks, EVALS=LVD.evals, NHOURS=PROG.reduce((a,c)=>a+c.h,0);
+function setLevel(k){try{localStorage.setItem('cdt-level',k);}catch(e){}location.hash=k;location.reload();}
+
+// numérotation des éléments
+const ITEMS = [];
+PROG.forEach(c=>{let k=0;c.sec.forEach(s=>s.it.forEach(t=>{k++;const it={id:c.id+'.'+k,ch:c.id,type:t[0],ar:t[1],fr:t[2]};ITEMS.push(it);}));c.n=+c.id.slice(1);c.items=ITEMS.filter(i=>i.ch===c.id);});
+const CH = Object.fromEntries(PROG.map(c=>[c.id,c]));
+// ترتيب الدروس والبطاقات (البطاقة بعد الدرس المذكور في after)
+const ORDER=[];PROG.forEach(c=>{ORDER.push(['L',c.n]);EVALS.filter(e=>e.after===c.id).forEach(e=>ORDER.push(['E',e.id]));});
+const EVNAME = k=>{if(k==='RV')return'حصة مراجعة ودعم (تحضير الفرض المحروس 3)';const e=EVALS.find(x=>k.startsWith(x.id));const t=e.type==='DS'?'الفرض المحروس':'الفرض المنزلي';
+  if(k.endsWith('g'))return'إعطاء '+t+' '+e.n; if(k.endsWith('c'))return'تصحيح '+t+' '+e.n; return'إنجاز '+t+' '+e.n;};
+
+// الوحدات الساعية المخططة (75 ساعة)
+const UNITS=[], EVUNIT={};
+WEEKS.forEach((wk,wi)=>wk.forEach(([k,h])=>{if(!(k in EVUNIT)&&k[0]!=='L')EVUNIT[k]=UNITS.length;for(let i=0;i<h;i++)UNITS.push({k,week:wi+1});}));
+PROG.forEach(c=>{const U=UNITS.map((u,i)=>u.k===c.id?i:-1).filter(i=>i>=0);c.units=U;
+  c.items.forEach((it,k)=>{it.unit=U[Math.floor(k*U.length/c.items.length)];it.w=c.h/c.items.length;});});
+
+// =====================================================================
+// 2. الحالة والحفظ
+// =====================================================================
+const KEY=LVD.key;
+const DEFAULT={
+ config:{prof:'ذ. إبراهيم قزيبر',profFR:'Pr. Brahim KOUZIBER',lycee:'الثانوية التأهيلية محمد الفقيه الركراكي',lyceeFR:'Lycée Qualifiant Mohammed Elfaqih Erragragui',direction:'المديرية الإقليمية : طنجة - أصيلة',annee:'2026/2027',week1:'2026-09-14',
+  classes:[{id:'A',nom:LVD.cls[0],slots:[{d:1,h:'08:30',dur:2},{d:3,h:'10:30',dur:2},{d:5,h:'08:30',dur:1}]},
+           {id:'B',nom:LVD.cls[1],slots:[{d:2,h:'08:30',dur:2},{d:4,h:'14:30',dur:2},{d:6,h:'08:30',dur:1}]}],
+  holidays:[{from:'2026-11-06',to:'2026-11-06',label:'ذكرى المسيرة الخضراء'},{from:'2026-11-18',to:'2026-11-18',label:'عيد الاستقلال'},
+   {from:'2027-01-01',to:'2027-01-01',label:'فاتح السنة الميلادية'},{from:'2027-01-11',to:'2027-01-11',label:'ذكرى تقديم وثيقة الاستقلال'},
+   {from:'2027-01-14',to:'2027-01-14',label:'رأس السنة الأمازيغية'}]},
+ real:{}, ev:{}};
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.config){S=JSON.parse(JSON.stringify(DEFAULT));
+  // ÙØ³ØªÙÙ Ø¬Ø¯ÙØ¯: ÙØ³ØªØ±Ø¬Ø¹ Ø§ÙÙØ¹Ø·ÙØ§Øª Ø§ÙØ¹Ø§ÙØ© (Ø§ÙØ£Ø³ØªØ§Ø°Ø Ø§ÙÙØ¤Ø³Ø³Ø©Ø Ø§ÙØªÙØ§Ø±ÙØ®Ø Ø§ÙØ¹Ø·Ù) ÙÙ ÙØ³ØªÙÙ Ø¢Ø®Ø± Ø³Ø¨Ù ÙÙØ¤Ù
+  for(const k in LEVELS){if(k===LV)continue;let o=null;try{o=JSON.parse(localStorage.getItem(LEVELS[k].key));}catch(e){}
+    if(o&&o.config){['prof','profFR','lycee','lyceeFR','direction','annee','week1','holidays'].forEach(f=>{if(o.config[f]!=null)S.config[f]=o.config[f];});break;}}}
+let STORAGE_OK=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){if(STORAGE_OK){STORAGE_OK=false;setTimeout(()=>alert('تعذّر الحفظ التلقائي في هذا المتصفح. استعمل «تصدير البيانات» قبل إغلاق الصفحة.'),50);}}};
+let UI={tab:'today',cls:S.config.classes[0].id,date:iso(new Date())};
+
+// =====================================================================
+// 3. أدوات التواريخ
+// =====================================================================
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function pd(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);}
+function fmt(s){if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y;}
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function isHoliday(s){return S.config.holidays.some(h=>h.from&&s>=h.from&&s<=(h.to||h.from));}
+function mondayOf(s){const d=pd(s);const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return d;}
+
+// الحصص الفعلية لقسم: قائمة وحدات ساعية مؤرخة
+const slotCache={};
+function slots(cid){
+  if(slotCache[cid])return slotCache[cid];
+  const c=S.config.classes.find(x=>x.id===cid);const out=[];
+  if(!c||!c.slots.length||!S.config.week1)return slotCache[cid]=out;
+  const m=mondayOf(S.config.week1);let w=0;
+  const ss=[...c.slots].sort((a,b)=>a.d-b.d||a.h.localeCompare(b.h));
+  for(let guard=0;guard<45&&out.length<140;guard++){
+    const wk=[];ss.forEach(s=>{const d=new Date(m);d.setDate(d.getDate()+s.d-1);const t=iso(d);if(!isHoliday(t))wk.push({date:t,h:s.h,dur:+s.dur});});
+    if(wk.length){w++;wk.forEach(s=>{for(let i=0;i<s.dur;i++)out.push({date:s.date,h:s.h,week:w});});}
+    m.setDate(m.getDate()+7);
+  }
+  return slotCache[cid]=out;
+}
+const clearCache=()=>{for(const k in slotCache)delete slotCache[k];};
+function firstSlotOn(cid,date){const sl=slots(cid);const i=sl.findIndex(s=>s.date>=date);return i<0?sl.length:i;}
+
+// =====================================================================
+// 4. الاقتراح والتقدم
+// =====================================================================
+const R=(cid,iid)=>S.real[cid+'|'+iid]||{};
+function lastDone(cid){let L=null;ITEMS.forEach(it=>{if(R(cid,it.id).date)L=it;});return L;}
+function shift(cid){const L=lastDone(cid);if(!L)return 0;const d=R(cid,L.id).date;
+  // في حصة من ساعتين: نأخذ الساعة الأقرب إلى موقع العنصر في التخطيط
+  const idx=slots(cid).map((s,i)=>s.date===d?i:-1).filter(i=>i>=0);
+  if(idx.length)return idx.reduce((b,i)=>Math.abs(i-L.unit)<Math.abs(b-L.unit)?i:b)-L.unit;
+  return firstSlotOn(cid,d)-L.unit;}
+function sugDate(cid,unit){const sl=slots(cid);const i=Math.max(0,unit+shift(cid));return sl[Math.min(i,sl.length-1)]?.date||'';}
+function sugItem(cid,it){return sugDate(cid,it.unit);}
+function sugEv(cid,k){return sugDate(cid,EVUNIT[k]);}
+function progress(cid){
+  const done=ITEMS.filter(it=>R(cid,it.id).date);const hours=done.reduce((a,it)=>a+it.w,0);
+  const sl=slots(cid);const today=iso(new Date());const t=sl.filter(s=>s.date<today).length;
+  const next=ITEMS.find(it=>!R(cid,it.id).date);
+  let delay=0;if(next&&t>0)delay=t-next.unit;
+  return{n:done.length,hours,pct:Math.round(100*hours/NHOURS),delay,next,week:(sl.find(s=>s.date>=today)||{}).week};
+}
+
+// =====================================================================
+// 5. عرض الصيغ الرياضية
+// =====================================================================
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fallback(m){
+  return m.replace(/\\lim_\{([^}]*)\}/g,'lim[$1] ').replace(/\\sqrt\[(\w)\]\{([^}]*)\}/g,'$1√($2)').replace(/\\sqrt\{([^}]*)\}/g,'√($1)')
+   .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,'($1)/($2)').replace(/\\mathbb\{(\w)\}/g,(a,b)=>({C:'ℂ',Q:'ℚ',R:'ℝ',N:'ℕ',Z:'ℤ'}[b]||b))
+   .replace(/\\to/g,'→').replace(/\\infty/g,'∞').replace(/\\circ/g,'∘').replace(/\\ell/g,'ℓ').replace(/\\theta/g,'θ').replace(/\\lambda/g,'λ')
+   .replace(/\\alpha/g,'α').replace(/\\mapsto/g,'↦').replace(/\\in/g,'∈').replace(/\\log/g,'log').replace(/\\ln/g,'ln').replace(/\\cdot/g,'·')
+   .replace(/_\{([^}]*)\}/g,'_$1').replace(/\^\{([^}]*)\}/g,'^($1)').replace(/[{}]/g,'').replace(/\\/g,'');
+}
+function M(s){return String(s).split(/(\$[^$]+\$)/).map(p=>{
+  if(p.length>1&&p[0]==='$'&&p.endsWith('$')){const m=p.slice(1,-1);
+    if(window.katex){try{return'<span class="ltr">'+katex.renderToString(m,{throwOnError:false})+'</span>';}catch(e){}}
+    return'<span class="ltr"><i>'+esc(fallback(m))+'</i></span>';}
+  return esc(p);}).join('');}
+
+// =====================================================================
+// 6. الواجهة
+// =====================================================================
+const TABS=[['today','حصة اليوم'],['book','الدفتر'],['evals','الفروض'],['plan','التوزيع'],['setup','الإعداد'],['data','الطباعة والحفظ']];
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1800);}
+function render(){
+  document.getElementById('nav').innerHTML=TABS.map(([k,t])=>`<button class="${UI.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('');
+  document.getElementById('app').innerHTML=({today:vToday,book:vBook,evals:vEvals,plan:vPlan,setup:vSetup,data:vData})[UI.tab]();
+}
+window.render=render;
+const cname=cid=>S.config.classes.find(c=>c.id===cid)?.nom||cid;
+
+function progCards(){
+  return'<div class="grid">'+S.config.classes.map(c=>{const p=progress(c.id);
+    const col=p.delay>5?'var(--bad)':p.delay>2?'var(--warn)':'var(--ok)';
+    const st=p.delay>2?`متأخر بـ ${p.delay} ساعة (≈ ${(p.delay/5).toFixed(1)} أسبوع)`:p.delay<-2?`متقدم بـ ${-p.delay} ساعة`:'في الموعد';
+    return`<div class="prog" style="background:${col}"><b class="ltr">${esc(c.nom)}</b> — ${st}<br>
+      <span>أُنجز ${p.n}/${ITEMS.length} عنصرا · ${p.hours.toFixed(1)}/60 ساعة · ${p.week?'الأسبوع الدراسي '+p.week:''}</span>
+      <div class="bar"><i style="width:${Math.min(100,p.pct)}%"></i></div>
+      <small>العنصر الموالي: ${p.next?M(p.next.ar):'— البرنامج مكتمل'}</small></div>`;}).join('')+'</div>';
+}
+
+function vToday(){
+  const cid=UI.cls,d=UI.date;const sl=slots(cid).filter(s=>s.date===d);
+  const dow=DAYS[pd(d).getDay()];
+  const info=sl.length?`حصة مبرمجة: ${sl[0].h} (${sl.length} س) — الأسبوع الدراسي ${sl[0].week}`:(isHoliday(d)?'يوم عطلة':'لا توجد حصة مبرمجة لهذا القسم في هذا اليوم حسب جدول الحصص');
+  const pend=ITEMS.filter(it=>!R(cid,it.id).date);
+  const due=pend.filter(it=>sugItem(cid,it)===d);const late=pend.filter(it=>sugItem(cid,it)<d);const more=pend.filter(it=>sugItem(cid,it)>d).slice(0,3);
+  const evk=Object.keys(EVUNIT).filter(k=>!(S.ev[cid+'|'+k]||{}).date&&sugEv(cid,k)===d);
+  const doneToday=ITEMS.filter(it=>R(cid,it.id).date===d);
+  const row=(it,ch)=>`<div class="item"><input type="checkbox" data-pick="${it.id}" ${ch?'checked':''}>
+     <div style="flex:1"><span class="badge">${esc(it.type)}</span>${M(it.ar)} <span class="muted">— ${esc(CH[it.ch].ar)}</span><div class="fr">${M(it.fr)}</div></div>
+     <span class="sug">${fmt(sugItem(cid,it))}</span></div>`;
+  return progCards()+`<div class="card"><h2>تسجيل حصة</h2>
+   <div class="row">${S.config.classes.map(c=>`<button class="btn ${c.id===cid?'pri':''}" data-cls="${c.id}">${esc(c.nom)}</button>`).join('')}
+    <div><label>تاريخ الحصة</label><input type="date" id="tdate" value="${d}"></div><div class="muted">${dow} — ${info}</div></div>
+   ${late.length?`<div class="item ev" style="align-items:center"><div style="flex:1"><b>${late.length} عنصرا من حصص سابقة لم يُسجَّل بعد.</b>
+     <div class="muted">إن كانت قد أُنجزت فعلا، اعتمد تواريخها المقترحة دفعة واحدة، ثم عدّل ما يلزم في تبويب «الدفتر».</div></div>
+     <button class="btn pri" data-act="catchup">استدراك: اعتماد التواريخ المقترحة قبل ${fmt(d)}</button></div>`:''}
+   <h3>العناصر المقترحة لهذه الحصة</h3>
+   ${due.length?due.map(it=>row(it,true)).join(''):'<p class="muted">لا عناصر مبرمجة في هذا التاريخ.</p>'}
+   ${late.length?`<details><summary class="muted">العناصر السابقة غير المسجلة (${late.length})</summary>${late.map(it=>row(it,false)).join('')}</details>`:''}
+   ${evk.map(k=>`<div class="item ev"><input type="checkbox" data-pickev="${k}" checked><div style="flex:1"><b>${EVNAME(k)}</b></div><span class="sug">${fmt(sugEv(cid,k))}</span></div>`).join('')}
+   ${more.length?'<h3>العناصر الموالية (لإضافتها إن أُنجزت)</h3>'+more.map(it=>row(it,false)).join(''):''}
+   <label style="margin-top:10px">ملاحظات / تمارين / واجبات (اختياري)</label><textarea id="tnote" placeholder="مثال: تمرين 3 و 4 من السلسلة 1 — واجب: تمرين 5"></textarea>
+   <div class="row" style="margin-top:8px"><button class="btn pri" data-act="confirm">✔ تأكيد الحصة</button></div>
+   ${doneToday.length?`<h3>مسجل في هذا التاريخ</h3>`+doneToday.map(it=>`<div class="item done"><div style="flex:1">${M(it.ar)}</div><button class="btn sm danger" data-undo="${it.id}">إلغاء</button></div>`).join(''):''}
+  </div>`;
+}
+
+function vBook(){
+  const cl=S.config.classes;
+  return progCards()+PROG.map(c=>`<div class="card" style="padding:0"><div class="chap"><b>الدرس ${c.n} : ${esc(c.ar)}</b><span>الأسابيع ${c.w} · ${c.h} س</span><span class="fr" style="color:#fde68a">${esc(c.fr)}</span></div>
+   <div style="overflow-x:auto"><table><tr><th>العنصر</th>${cl.map(k=>`<th class="ltr" style="width:190px">${esc(k.nom)} : التاريخ / ملاحظة</th>`).join('')}</tr>
+   ${c.sec.map(s=>`<tr class="sec"><td colspan="${cl.length+1}">${M(s.ar)} <span class="fr" style="float:left">${M(s.fr)}</span></td></tr>`+
+     ITEMS.filter(it=>it.ch===c.id&&s.it.some(t=>t[1]===it.ar)).map(it=>`<tr><td><span class="badge">${esc(it.type)}</span>${M(it.ar)}<div class="fr">${M(it.fr)}</div></td>
+     ${cl.map(k=>{const v=R(k.id,it.id);return`<td class="cell ${v.date?'done':''}"><input type="date" data-k="real|${k.id}|${it.id}|date" value="${v.date||''}">
+       ${v.date?'':`<span class="sug">مقترح: ${fmt(sugItem(k.id,it))}</span> <button class="btn sm" data-fill="${k.id}|${it.id}">↵</button>`}
+       <input type="text" placeholder="ملاحظة" data-k="real|${k.id}|${it.id}|note" value="${esc(v.note||'')}"></td>`;}).join('')}</tr>`).join('')).join('')}
+   </table></div></div>`).join('');
+}
+
+function stats(txt){
+  const a=String(txt||'').split(/[\s,;،]+/).map(x=>parseFloat(x.replace(',','.'))).filter(x=>!isNaN(x)&&x>=0&&x<=20);
+  if(!a.length)return null;const B=[[0,5],[5,8],[8,10],[10,12],[12,14],[14,16],[16,20.01]];
+  return{n:a.length,max:Math.max(...a),min:Math.min(...a),moy:a.reduce((x,y)=>x+y,0)/a.length,succ:100*a.filter(x=>x>=10).length/a.length,
+   bins:B.map(([l,h])=>a.filter(x=>x>=l&&x<h).length)};
+}
+const BINL=['[0;5[','[5;8[','[8;10[','[10;12[','[12;14[','[14;16[','[16;20]'];
+function statTable(st){if(!st)return'<p class="muted">أدخل النقط لحساب الإحصاءات آليا.</p>';
+  return`<table><tr><th>الحاضرون</th><th>أعلى نقطة</th><th>أدنى نقطة</th><th>المعدل</th><th>نسبة النجاح</th></tr>
+  <tr><td>${st.n}</td><td>${st.max}</td><td>${st.min}</td><td>${st.moy.toFixed(2)}</td><td>${st.succ.toFixed(1)}%</td></tr></table>
+  <table style="margin-top:4px"><tr>${BINL.map(b=>`<th class="ltr">${b}</th>`).join('')}</tr><tr>${st.bins.map(x=>`<td>${x} (${(100*x/st.n).toFixed(0)}%)</td>`).join('')}</tr></table>`;}
+
+function vEvals(){
+  return EVALS.map(e=>`<div class="card ${e.type==='DS'?'ev':''}"><h2>${e.type==='DS'?'الفرض المحروس':'الفرض المنزلي'} رقم ${e.n} <span class="ltr muted">(${e.id})</span></h2>
+   <p class="muted">الدروس: ${esc(e.ch)} · الأسبوع الرسمي: ${UNITS[EVUNIT[e.g]]?.week||WEEKS.findIndex(w=>w.some(x=>x[0]===e.g))+1} · التصحيح: الأسبوع ${UNITS[EVUNIT[e.c]].week}
+   ${e.comp?' · المكونات: '+e.comp.map(([a,b])=>esc(a)+' '+b+'%').join(' – '):''}</p>
+   <div class="grid">${S.config.classes.map(k=>{const g=S.ev[k.id+'|'+e.g]||{},c=S.ev[k.id+'|'+e.c]||{},x=S.ev[k.id+'|'+e.id]||{};
+     return`<div><h3 class="ltr">${esc(k.nom)}</h3>
+      <label>${e.type==='DS'?'تاريخ الإنجاز':'تاريخ إعطاء الموضوع'} <span class="sug">مقترح: ${fmt(sugEv(k.id,e.g))}</span></label><input type="date" data-k="ev|${k.id}|${e.g}|date" value="${g.date||''}">
+      <label>تاريخ التصحيح <span class="sug">مقترح: ${fmt(sugEv(k.id,e.c))}</span></label><input type="date" data-k="ev|${k.id}|${e.c}|date" value="${c.date||''}">
+      <label>النقط (مفصولة بفاصلة أو مسافة)</label><textarea data-k="ev|${k.id}|${e.id}|notes">${esc(x.notes||'')}</textarea>
+      ${statTable(stats(x.notes))}
+      <label>الصعوبات المرصودة وخطة الدعم</label><textarea data-k="ev|${k.id}|${e.id}|remarks">${esc(x.remarks||'')}</textarea></div>`;}).join('')}</div></div>`).join('');
+}
+
+function weekRange(cid,w){const s=slots(cid).filter(x=>x.week===w);return s.length?fmt(s[0].date)+(s.length>1&&s[s.length-1].date!==s[0].date?' → '+fmt(s[s.length-1].date):''):'—';}
+function vPlan(){
+  return`<div class="card"><h2>التوزيع الأسبوعي الرسمي وتواريخه الفعلية حسب جدول حصصك</h2><div style="overflow-x:auto"><table>
+  <tr><th>الأسبوع</th><th>المضمون</th><th>الساعات</th><th>التقويم</th>${S.config.classes.map(c=>`<th class="ltr">${esc(c.nom)}</th>`).join('')}</tr>
+  ${WEEKS.map((wk,i)=>`<tr><td>${i+1}</td><td>${wk.filter(x=>x[0][0]==='L').map(x=>esc(CH[x[0]].ar)).join(' + ')}</td>
+   <td>${wk.filter(x=>x[0][0]==='L').map(x=>x[1]).join('+')}</td><td>${wk.filter(x=>x[0][0]!=='L').map(x=>EVNAME(x[0])+(x[1]?` (${x[1]}س)`:'')).join('<br>')}</td>
+   ${S.config.classes.map(c=>`<td class="ltr">${weekRange(c.id,i+1)}</td>`).join('')}</tr>`).join('')}
+  </table></div><p class="muted">تُحسب الأسابيع الدراسية انطلاقا من تاريخ بداية الأسبوع 1، مع تجاوز أيام العطل المسجلة في الإعداد.</p></div>`;
+}
+
+function vSetup(){
+  const c=S.config;const F=(k,l)=>`<div><label>${l}</label><input data-k="cfg|${k}" value="${esc(c[k])}" style="width:100%"></div>`;
+  return`<div class="card"><h2>معطيات عامة</h2><div class="grid">${F('prof','الأستاذ (بالعربية)')}${F('profFR','الأستاذ (بالفرنسية)')}${F('lycee','المؤسسة (بالعربية)')}${F('lyceeFR','المؤسسة (بالفرنسية)')}${F('direction','المديرية')}${F('annee','الموسم الدراسي')}
+   <div><label>بداية الأسبوع الدراسي 1 (بعد التقويم التشخيصي)</label><input type="date" data-k="cfg|week1" value="${c.week1}"></div></div></div>
+  <div class="card"><h2>الأقسام المسندة (${c.classes.length})</h2>
+   <p class="muted">أضف كل قسم أُسند إليك في هذا المستوى مع بنيته وجدول حصصه. الطباعة من المتصفح تشمل كل الأقسام، أما قالب LaTeX الرسمي ففيه عمودان: يُصدَّر إليه أول قسمين في الترتيب (غيّره بالسهمين).</p>
+   <div class="addcls">
+    <h3 style="margin-top:0">➕ إضافة قسم</h3>
+    <div class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
+     <div><label>اسم القسم</label><input id="nc-nom" class="ltr" list="nc-sug" placeholder="${esc(LVD.cls[0])}" style="width:150px">
+      <datalist id="nc-sug">${[1,2,3,4,5,6,7,8].map(i=>`<option value="${LVD.short} ${i}">`).join('')}</datalist></div>
+     <div><label>ذكور</label><input id="nc-g" type="number" min="0" style="width:70px"></div>
+     <div><label>إناث</label><input id="nc-f" type="number" min="0" style="width:70px"></div>
+     <div><label>جدول الحصص</label><select id="nc-tpl">
+      <option value="std">نموذج 5 س (2 س + 2 س + 1 س)</option><option value="empty">فارغ (أُدخله لاحقا)</option>
+      ${c.classes.map((k,ki)=>`<option value="${ki}">نسخ أيام قسم ${esc(k.nom)}</option>`).join('')}</select></div>
+     <button class="btn pri" data-act="addcls">إضافة القسم</button>
+    </div><p id="nc-err" class="late" style="margin:6px 0 0"></p></div>
+   ${c.classes.map((k,ki)=>{const tot=k.slots.reduce((a,s)=>a+ +s.dur,0);
+     const nrec=Object.keys(S.real).filter(x=>x.startsWith(k.id+'|')).length;
+     const clash=k.slots.filter(s=>c.classes.some((o,oi)=>oi!==ki&&o.slots.some(t=>t.d==s.d&&t.h===s.h))).length;
+     return`<div class="clsbox">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+     <h3 style="margin:0"><span class="ltr">${esc(k.nom)}</span> ${ki<2?`<span class="badge" title="يُصدَّر إلى قالب LaTeX">LaTeX ${'AB'[ki]}</span>`:''}</h3>
+     <div><button class="btn sm" data-mvcls="${ki}|-1" ${ki===0?'disabled':''} title="تقديم">↑</button>
+      <button class="btn sm" data-mvcls="${ki}|1" ${ki===c.classes.length-1?'disabled':''} title="تأخير">↓</button>
+      ${c.classes.length>1?`<button class="btn sm danger" data-delcls="${ki}">حذف القسم</button>`:''}</div></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin:8px 0">
+     <div><label>الاسم</label><input data-k="cls|${ki}|nom" value="${esc(k.nom)}" class="ltr" style="width:150px"></div>
+     <div><label>ذكور</label><input type="number" min="0" data-k="cls|${ki}|g" value="${k.g??''}" style="width:70px"></div>
+     <div><label>إناث</label><input type="number" min="0" data-k="cls|${ki}|f" value="${k.f??''}" style="width:70px"></div>
+     <div><label>المجموع</label><b style="display:block;padding:6px 0">${(+k.g||0)+(+k.f||0)||'—'}</b></div>
+     <div class="muted" style="align-self:center">${nrec?`${nrec} عنصرا مسجلا`:'لا تسجيلات بعد'}</div></div>
+    <label>جدول الحصص</label>
+    ${k.slots.map((s,si)=>`<div class="row" style="margin-bottom:4px"><select data-k="slot|${ki}|${si}|d">${[1,2,3,4,5,6].map(d=>`<option value="${d}" ${s.d==d?'selected':''}>${DAYS[d]}</option>`).join('')}</select>
+      <input type="time" data-k="slot|${ki}|${si}|h" value="${s.h}"><select data-k="slot|${ki}|${si}|dur">${[1,2,3].map(h=>`<option value="${h}" ${s.dur==h?'selected':''}>${h} س</option>`).join('')}</select>
+      <button class="btn sm danger" data-delslot="${ki}|${si}">حذف</button></div>`).join('')||'<p class="late" style="margin:4px 0">لا حصص بعد: أضف حصص هذا القسم ليحسب التطبيق التواريخ المقترحة.</p>'}
+    <button class="btn sm" data-addslot="${ki}">+ حصة</button>
+    <span class="${tot===5?'muted':'late'}">المجموع: ${tot} س/أسبوع (الرسمي: 5 س)</span>
+    ${clash?`<span class="late"> · ${clash} حصة تتزامن مع قسم آخر</span>`:''}</div>`;}).join('')}</div>
+  <div class="card"><h2>العطل والأعياد</h2><p class="muted">أضف العطل البينية وعطلة منتصف السنة حسب المقرر الوزاري للموسم.</p>
+   ${c.holidays.map((h,i)=>`<div class="row" style="margin-bottom:4px"><input type="date" data-k="hol|${i}|from" value="${h.from}"><span>إلى</span><input type="date" data-k="hol|${i}|to" value="${h.to}">
+     <input data-k="hol|${i}|label" value="${esc(h.label)}" style="flex:1"><button class="btn sm danger" data-delhol="${i}">حذف</button></div>`).join('')}
+   <button class="btn sm" data-act="addhol">+ عطلة</button></div>`;
+}
+
+function vData(){
+  return`<div class="card"><h2>الطباعة</h2><p>يُنتج الدفتر كاملا: الغلاف، التوزيع الأسبوعي بتواريخه، مخطط الفروض، صفحة لكل درس بتواريخ الإنجاز والملاحظات، بطاقات الفروض بإحصاءاتها، وحصيلة الأسدس، مع خانات التوقيع في كل صفحة.</p>
+   <button class="btn pri" data-act="print">🖨 طباعة / حفظ PDF</button> <span class="muted">اختر «حفظ بصيغة PDF» في نافذة الطباعة، حجم A4.</span></div>
+  <div class="card"><h2>النسخة الرسمية بـ LaTeX</h2>
+   <p>تُنتج نفس الدفتر الرسمي (القالب المصحح) مملوءا بتواريخك وملاحظاتك وإحصاءات الفروض وجدول حصصك.</p>
+   <ol class="muted" style="line-height:1.9"><li>نزّل الملفين وضعهما في المجلد نفسه.</li>
+    <li>ترجم <span class="ltr">${LVD.file}.tex</span> بـ <b>XeLaTeX</b> مرتين (لترقيم الصفحات).</li>
+    <li>بدون ملف البيانات يُنتج القالب دفترا فارغا للطباعة اليدوية.</li></ol>
+   <button class="btn pri" data-act="texdata">⬇ ملف البيانات donnees_cahier.tex</button>
+   <button class="btn" data-act="textpl">⬇ القالب ${LVD.file}.tex</button></div>
+  <div class="card"><h2>النسخ الاحتياطي</h2><p class="muted">البيانات محفوظة في هذا المتصفح فقط، ولا تُرسل إلى أي خادم. صدّرها بانتظام، وانقلها بين الحاسوب والهاتف بملف JSON.</p>
+   <button class="btn pri" data-act="export">⬇ تصدير البيانات</button> <label class="btn" style="display:inline-block">⬆ استيراد<input type="file" id="imp" accept=".json" hidden></label>
+   <button class="btn danger" data-act="reset">مسح كل التواريخ والنقط</button></div>`;
+}
+
+// =====================================================================
+// 7. الطباعة
+// =====================================================================
+function sig(){return`<table class="sig"><tr><th>ملاحظات وتوقيع الأستاذ</th><th>ملاحظات السيد المدير / الناظر</th><th>ملاحظات السيد المفتش التربوي</th></tr><tr><td></td><td></td><td></td></tr></table>`;}
+function ph(){const c=S.config;return`<div class="phead"><span>${esc(c.lycee)}</span><span>دفتر النصوص — الرياضيات — ${LVD.name} — الأسدس الأول</span><span class="ltr">${esc(c.annee)}</span></div>`;}
+const band=(a,f)=>`<div class="pband"><span>${a}</span><span class="ltr">${f}</span></div>`;
+function pLesson(c){const cl=S.config.classes;
+  return`<div class="page">${ph()}${band(`الدرس ${c.n} : ${esc(c.ar)} · الأسابيع ${c.w} · ${c.h} س`,`Chapitre ${c.n} : ${esc(c.fr)}`)}
+  <table><tr><th>فقرات وعناصر الدرس المنجزة</th><th style="width:28%">التمارين والواجبات / ملاحظات</th>${cl.map(k=>`<th class="ltr" style="width:11%">${esc(k.nom)}</th>`).join('')}</tr>
+  ${c.sec.map(s=>`<tr class="sec"><td colspan="${cl.length+2}">${M(s.ar)}</td></tr>`+ITEMS.filter(it=>it.ch===c.id&&s.it.some(t=>t[1]===it.ar)).map(it=>
+   `<tr><td><span class="badge">${esc(it.type)}</span>${M(it.ar)}</td><td>${cl.map(k=>R(k.id,it.id).note?`<b class="ltr">${esc(k.nom)}:</b> ${esc(R(k.id,it.id).note)}`:'').filter(Boolean).join('<br>')}</td>
+   ${cl.map(k=>`<td class="ltr">${fmt(R(k.id,it.id).date)}</td>`).join('')}</tr>`).join('')).join('')}</table>${sig()}</div>`;}
+function pEval(e){const cl=S.config.classes;
+  return`<div class="page">${ph()}${band(`بطاقة ${e.type==='DS'?'الفرض المحروس':'الفرض المنزلي'} رقم ${e.n}`,e.type==='DS'?`Devoir Surveillé N° ${e.n}`:`Devoir à la Maison N° ${e.n}`)}
+  <p><b>الدروس المستهدفة:</b> ${esc(e.ch)}${e.comp?' — <b>المكونات ونسب الأهمية:</b> '+e.comp.map(([a,b])=>esc(a)+' '+b+'%').join(' – '):''}</p>
+  ${cl.map(k=>{const g=S.ev[k.id+'|'+e.g]||{},c=S.ev[k.id+'|'+e.c]||{},x=S.ev[k.id+'|'+e.id]||{};
+   return`<h3 class="ltr" style="color:var(--navy);margin:8px 0 4px">${esc(k.nom)}</h3>
+   <table><tr><th>${e.type==='DS'?'تاريخ الإنجاز':'تاريخ الإعطاء'}</th><th>تاريخ التصحيح</th></tr><tr><td class="ltr">${fmt(g.date)}</td><td class="ltr">${fmt(c.date)}</td></tr></table>
+   ${statTable(stats(x.notes))}<p><b>الصعوبات وخطة الدعم:</b> ${esc(x.remarks||'')}</p>`;}).join('')}
+  <div style="border:1px dashed var(--line);height:${e.type==='DS'?60:80}mm;margin-top:6px;color:var(--line);text-align:center;padding-top:20mm">يُلصق هنا موضوع الفرض وعناصر الإجابة وسلم التنقيط</div>${sig()}</div>`;}
+function buildPrint(){
+  const c=S.config,cl=c.classes;let h=`<div class="page cover"><p>المملكة المغربية — وزارة التربية الوطنية والتعليم الأولي والرياضة<br>${esc(c.direction)}<br><b>${esc(c.lycee)}</b></p>
+   <h1>دفتر النصوص</h1><h2 class="ltr">CAHIER DE TEXTES — SEMESTRE I</h2><h2 style="color:var(--navy)">مادة الرياضيات — ${LVD.name}</h2>
+   <p style="font-size:18px">الأستاذ: <b>${esc(c.prof)}</b><br>الموسم الدراسي: <b class="ltr">${esc(c.annee)}</b></p>
+   <table style="width:70%;margin:20px auto;font-size:14px"><tr><th>الأقسام المسندة</th><th>ذكور</th><th>إناث</th><th>المجموع</th><th>الحصص الأسبوعية</th></tr>
+   ${cl.map(k=>`<tr><td class="ltr">${esc(k.nom)}</td><td>${k.g??''}</td><td>${k.f??''}</td><td>${(+k.g||0)+(+k.f||0)||''}</td><td>${k.slots.map(s=>DAYS[s.d]+' '+s.h+' ('+s.dur+'س)').join('، ')}</td></tr>`).join('')}</table></div>`;
+  h+=`<div class="page">${ph()}${band('التوزيع الدوري الأسبوعي للأسدس الأول','Répartition hebdomadaire officielle')}<table>
+   <tr><th>الأسبوع</th><th>المضمون</th><th>س</th><th>التقويم</th>${cl.map(k=>`<th class="ltr">${esc(k.nom)}</th>`).join('')}</tr>
+   ${WEEKS.map((wk,i)=>`<tr><td>${i+1}</td><td>${wk.filter(x=>x[0][0]==='L').map(x=>esc(CH[x[0]].ar)).join(' + ')}</td><td>${wk.filter(x=>x[0][0]==='L').map(x=>x[1]).join('+')}</td>
+    <td>${wk.filter(x=>x[0][0]!=='L').map(x=>EVNAME(x[0])).join('<br>')}</td>${cl.map(k=>`<td class="ltr">${weekRange(k.id,i+1)}</td>`).join('')}</tr>`).join('')}</table>
+   <h3 style="color:var(--navy)">مخطط المراقبة المستمرة</h3><table><tr><th>الفرض</th><th>الدروس والمكونات</th>${cl.map(k=>`<th class="ltr">${esc(k.nom)}</th>`).join('')}</tr>
+   ${EVALS.map(e=>`<tr class="${e.type==='DS'?'ev':''}"><td>${e.type==='DS'?'محروس':'منزلي'} ${e.n}</td><td>${e.comp?e.comp.map(([a,b])=>esc(a)+' '+b+'%').join(' – '):esc(e.ch)}</td>
+    ${cl.map(k=>`<td class="ltr">${fmt((S.ev[k.id+'|'+e.g]||{}).date)||'<span style="color:#999">'+fmt(sugEv(k.id,e.g))+'</span>'}</td>`).join('')}</tr>`).join('')}</table>${sig()}</div>`;
+  const order=ORDER;
+  order.forEach(([t,x])=>{h+=t==='L'?pLesson(PROG[x-1]):pEval(EVALS.find(e=>e.id===x));});
+  h+=`<div class="page">${ph()}${band('حصيلة الأسدس الأول','Bilan du Semestre I')}<table><tr><th>الدرس</th><th>الغلاف الرسمي</th>${cl.map(k=>`<th class="ltr">${esc(k.nom)} (س المنجزة)</th>`).join('')}</tr>
+   ${PROG.map(c=>`<tr><td>${esc(c.ar)}</td><td>${c.h}</td>${cl.map(k=>`<td>${c.items.filter(it=>R(k.id,it.id).date).reduce((a,it)=>a+it.w,0).toFixed(1)}</td>`).join('')}</tr>`).join('')}
+   <tr class="sec"><td>المجموع / النسبة</td><td>60</td>${cl.map(k=>{const p=progress(k.id);return`<td>${p.hours.toFixed(1)} — ${p.pct}%</td>`;}).join('')}</tr></table>
+   <h3 style="color:var(--navy)">معدلات الفروض</h3><table><tr><th>القسم</th>${EVALS.map(e=>`<th class="ltr">${e.id}</th>`).join('')}</tr>
+   ${cl.map(k=>`<tr><td class="ltr">${esc(k.nom)}</td>${EVALS.map(e=>{const s=stats((S.ev[k.id+'|'+e.id]||{}).notes);return`<td>${s?s.moy.toFixed(2):''}</td>`;}).join('')}</tr>`).join('')}</table>${sig()}</div>`;
+  document.getElementById('printArea').innerHTML=h;
+}
+
+// =====================================================================
+// 7b. تصدير LaTeX: ملف بيانات يقرؤه القالب الرسمي ${LVD.file}.tex
+// =====================================================================
+function tx(s){return String(s??'').replace(/[\\{}$&#^_%~]/g,c=>({'\\':'\\textbackslash{}','{':'\\{','}':'\\}','$':'\\$','&':'\\&','#':'\\#','^':'\\^{}','_':'\\_','%':'\\%','~':'\\~{}'}[c])).replace(/\r?\n/g,' \\newline ');}
+const ETCOLS=['08:30','09:30','10:30','11:30','14:30','15:30','16:30','17:30'];
+
+// ---------------------------------------------------------------------
+// قالب LaTeX للمستوى النشيط: قالب الثانية باكالوريا كما هو، ولباقي المستويات
+// يُعاد بناء الأجزاء الخاصة بالمستوى (التوزيع، المخطط، التشخيص، الدروس، البطاقات، الحصيلة)
+// ---------------------------------------------------------------------
+const BB={'ℕ':'N','ℤ':'Z','𝔻':'D','ℚ':'Q','ℝ':'R','ℂ':'C'};
+const texify=s=>String(s).replace(/[ℕℤℚℝℂ]|𝔻/gu,c=>`$\\mathbb{${BB[c]}}$`).replace(/\$\$/g,'');
+const hrsAR=h=>h===1?'ساعة واحدة':h===2?'ساعتان':h<=10?`${h} ساعات`:`${h} ساعة`;
+const wkOf=k=>WEEKS.findIndex(w=>w.some(([x])=>x===k))+1;
+function texTemplate(){
+  let T=document.getElementById('tpl-tex').textContent.replace(/^\n/,'');
+  const miss=[];
+  const rep=(a,b)=>{if(!T.includes(a)){miss.push(a.slice(0,40));return;}T=T.split(a).join(b);};
+  const cut=(a,b,txt)=>{const i=T.indexOf(a),j=T.indexOf(b,i);if(i<0||j<0){miss.push(a.slice(0,40));return;}T=T.slice(0,i)+txt+T.slice(j+b.length);};
+  const N=PROG.length, NL=String.fromCharCode(10);
+  // 1. عناوين المستوى
+  rep('الثانية باكالوريا علوم تجريبية',LVD.name);
+  rep('\\LR{-- 2ème Bac Sciences Expérimentales}',`\\LR{-- ${LVD.nameFR}}`);
+  rep('السنة الثانية من سلك الباكالوريا — مسلك العلوم التجريبية \\quad\\textfrench{(2\\textsuperscript{ème} Bac Sc. Exp.)}',`${LVD.cover} \\quad\\textfrench{(${LVD.coverFR})}`);
+  rep('\\newcommand{\\ClasseA}{2BAC PC1}',`\\newcommand{\\ClasseA}{${LVD.cls[0]}}`);
+  rep('\\newcommand{\\ClasseB}{2BAC SVT2}',`\\newcommand{\\ClasseB}{${LVD.cls[1]}}`);
+  rep('إنجاز الدروس السبعة للأسدس الأول (60 ساعة) & \\LR{Mise en œuvre des 7 chapitres du S1 (60 h)}',
+      `إنجاز دروس الأسدس الأول (${N} دروس، ${NHOURS} ساعة) & \\LR{Mise en œuvre des ${N} chapitres du S1 (${NHOURS} h)}`);
+  const ws=t=>EVALS.filter(e=>e.type===t).map(e=>wkOf(e.g)).join('، ');
+  rep('الأسابيع 3، 7، 13',`الأسابيع ${ws('DM')}`);
+  rep('الأسابيع 5، 11، 14',`الأسابيع ${ws('DS')}`);
+  // 2. التوزيع الأسبوعي
+  const evc=(wk,t)=>wk.filter(([k])=>k.startsWith(t)).map(([k])=>{const e=EVALS.find(x=>k.startsWith(x.id));
+    return k.endsWith('g')?`{\\scriptsize إعطاء \\LR{${e.id}}}`:k.endsWith('c')?`{\\scriptsize تصحيح \\LR{${e.id}} (${t==='DS'?2:1}س)}`:`{\\scriptsize إنجاز \\LR{${e.id}} (2س)}`;}).join(' ');
+  const HT=WEEKS.flat().reduce((a,[,h])=>a+h,0),HR=WEEKS.flat().filter(([k])=>k==='RV').reduce((a,[,h])=>a+h,0),HE=HT-NHOURS-HR;
+  rep('المجموع : 60 ساعة لإرساء الموارد + 15 ساعة للتقويم}} &'+NL+'\t\\textbf{\\footnotesize 75}',
+      `المجموع : ${NHOURS} ساعة لإرساء الموارد${HR?` + ${HR} س مراجعة`:''} + ${HE} ساعة للتقويم}} &${NL}\t\\textbf{\\footnotesize ${HT}}`);
+  rep('{\\footnotesize \\LR{15} أسبوعا \\LR{× 5} ساعات}',`{\\footnotesize \\LR{${WEEKS.length}} أسبوعا (\\LR{5} س أسبوعيا)}`);
+  const rows=WEEKS.map((wk,i)=>{const ls=wk.filter(([k])=>k[0]==='L'||k==='RV');
+    const hh=ls.length>1?`\\LR{${ls.map(([,h])=>h).join('+')}}`:(ls[0]?ls[0][1]:'');
+    return `\t\\rowcolor{white}${i+1} & ${texify(ls.map(([k])=>k==='RV'?'مراجعة ودعم':CH[k].ar).join(' + '))} & ${hh} & ${evc(wk,'DM')} & ${evc(wk,'DS')} & \\LR{\\scriptsize\\CC{W${i+1}:A}} & \\LR{\\scriptsize\\CC{W${i+1}:B}} \\\\${i<WEEKS.length-1?'*':''} \\hline`;});
+  cut('\t\\rowcolor{white}1 & النهايات والاتصال & 5 &','{W15:B}} \\\\ \\hline'+NL,rows.join(NL)+NL);
+  // 3. الغلاف الزمني لكل درس
+  cut('\t\\rowcolor{white}1 & النهايات والاتصال & \\LR{Limites','12 -- 15 \\\\ \\hline'+NL,
+    PROG.map((c,i)=>`\t\\rowcolor{white}${c.n} & ${texify(c.ar)} & \\LR{${texify(c.fr)}} & \\LR{${c.h} h} & ${c.w.replace('–','--')} \\\\${i<N-1?'*':''} \\hline`).join(NL)+NL);
+  // 4. مخطط المراقبة المستمرة
+  cut('\t\\rowcolor{white}\\textbf{\\scriptsize منزلي 1}','\\CCd{DS3:B} \\\\ \\hline'+NL,EVALS.map((e,i)=>{const end=i<EVALS.length-1?'\\\\* \\hline':'\\\\ \\hline';
+    return e.type==='DM'?`\t\\rowcolor{white}\\textbf{\\scriptsize منزلي ${e.n}} \\LR{\\scriptsize (${e.id})} & ش ${wkOf(e.g)} & ش ${wkOf(e.c)} & ${texify(e.ch)} & -- & \\CCd{${e.g}:A} & \\CCd{${e.g}:B} ${end}`
+      :`\t\\rowcolor{dsbg}\\textbf{\\scriptsize محروس ${e.n}} \\LR{\\scriptsize (${e.id})} & ش ${wkOf(e.g)} & ش ${wkOf(e.c)} & ${e.comp.map(([a,p])=>`${texify(a)} \\textbf{${p}\\%}`).join(' -- ')} & \\LR{2h} & \\CCd{${e.id}:A} & \\CCd{${e.id}:B} ${end}`;}).join(NL)+NL);
+  // 5. التقويم التشخيصي
+  if(LVD.diag)cut('\t\\LigneCours{دعم 1}','\t\\LigneLibre{حصيلة التشخيص}',LVD.diag.map(([a,b,c])=>`\t\\LigneCours{${a}}{${texify(b)}}{${texify(c)}}`).join(NL)+NL+'\t\\LigneLibre{حصيلة التشخيص}');
+  // 6. الدروس والبطاقات
+  const bar='% '+'='.repeat(78);
+  const body=ORDER.map(([t,x])=>{
+    if(t==='L'){const c=PROG[x-1];const L=[bar,`% LEÇON ${c.n} : ${c.fr.toUpperCase()} (${c.h} h — S${c.w.replace(/ – /,' à S')})`,bar,
+      `\\BandeauLecon{${c.n}}{${texify(c.ar)}}{${texify(c.fr)}}{${c.w.replace('–','--')}}{${hrsAR(c.h)}}`,`\\DebutTableauLecon{${c.n}}`];
+      c.sec.forEach(s=>{L.push(`\t\\SousTitreCours{${texify(s.ar)}}{${texify(s.fr)}}`);s.it.forEach(([ty,a,f])=>L.push(`\t\\LigneCours{${ty}}{${texify(a)}}{${texify(f)}}`));});
+      L.push('\\FinTableauLecon','');return L.join(NL);}
+    const e=EVALS.find(v=>v.id===x);
+    return e.type==='DM'?`\\CarteDM{${e.n}}{${wkOf(e.g)}}{${wkOf(e.c)}}{${texify(e.ch)}}${NL}`
+      :`\\CarteDS{${e.n}}{${wkOf(e.g)}}{${wkOf(e.c)}}{${texify(e.ch)}}{%${NL}${e.comp.map(([a,p])=>`\t\\LigneComposante{${texify(a)}}{${p}\\%}`).join(NL)}}${NL}`;}).join(NL);
+  cut(bar+NL+'% LEÇON 1',bar+NL+'% BILAN',body+NL+bar+NL+'% BILAN');
+  // 7. الحصيلة
+  cut('\t\\rowcolor{white}النهايات والاتصال & 15 & \\CC{B:L1:A}','\\CC{B:L7:B} \\\\* \\hline'+NL,
+    PROG.map(c=>`\t\\rowcolor{white}${texify(c.ar)} & ${c.h} & \\CC{B:${c.id}:A} & \\CC{B:${c.id}:B} \\\\* \\hline`).join(NL)+NL);
+  rep('% دفتر النصوص -- الرياضيات -- ','% دفتر النصوص -- الرياضيات -- ');
+  if(miss.length)console.warn('texTemplate: مقاطع غير موجودة',miss);
+  return T;
+}
+
+function buildTexData(){
+  const nf=v=>`\\textfrench{${v}}`;const c=S.config,cl=c.classes.slice(0,2),L=[],set=(k,v)=>{if(v!==''&&v!=null)L.push(`\\SetCC{${k}}{${v}}`);};
+  const pos=['A','B'];
+  L.push('% Fichier généré par دفتر النصوص التفاعلي — '+new Date().toLocaleString('fr-FR'));
+  L.push(`% Placez-le à côté de ${LVD.file}.tex puis compilez avec XeLaTeX.`);
+  const rn=(m,v)=>{if(v)L.push(`\\renewcommand{\\${m}}{${tx(v)}}`);};
+  rn('ProfAR',c.prof);rn('ProfFR',c.profFR);rn('LyceeAR',c.lycee);rn('LyceeFR',c.lyceeFR);rn('DirectionAR',c.direction);
+  if(c.annee)L.push(`\\renewcommand{\\AnneeScolaire}{${tx(c.annee.replace('/',' / '))}}`);
+  rn('ClasseA',cl[0]?.nom);rn('ClasseB',cl[1]?.nom||' ');
+  L.push('','% --- Structure des classes et emploi du temps ---');
+  const et={};
+  cl.forEach((k,i)=>{const P=pos[i];if(k.g!==''&&k.g!=null)set(`CL:${P}:g`,nf(k.g));if(k.f!==''&&k.f!=null)set(`CL:${P}:f`,nf(k.f));const t=(+k.g||0)+(+k.f||0);if(t)set(`CL:${P}:t`,nf(t));
+    k.slots.forEach(s=>{const j=ETCOLS.indexOf(s.h);if(j<0)return;for(let h=0;h<s.dur&&j+h<8;h++){const key=s.d+':'+(j+h+1);et[key]=(et[key]?et[key]+' / ':'')+k.nom;}});});
+  Object.entries(et).forEach(([k,v])=>set('ET:'+k,tx(v)));
+  L.push('','% --- Répartition hebdomadaire : dates réelles ---');
+  cl.forEach((k,i)=>WEEKS.forEach((w,wi)=>{const r=weekRange(k.id,wi+1);if(r!=='—')set(`W${wi+1}:${pos[i]}`,r.replace(' → ',' -- '));}));
+  L.push('','% --- Leçons : dates et notes ---');
+  ITEMS.forEach(it=>{cl.forEach((k,i)=>{const v=R(k.id,it.id);if(v.date)set(`${it.id}:${pos[i]}`,fmt(v.date));});
+    const notes=cl.map(k=>R(k.id,it.id).note?`\\textbf{\\LR{${tx(k.nom)}}}: ${tx(R(k.id,it.id).note)}`:'').filter(Boolean);
+    if(notes.length)set(`${it.id}:N`,notes.join(' \\newline '));});
+  L.push('','% --- Contrôle continu ---');
+  Object.keys(EVUNIT).forEach(ek=>cl.forEach((k,i)=>{const d=(S.ev[k.id+'|'+ek]||{}).date;if(d)set(`${ek}:${pos[i]}`,fmt(d));}));
+  EVALS.forEach(e=>{const rems=[];cl.forEach((k,i)=>{const P=pos[i],x=S.ev[k.id+'|'+e.id]||{},st=stats(x.notes);
+    if(st){set(`${e.id}:${P}:n`,nf(st.n));set(`${e.id}:${P}:moy`,nf(st.moy.toFixed(2)));
+      if(e.type==='DS'){set(`${e.id}:${P}:max`,nf(st.max));set(`${e.id}:${P}:min`,nf(st.min));set(`${e.id}:${P}:succ`,nf(st.succ.toFixed(1)+'\\%'));
+        st.bins.forEach((b,j)=>set(`${e.id}:${P}:b${j+1}`,nf(`${b} (${(100*b/st.n).toFixed(0)}\\%)`)));}}
+    if(x.remarks)rems.push(`\\textbf{\\LR{${tx(k.nom)}}}: ${tx(x.remarks)}`);});
+   if(rems.length)set(`${e.id}:rem`,rems.join(' \\newline '));});
+  L.push('','% --- Bilan du semestre ---');
+  cl.forEach((k,i)=>{const P=pos[i];PROG.forEach(ch=>{const h=ch.items.filter(it=>R(k.id,it.id).date).reduce((a,it)=>a+it.w,0);if(h)set(`B:${ch.id}:${P}`,nf(h.toFixed(1)));});
+    const p=progress(k.id);if(p.n)set(`B:tot:${P}`,`\\textfrench{${p.hours.toFixed(1)} h / ${p.pct}\\%}`);});
+  return L.join('\n')+'\n';
+}
+function download(name,text,type){const b=new Blob([text],{type:type||'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();}
+
+// =====================================================================
+// 8. الأحداث
+// =====================================================================
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-tab]');if(!t)return;const d=t.dataset;
+  if(d.tab){UI.tab=d.tab;render();return;}
+  if(d.cls){UI.cls=d.cls;render();return;}
+  if(d.fill){const[c,i]=d.fill.split('|');S.real[c+'|'+i]={...(S.real[c+'|'+i]||{}),date:sugItem(c,ITEMS.find(x=>x.id===i))};save();render();return;}
+  if(d.undo){delete S.real[UI.cls+'|'+d.undo];save();render();toast('أُلغي التسجيل');return;}
+  if(d.addslot){S.config.classes[+d.addslot].slots.push({d:1,h:'08:30',dur:1});clearCache();save();render();return;}
+  if(d.delslot){const[a,b]=d.delslot.split('|').map(Number);S.config.classes[a].slots.splice(b,1);clearCache();save();render();return;}
+  if(d.delhol){S.config.holidays.splice(+d.delhol,1);clearCache();save();render();return;}
+  if(d.mvcls){const[i,s]=d.mvcls.split('|').map(Number),C=S.config.classes,j=i+s;if(j<0||j>=C.length)return;[C[i],C[j]]=[C[j],C[i]];save();render();return;}
+  if(d.delcls){const C=S.config.classes,k=C[+d.delcls];if(!k||C.length<2)return;
+    const keys=[S.real,S.ev].map(o=>Object.keys(o).filter(x=>x.startsWith(k.id+'|')));const n=keys[0].length+keys[1].length;
+    if(!confirm(`حذف القسم ${k.nom}؟`+(n?`\nسيُحذف معه ${n} تسجيلا (تواريخ، ملاحظات، نقط). لا يمكن التراجع إلا من نسخة احتياطية.`:'')))return;
+    keys[0].forEach(x=>delete S.real[x]);keys[1].forEach(x=>delete S.ev[x]);C.splice(+d.delcls,1);
+    if(!C.some(c=>c.id===UI.cls))UI.cls=C[0].id;clearCache();save();render();toast('حُذف القسم '+k.nom);return;}
+  switch(d.act){
+   case'confirm':{const date=document.getElementById('tdate').value;const note=document.getElementById('tnote').value.trim();
+     const its=[...document.querySelectorAll('[data-pick]:checked')].map(x=>x.dataset.pick);const evs=[...document.querySelectorAll('[data-pickev]:checked')].map(x=>x.dataset.pickev);
+     if(!its.length&&!evs.length){toast('لم يُحدَّد أي عنصر');return;}
+     its.forEach((id,i)=>{const k=UI.cls+'|'+id;S.real[k]={...(S.real[k]||{}),date};if(note&&i===its.length-1)S.real[k].note=[S.real[k].note,note].filter(Boolean).join(' — ');});
+     evs.forEach(k=>{S.ev[UI.cls+'|'+k]={...(S.ev[UI.cls+'|'+k]||{}),date};});
+     save();render();toast('سُجلت الحصة ✔');break;}
+   case'catchup':{const d=UI.date,cid=UI.cls;
+     // يُحسب كل اقتراح قبل أي تعديل، لأن الإزاحة تتغير مع التسجيل
+     const its=ITEMS.filter(it=>!R(cid,it.id).date).map(it=>[it,sugItem(cid,it)]).filter(([,s])=>s&&s<d);
+     const evs=Object.keys(EVUNIT).filter(k=>!(S.ev[cid+'|'+k]||{}).date).map(k=>[k,sugEv(cid,k)]).filter(([,s])=>s&&s<d);
+     its.forEach(([it,s])=>{S.real[cid+'|'+it.id]={date:s};});evs.forEach(([k,s])=>{S.ev[cid+'|'+k]={...(S.ev[cid+'|'+k]||{}),date:s};});
+     save();render();toast('استُدرك '+its.length+' عنصرا و'+evs.length+' موعد تقويم');break;}
+   case'addcls':{const $=id=>document.getElementById(id),err=$('nc-err'),nom=$('nc-nom').value.trim().replace(/\s+/g,' ');
+     if(!nom){err.textContent='أدخل اسم القسم.';$('nc-nom').focus();return;}
+     if(S.config.classes.some(k=>k.nom.trim().toLowerCase()===nom.toLowerCase())){err.textContent='هذا القسم موجود مسبقا.';$('nc-nom').focus();return;}
+     const g=$('nc-g').value,f=$('nc-f').value,tp=$('nc-tpl').value;
+     const slots=tp==='empty'?[]:tp==='std'?[{d:1,h:'08:30',dur:2},{d:3,h:'08:30',dur:2},{d:5,h:'08:30',dur:1}]
+       :S.config.classes[+tp].slots.map(s=>({...s}));
+     let id;do{id='C'+Math.random().toString(36).slice(2,7);}while(S.config.classes.some(k=>k.id===id));
+     S.config.classes.push({id,nom,g:g===''?'':+g,f:f===''?'':+f,slots});
+     clearCache();save();render();toast('أُضيف القسم '+nom+(tp!=='empty'?' — راجع أيام وساعات حصصه':''));break;}
+   case'addhol':S.config.holidays.push({from:'',to:'',label:'عطلة'});save();render();break;
+   case'texdata':download('donnees_cahier.tex',buildTexData());toast('نُزِّل ملف البيانات');break;
+   case'textpl':download(LVD.file+'.tex',texTemplate());break;
+   case'print':buildPrint();setTimeout(()=>window.print(),300);break;
+   case'export':{S.level=LV;const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=LVD.file+'_'+iso(new Date())+'.json';a.click();break;}
+   case'reset':if(confirm('مسح كل تواريخ الإنجاز والنقط؟ (الإعداد يبقى)')){S.real={};S.ev={};save();render();}break;
+  }
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='tdate'){UI.date=t.value||iso(new Date());render();return;}
+  if(t.id==='imp'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o.config)throw 0;if(o.level&&o.level!==LV&&LEVELS[o.level]){if(!confirm('هذا الملف خاص بمستوى: '+LEVELS[o.level].name+'. هل تريد الانتقال إليه واستيراده هناك؟'))return;try{localStorage.setItem(LEVELS[o.level].key,JSON.stringify(o));}catch(e){}setLevel(o.level);return;}S=o;clearCache();save();render();toast('تم الاستيراد');}catch(x){alert('ملف غير صالح');}};fr.readAsText(t.files[0]);return;}
+  const k=t.dataset.k;if(!k)return;const p=k.split('|');const v=t.value;
+  if(p[0]==='real'||p[0]==='ev'){const store=p[0]==='real'?S.real:S.ev;const key=p[1]+'|'+p[2];store[key]={...(store[key]||{}),[p[3]]:v};if(!store[key].date&&!store[key].note&&!store[key].notes&&!store[key].remarks)delete store[key];}
+  else if(p[0]==='cfg')S.config[p[1]]=v;
+  else if(p[0]==='cls')S.config.classes[+p[1]][p[2]]=(p[2]==='g'||p[2]==='f')?(v===''?'':+v):v;
+  else if(p[0]==='slot')S.config.classes[+p[1]].slots[+p[2]][p[3]]=p[3]==='h'?v:+v;
+  else if(p[0]==='hol')S.config.holidays[+p[1]][p[2]]=v;
+  clearCache();save();render();
+});
+window.addEventListener('beforeprint',buildPrint);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id||'').startsWith('nc-')){e.preventDefault();document.querySelector('[data-act=addcls]').click();}});
+// مبدّل المستوى
+{const s=document.getElementById('lvl');s.innerHTML=Object.entries(LEVELS).map(([k,v])=>`<option value="${k}"${k===LV?' selected':''}>${v.name}</option>`).join('');
+ s.onchange=()=>setLevel(s.value);document.getElementById('lvname').textContent=`— الرياضيات · ${LVD.name} · الأسدس الأول`;document.title=`دفتر النصوص التفاعلي — الرياضيات ${LVD.short}`;}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+import type { BuiltCurriculum } from '../data/curricula';
+import type {
+  IndexedChapter,
+  ItemBadge,
+  LangMode,
+  LessonPrepPhaseRow,
+  LessonPrepSheetData,
+  SemesterState,
+} from '../types';
+import { formatDateFR, getLogEntry, isoDate } from './schedule';
+import { texifyInlineMath, texifyMathAware, wrapFrenchWithMath } from './texHelpers';
+
+function didacticRolesForBadge(
+  badge: ItemBadge,
+  lang: LangMode
+): { teacher: string; student: string; eval: string } {
+  if (lang === 'biof') {
+    switch (badge) {
+      case 'تذكير':
+        return {
+          teacher: 'Mobilise les prérequis par des questions ciblées.',
+          student: 'Répond, rappelle les formules et corrige ses erreurs.',
+          eval: 'Évaluation diagnostique orale / rapide.',
+        };
+      case 'نشاط بنائي':
+        return {
+          teacher: 'Propose la situation-problème, observe et oriente sans donner la réponse.',
+          student: 'Explore, conjecture, confronte en binôme et formule un résultat.',
+          eval: 'Observation des démarches et mise en commun.',
+        };
+      case 'TICE':
+        return {
+          teacher: 'Projette et pilote la simulation (GeoGebra / Tableur).',
+          student: 'Observe les invariants, vérifie les conjectures et interprète.',
+          eval: 'Validation graphique des conjectures.',
+        };
+      case 'تطبيق':
+        return {
+          teacher: 'Gère la recherche individuelle et accompagne les élèves en difficulté.',
+          student: 'Résout l’application au cahier et rédige la solution au tableau.',
+          eval: 'Évaluation formative et remédiation immédiate.',
+        };
+      default:
+        return {
+          teacher: 'Institutionnalise le savoir mathématique et précise les conditions.',
+          student: 'Participe à la démonstration, note la synthèse et pose des questions.',
+          eval: 'Vérification de la compréhension par un exemple direct.',
+        };
+    }
+  }
+
+  switch (badge) {
+    case 'تذكير':
+      return {
+        teacher: 'يستحضر المكتسبات القبلية عبر أسئلة مركزة ويعالج التعثرات الآنية.',
+        student: 'يسترجع المعارف السابقة ويشارك في التصحيح الجماعي.',
+        eval: 'تقويم تشخيصي شفهي / سريع على الألواح أو الدفاتر.',
+      };
+    case 'نشاط بنائي':
+      return {
+        teacher: 'يقترح الوضعية البنائية، ينظم العمل، ويواكب دون تقديم الجواب الجاهز.',
+        student: 'يبحث، يلاحظ، يقترح فرضيات ويناقشها لبناء المفهوم.',
+        eval: 'ملاحظة سيرورات البحث وتقويم الفرضيات المصاغة.',
+      };
+    case 'TICE':
+      return {
+        teacher: 'يستثمر البرنام (GeoGebra / المجدول) للمعاينة البصرية وبناء الحدس.',
+        student: 'يلاحظ المتغيرات والثوابت ويستخلص الخاصيات أو الحلول المبيانية.',
+        eval: 'مطابقة النتائج الجبرية بالمعاينة التفاعلية.',
+      };
+    case 'تطبيق':
+      return {
+        teacher: 'يمرر التمرين التطبيقي، يرصد الأخطاء الشائعة ويوجه التصحيح.',
+        student: 'ينجز التطبيق فرديا في دفتر البحث ثم يصوغ الحل على السبورة.',
+        eval: 'تقويم تكويني فوري ومعالجة الصعوبات المرصودة.',
+      };
+    case 'طريقة':
+      return {
+        teacher: 'يبرز المنهجية التقنية وخطوات الحل المضبوطة مع التنبيه للأخطاء الشائعة.',
+        student: 'يتدرب على الخوارزمية أو التقنية ويطبقها في أمثلة متدرجة.',
+        eval: 'التحقق من سلامة المنهجية والبرهان.',
+      };
+    default:
+      return {
+        teacher: 'يمأسس المعرفة الرياضية ويبرز شروط التطبيق والترميز السليم.',
+        student: 'يساهم في صياغة التعريف/الخاصية/البرهان ويدوّن الملخص المنظم.',
+        eval: 'مثال تطبيقي مباشر للتحقق من الاستيعاب.',
+      };
+  }
+}
+
+export function generateLessonPrepSheet(
+  state: SemesterState,
+  curriculum: BuiltCurriculum,
+  chapterId: string,
+  sectionScope = 'ALL',
+  langVariant: LangMode = 'bilingual'
+): LessonPrepSheetData {
+  const chIdx = curriculum.chapters.findIndex((c) => c.id === chapterId);
+  const chapter: IndexedChapter =
+    chIdx >= 0 ? curriculum.chapters[chIdx] : curriculum.chapters[0];
+  const resolvedIdx = chIdx >= 0 ? chIdx : 0;
+
+  const isSpecificSec = sectionScope !== 'ALL' && Number.isFinite(Number(sectionScope));
+  const secIdxNum = isSpecificSec ? Number(sectionScope) : -1;
+  const targetSection = isSpecificSec ? chapter.sections[secIdxNum] : undefined;
+
+  const prevChapter = resolvedIdx > 0 ? curriculum.chapters[resolvedIdx - 1] : null;
+  const nextChapter =
+    resolvedIdx < curriculum.chapters.length - 1
+      ? curriculum.chapters[resolvedIdx + 1]
+      : null;
+
+  // Prerequisites
+  const diagSummary = curriculum.level.diagnosticItems
+    .slice(3, 5)
+    .map((d) => (langVariant === 'biof' ? d.fr : d.ar))
+    .join(' · ');
+
+  const prerequisites =
+    langVariant === 'biof'
+      ? [
+          prevChapter ? `Notions du chapitre précédent : ${prevChapter.fr}.` : '',
+          diagSummary || 'Calcul algébrique, équations/inéquations et fonctions de référence.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : [
+          prevChapter ? `مكتسبات الدرس السابق (${prevChapter.ar}).` : '',
+          diagSummary || 'الحساب الجبري، حل المعادلات والمتراجحات، والمكتسبات القبلية للأسدس/السلك.',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+  // Extensions
+  const extensions =
+    langVariant === 'biof'
+      ? nextChapter
+        ? `Préparation directe au chapitre « ${nextChapter.fr} », aux problèmes de synthèse et aux disciplines scientifiques (Physique / SVT).`
+        : 'Réinvestissement dans les problèmes de synthèse, le Baccalauréat National et les sciences physiques.'
+      : nextChapter
+        ? `امتداد مباشر نحو درس « ${nextChapter.ar} »، المسائل التوليفية، والفيزياء والعلوم التجريبية.`
+        : 'استثمار المفهوم في المسائل التوليفية، الفروض المحروسة، وتطبيقات المواد العلمية.';
+
+  // Pedagogical Tools
+  const hasTice = chapter.items.some((it) => it.badge === 'TICE');
+  const tools =
+    langVariant === 'biof'
+      ? `Tableau, manuel scolaire, calculatrice scientifique${hasTice ? ', vidéoprojecteur et GeoGebra' : ''}.`
+      : `السبورة، الكتاب المدرسي، الآلة الحاسبة العلمية، وثائق الأستاذ${hasTice ? '، الحاسوب والمسلاط الضوئي وبرنام GeoGebra' : ''}.`;
+
+  // Items included in scope
+  const scopedItems = isSpecificSec
+    ? chapter.items.filter((it) => it.secIdx === secIdxNum)
+    : chapter.items;
+
+  // Aggregate existing class exercises/homework from state.real across all assigned classes
+  const loggedNotes: string[] = [];
+  const loggedHomeworks: string[] = [];
+  state.config.classes.forEach((cls) => {
+    const classNotes: string[] = [];
+    const classHws: string[] = [];
+    scopedItems.forEach((it) => {
+      const log = getLogEntry(state, cls.id, it.id);
+      if (log.note) classNotes.push(log.note);
+      if (log.homework) classHws.push(log.homework);
+    });
+    const prefix = state.config.classes.length > 1 ? `[${cls.nom}] ` : '';
+    if (classNotes.length > 0) loggedNotes.push(`${prefix}${classNotes.join(' ؛ ')}`);
+    if (classHws.length > 0) loggedHomeworks.push(`${prefix}${classHws.join(' ؛ ')}`);
+  });
+
+  // Build didactic scenario rows
+  const phases: LessonPrepPhaseRow[] = scopedItems.map((it, idx) => {
+    const roles = didacticRolesForBadge(it.badge, langVariant);
+    const secTitle = chapter.sections[it.secIdx];
+    const phaseHeader =
+      langVariant === 'biof'
+        ? `[${it.badge}] ${secTitle?.fr || ''}`
+        : `[${it.badge}] ${secTitle?.ar || ''}`;
+
+    const content =
+      langVariant === 'biof'
+        ? it.fr
+        : langVariant === 'ar'
+          ? it.ar
+          : `${it.ar}\n(${it.fr})`;
+
+    const mins = Math.max(15, Math.round((it.hours * 60) / 5) * 5);
+    return {
+      id: `PH_${idx + 1}_${it.id}`,
+      phase: phaseHeader.trim(),
+      content,
+      teacherRole: roles.teacher,
+      studentRole: roles.student,
+      durationMin: mins,
+      evalNotes: roles.eval,
+    };
+  });
+
+  // Always include a synthesis/closing assessment row if none at the end
+  if (phases.length > 0) {
+    phases.push({
+      id: `PH_SYNTH_${chapter.id}`,
+      phase: langVariant === 'biof' ? 'Bilan & Consolidation' : 'تقويم تكويني ختامي وتكليف بواجب',
+      content:
+        langVariant === 'biof'
+          ? 'Synthèse des acquis essentiels du chapitre et présentation des exercices de maison.'
+          : 'تلخيص المعارف الأساسية والمفاهيم المهيكلة للدرس، وتكليف المتعلمين بتمارين للدعم والتثبيت.',
+      teacherRole:
+        langVariant === 'biof'
+          ? 'Récapitule les points clés et assigne les exercices ciblés.'
+          : 'يوجّه لخلاصة الدرس ويقترح تمارين متدرجة الصعوبة.',
+      studentRole:
+        langVariant === 'biof'
+          ? 'Formule les points retenus et note le travail à domicile.'
+          : 'يشارك في التركيب ويدون التمارين المطلوبة.',
+      durationMin: 15,
+      evalNotes:
+        langVariant === 'biof' ? 'Contrôle des cahiers et suivi.' : 'مراقبة الدفاتر وتتبع الإنجاز.',
+    });
+  }
+
+  const totalScopeHours = isSpecificSec
+    ? scopedItems.reduce((acc, it) => acc + it.hours, 0)
+    : chapter.h;
+
+  const orientations =
+    langVariant === 'biof'
+      ? `Respecter la progression officielle (${curriculum.level.nameFR}). Privilégier les situations d'approche avant l'institutionnalisation, veiller à la rigueur rédactionnelle et intégrer l'outil informatique (GeoGebra) lorsque pertinent.`
+      : `احترام التوجيهات التربوية لمادة الرياضيات بالتعليم الثانوي التأهيلي (${curriculum.level.name})، الانطلاق من وضعيات بنائية دالة، إكساب المتعلمين دقة الصياغة والبرهان الرياضي، والانتقال المتدرج من البسيط نحو التوليف${hasTice ? ' مع إدماج تكنولوجيا المعلومات (GeoGebra)' : ''}.`;
+
+  const difficultiesRemediation =
+    langVariant === 'biof'
+      ? '• Difficultés probables : erreurs de calcul algébrique, confusion dans les conditions d’application des théorèmes, mauvaise lecture graphique.\n• Remédiation : proposer des contre-exemples ciblés, expliciter les hypothèses avant toute application et guider par des schémas.'
+      : '• الصعوبات المحتملة: أخطاء في الحساب الجبري والتعميل، خلط في شروط تطبيق المبرهنات، وصعوبة التأويل الهندسي/المبياني.\n• سبل المعالجة: اعتماد أمثلة مضادة لتصحيح التمثلات، إبراز الشروط اللازمة قبل التطبيق، وتبسيط المفاهيم عبر التمثيل المبياني والتمارين الموجهة.';
+
+  const exercisesHomework =
+    [
+      loggedNotes.length > 0 ? `تمارين القسم المسجلة: ${loggedNotes.join(' ؛ ')}` : '',
+      loggedHomeworks.length > 0 ? `الواجبات المنزلية: ${loggedHomeworks.join(' ؛ ')}` : '',
+      !loggedNotes.length && !loggedHomeworks.length
+        ? langVariant === 'biof'
+          ? 'Série d’exercices progressifs (application directe, approfondissement et extrait de sujet national).'
+          : 'سلسلة تمارين متدرجة: تطبيقات مباشرة لتثبيت التعاريف والخاصيات + تمارين للتعمق والتوليف (الكتاب المدرسي ونماذج فروض/امتحانات وطنية).'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+  return {
+    chapterId: chapter.id,
+    sectionScope,
+    sheetNumber: `${chapter.n}${isSpecificSec ? `.${secIdxNum + 1}` : ''}`,
+    prepDate: isoDate(new Date()),
+    langVariant,
+    titleAR: targetSection
+      ? `الدرس ${chapter.n}: ${chapter.ar} — ${targetSection.ar}`
+      : `الدرس ${chapter.n}: ${chapter.ar}`,
+    titleFR: targetSection
+      ? `Chapitre ${chapter.n} : ${chapter.fr} — ${targetSection.fr}`
+      : `Chapitre ${chapter.n} : ${chapter.fr}`,
+    durationLabel: `${totalScopeHours.toFixed(1).replace(/\.0$/, '')} س (${chapter.w !== '—' ? `الأسابيع ${chapter.w}` : 'حصة مجدولة'})`,
+    tools,
+    prerequisites,
+    extensions,
+    capacities:
+      langVariant === 'biof' && chapter.capacitiesFR.length > 0
+        ? [...chapter.capacitiesFR]
+        : [...chapter.capacities],
+    orientations,
+    phases,
+    difficultiesRemediation,
+    exercisesHomework,
+  };
+}
+
+function escTex(s: string): string {
+  return texifyMathAware(s);
+}
+
+export function buildLessonPrepTex(
+  sheet: LessonPrepSheetData,
+  state: SemesterState,
+  curriculum: BuiltCurriculum
+): string {
+  const r = String.raw;
+  const c = state.config;
+  const lv = curriculum.level;
+  const totalMins = sheet.phases.reduce((a, p) => a + (Number(p.durationMin) || 0), 0);
+  const isBiof = sheet.langVariant === 'biof';
+
+  const phasesRows = sheet.phases
+    .map((p) => {
+      const phaseTxt = isBiof ? wrapFrenchWithMath(p.phase) : escTex(p.phase);
+      const contentTxt = isBiof
+        ? wrapFrenchWithMath(p.content)
+        : escTex(p.content);
+      const teacherTxt = isBiof ? wrapFrenchWithMath(p.teacherRole) : escTex(p.teacherRole);
+      const studentTxt = isBiof ? wrapFrenchWithMath(p.studentRole) : escTex(p.studentRole);
+      const evalTxt = isBiof ? wrapFrenchWithMath(p.evalNotes) : escTex(p.evalNotes);
+      const tLabel = isBiof ? '\\LR{\\textbf{Prof :}}' : '\\textbf{الأستاذ:}';
+      const sLabel = isBiof ? '\\LR{\\textbf{Élève :}}' : '\\textbf{المتعلم:}';
+      return `${phaseTxt} & ${contentTxt} & ${tLabel} ${teacherTxt} \\\\ ${sLabel} ${studentTxt} & ${p.durationMin} د & ${evalTxt} \\\\ \\hline`;
+    })
+    .join('\n');
+
+  const capsItems =
+    sheet.capacities.length > 0
+      ? sheet.capacities
+          .map((cap) => `\\item ${isBiof ? wrapFrenchWithMath(cap) : escTex(cap)}`)
+          .join('\n')
+      : '\\item استيعاب المفاهيم الأساسية للدرس وتوظيفها في حل وضعيات مسألة.';
+
+  const sheetTitle =
+    isBiof
+      ? wrapFrenchWithMath(sheet.titleFR)
+      : sheet.langVariant === 'bilingual'
+        ? `${escTex(sheet.titleAR)} \\\\ ${wrapFrenchWithMath(sheet.titleFR)}`
+        : escTex(sheet.titleAR);
+
+  return [
+    '% !TEX TS-program = xelatex',
+    r`\documentclass[11pt,a4paper]{article}`,
+    r`\usepackage[margin=1.3cm]{geometry}`,
+    r`\usepackage{amsmath,amssymb,amsthm,mathtools}`,
+    r`\usepackage{array,longtable,booktabs,xcolor,colortbl}`,
+    r`\usepackage{polyglossia}`,
+    r`\setdefaultlanguage[numerals=maghrib]{arabic}`,
+    r`\setotherlanguage{french}`,
+    r`\IfFontExistsTF{Amiri}{%`,
+    r`  \setmainfont[Script=Arabic,Scale=1.06]{Amiri}%`,
+    r`  \newfontfamily\arabicfont[Script=Arabic,Scale=1.06]{Amiri}%`,
+    r`}{%`,
+    r`  \setmainfont[Script=Arabic,Scale=1.06]{Traditional Arabic}%`,
+    r`  \newfontfamily\arabicfont[Script=Arabic,Scale=1.06]{Traditional Arabic}%`,
+    r`}`,
+    r`\IfFontExistsTF{Times New Roman}{%`,
+    r`  \newfontfamily\frenchfont{Times New Roman}%`,
+    r`}{%`,
+    r`  \newfontfamily\frenchfont{Latin Modern Roman}%`,
+    r`}`,
+    r`\definecolor{tealhead}{RGB}{15,92,87}`,
+    r`\definecolor{tealsoft}{RGB}{240,253,250}`,
+    r`\begin{document}`,
+    r`\begin{center}`,
+    `{\\large \\textbf{بطاقة إعداد درس — جذاذة تربوية نموذجية}} \\\\`,
+    `{\\small ${escTex(c.lycee)} --- الموسم الدراسي \\LR{${texifyInlineMath(c.annee)}}}`,
+    r`\end{center}`,
+    r`\vspace{4pt}`,
+    r`\begin{tabular}{|p{0.47\textwidth}|p{0.47\textwidth}|}`,
+    r`\hline`,
+    `\\textbf{الأستاذ:} ${escTex(c.prof)} & \\textbf{المادة والمستوى:} الرياضيات --- ${escTex(lv.name)} \\\\ \\hline`,
+    `\\textbf{عنوان الدرس:} ${sheetTitle} & \\textbf{رقم الجذاذة:} ${escTex(sheet.sheetNumber)} \\quad | \\quad \\textbf{التاريخ:} \\LR{${escTex(formatDateFR(sheet.prepDate))}} \\\\ \\hline`,
+    `\\textbf{الغلاف الرسمي:} ${escTex(sheet.durationLabel)} (مجموع المقاطع: ${totalMins} د) & \\textbf{الوسائط الديداكتيكية:} ${isBiof ? wrapFrenchWithMath(sheet.tools) : escTex(sheet.tools)} \\\\ \\hline`,
+    `\\textbf{المكتسبات القبلية:} ${isBiof ? wrapFrenchWithMath(sheet.prerequisites) : escTex(sheet.prerequisites)} & \\textbf{الامتدادات:} ${isBiof ? wrapFrenchWithMath(sheet.extensions) : escTex(sheet.extensions)} \\\\ \\hline`,
+    r`\end{tabular}`,
+    r`\vspace{6pt}`,
+    `\n\\textbf{\\textcolor{tealhead}{القدرات المنتظرة:}}`,
+    r`\begin{itemize}`,
+    capsItems,
+    r`\end{itemize}`,
+    `\\textbf{\\textcolor{tealhead}{التوجيهات التربوية:}} ${isBiof ? wrapFrenchWithMath(sheet.orientations) : escTex(sheet.orientations)}`,
+    r`\vspace{6pt}`,
+    r`\begin{longtable}{|p{0.16\textwidth}|p{0.28\textwidth}|p{0.26\textwidth}|p{0.08\textwidth}|p{0.16\textwidth}|}`,
+    r`\hline`,
+    r`\rowcolor{tealhead} \color{white}\textbf{المقطع} & \color{white}\textbf{المضامين والأنشطة} & \color{white}\textbf{الأدوار البيداغوجية} & \color{white}\textbf{المدة} & \color{white}\textbf{التقويم} \\ \hline`,
+    r`\endhead`,
+    phasesRows,
+    r`\end{longtable}`,
+    r`\vspace{6pt}`,
+    `\\textbf{\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة:}} \\\\ ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTex(sheet.difficultiesRemediation)}`,
+    r`\vspace{4pt}`,
+    `\\textbf{\\textcolor{tealhead}{التمارين والواجبات المنزلية:}} \\\\ ${escTex(sheet.exercisesHomework)}`,
+    r`\vspace{12pt}`,
+    r`\begin{tabular}{|p{0.31\textwidth}|p{0.31\textwidth}|p{0.31\textwidth}|}`,
+    r`\hline`,
+    r`\textbf{توقيع الأستاذ} & \textbf{تأشيرة المدير / الناظر} & \textbf{ملاحظات المفتش التربوي} \\ \hline`,
+    r`\vspace{1.2cm} & & \\ \hline`,
+    r`\end{tabular}`,
+    r`\end{document}`,
+  ].join('\n');
+}

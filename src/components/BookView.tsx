@@ -1,0 +1,1482 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  CornerDownLeft,
+  Edit3,
+  Plus,
+  RotateCcw,
+  Search,
+  Target,
+  Trash2,
+  X,
+} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import type { BuiltCurriculum } from '../data/curricula';
+import type {
+  ChapterRaw,
+  CurriculumItemRaw,
+  ItemBadge,
+  LangMode,
+  LogStatus,
+  SemesterState,
+} from '../types';
+import {
+  computeClassSlots,
+  formatDateFR,
+  getLogEntry,
+  isItemCompleted,
+  suggestedItemDate,
+} from '../utils/schedule';
+import { MathText } from './MathText';
+
+interface BookViewProps {
+  state: SemesterState;
+  curriculum: BuiltCurriculum;
+  langMode: LangMode;
+  onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
+  onToast?: (msg: string) => void;
+}
+
+type FilterMode = 'all' | 'done' | 'pending' | 'in_progress' | 'tice';
+
+const ITEM_BADGES: ItemBadge[] = [
+  'نشاط بنائي',
+  'تعريف',
+  'خاصية',
+  'مبرهنة',
+  'طريقة',
+  'تطبيق',
+  'تذكير',
+  'TICE',
+];
+
+function makeItemUid(chapterId: string): string {
+  return `${chapterId}.U${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+function cloneChapters(chapters: ChapterRaw[]): ChapterRaw[] {
+  return chapters.map((ch) => {
+    let rawIdx = 1;
+    return {
+      id: ch.id,
+      ar: ch.ar,
+      fr: ch.fr,
+      h: ch.h,
+      w: ch.w,
+      capacities: [...ch.capacities],
+      capacitiesFR: [...ch.capacitiesFR],
+      sections: ch.sections.map((s) => ({
+        ar: s.ar,
+        fr: s.fr,
+        items: s.items.map((it) => {
+          const stableId = it.id || `${ch.id}.${rawIdx}`;
+          rawIdx++;
+          return { ...it, id: stableId };
+        }),
+      })),
+    };
+  });
+}
+
+export const BookView: React.FC<BookViewProps> = ({
+  state,
+  curriculum,
+  langMode,
+  onUpdateState,
+  onToast,
+}) => {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<FilterMode>('all');
+  const [editMode, setEditMode] = useState(false);
+  const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(curriculum.chapters.map((c, idx) => [c.id, idx === 0]))
+  );
+
+  // Add new chapter form state
+  const [showNewChapter, setShowNewChapter] = useState(false);
+  const [newChAr, setNewChAr] = useState('');
+  const [newChFr, setNewChFr] = useState('');
+  const [newChHours, setNewChHours] = useState(6);
+  const [newChWeeks, setNewChWeeks] = useState('14 – 15');
+
+  // Edit chapter header inline state
+  const [editingChapterId, setEditingChapterId] = useState<string | null>(null);
+  const [chDraft, setChDraft] = useState<{ ar: string; fr: string; h: number; w: string }>({
+    ar: '',
+    fr: '',
+    h: 6,
+    w: '',
+  });
+
+  // Add capacity state per chapter
+  const [newCapByCh, setNewCapByCh] = useState<Record<string, { ar: string; fr: string }>>({});
+
+  // Add section state per chapter
+  const [newSecByCh, setNewSecByCh] = useState<Record<string, { ar: string; fr: string }>>({});
+
+  // Edit section title inline
+  const [editingSectionKey, setEditingSectionKey] = useState<string | null>(null);
+  const [secDraft, setSecDraft] = useState<{ ar: string; fr: string }>({ ar: '', fr: '' });
+
+  // Add item form state keyed by `${chId}|${secIdx}`
+  const [addingItemKey, setAddingItemKey] = useState<string | null>(null);
+  const [newItemDraft, setNewItemDraft] = useState<CurriculumItemRaw>({
+    badge: 'تعريف',
+    ar: '',
+    fr: '',
+    weight: 1,
+  });
+
+  // Edit existing item inline keyed by item.id
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [itemDraft, setItemDraft] = useState<CurriculumItemRaw>({
+    badge: 'تعريف',
+    ar: '',
+    fr: '',
+    weight: 1,
+  });
+
+  const isCustomized = Boolean(state.customChapters && state.customChapters.length > 0);
+
+  const slotsByClass = useMemo(
+    () =>
+      Object.fromEntries(
+        state.config.classes.map((c) => [c.id, computeClassSlots(state, c.id)])
+      ),
+    [state]
+  );
+
+  const toggleChapter = (id: string) => {
+    setOpenChapters((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const expandAll = (open: boolean) => {
+    setOpenChapters(Object.fromEntries(curriculum.chapters.map((c) => [c.id, open])));
+  };
+
+  const mutateChapters = (fn: (chapters: ChapterRaw[]) => ChapterRaw[]) => {
+    onUpdateState((prev) => {
+      const base = cloneChapters(
+        prev.customChapters && prev.customChapters.length > 0
+          ? prev.customChapters
+          : curriculum.level.chapters
+      );
+      const nextChapters = fn(base);
+      return {
+        ...prev,
+        customChapters: nextChapters,
+      };
+    });
+  };
+
+  const handleResetOfficial = () => {
+    onUpdateState((prev) => {
+      const copy = { ...prev };
+      delete copy.customChapters;
+      return copy;
+    });
+    setEditingChapterId(null);
+    setEditingItemId(null);
+    setEditingSectionKey(null);
+    onToast?.('تمت استعادة المحاور والفقرات الرسمية للبرنامج');
+  };
+
+  const handleAddChapter = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newChAr.trim()) return;
+    const maxNum = curriculum.chapters.reduce((acc, c) => {
+      const num = Number(c.id.replace(/^\D+/, ''));
+      return Number.isFinite(num) ? Math.max(acc, num) : acc;
+    }, curriculum.chapters.length);
+    const nextId = `L${maxNum + 1}`;
+    const nextChapter: ChapterRaw = {
+      id: nextId,
+      ar: newChAr.trim(),
+      fr: newChFr.trim() || newChAr.trim(),
+      h: Math.max(1, Number(newChHours) || 4),
+      w: newChWeeks.trim() || '—',
+      capacities: [],
+      capacitiesFR: [],
+      sections: [
+        {
+          ar: 'I. المحور الأول',
+          fr: 'I. Première partie',
+          items: [
+            {
+              id: makeItemUid(nextId),
+              badge: 'نشاط بنائي',
+              ar: 'نشاط تمهيدي لبناء المفهوم',
+              fr: 'Activité préparatoire',
+              weight: 1,
+            },
+          ],
+        },
+      ],
+    };
+    mutateChapters((chs) => [...chs, nextChapter]);
+    setOpenChapters((prev) => ({ ...prev, [nextId]: true }));
+    setNewChAr('');
+    setNewChFr('');
+    setShowNewChapter(false);
+    onToast?.('تمت إضافة الدرس الجديد إلى البرنامج');
+  };
+
+  const updateCell = (
+    classId: string,
+    itemId: string,
+    field: 'date' | 'note' | 'homework' | 'status',
+    value: string
+  ) => {
+    onUpdateState((prev) => {
+      const key = `${classId}|${itemId}`;
+      const existing = prev.real[key] || {};
+      const updated = { ...existing, [field]: value || undefined };
+      if (field === 'date' && value && !updated.status) {
+        updated.status = 'done' as LogStatus;
+      }
+      const nextReal = { ...prev.real };
+      if (!updated.date && !updated.note && !updated.homework) {
+        delete nextReal[key];
+      } else {
+        nextReal[key] = updated;
+      }
+      return { ...prev, real: nextReal };
+    });
+  };
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  return (
+    <div className="space-y-5">
+      {/* Search, Filter & Curriculum Customization Toolbar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="بحث في فقرات الدروس، المصطلحات أو الملاحظات..."
+              className="w-full pr-9 pl-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs">
+              {(
+                [
+                  ['all', 'الكل'],
+                  ['done', 'المنجز'],
+                  ['pending', 'المتبقي'],
+                  ['in_progress', 'قيد الإنجاز'],
+                  ['tice', 'TICE / أنشطة'],
+                ] as Array<[FilterMode, string]>
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter(k)}
+                  className={`px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors ${
+                    filter === k
+                      ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => expandAll(true)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                فتح الكل
+              </button>
+              <button
+                type="button"
+                onClick={() => expandAll(false)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              >
+                طيّ الكل
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Customization Action Row */}
+        <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold border transition-colors ${
+                editMode
+                  ? 'bg-teal-900 text-white border-teal-900'
+                  : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
+              }`}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              {editMode ? 'إنهاء تعديل المحاور والفقرات' : 'تعديل المحاور والفقرات'}
+            </button>
+
+            {editMode && (
+              <button
+                type="button"
+                onClick={() => setShowNewChapter((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                إضافة درس / محور جديد
+              </button>
+            )}
+
+            {isCustomized && (
+              <button
+                type="button"
+                onClick={handleResetOfficial}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                استعادة البرنامج الرسمي
+              </button>
+            )}
+          </div>
+
+          {isCustomized && (
+            <span className="text-slate-500">
+              نسخة مخصّصة · {curriculum.chapters.length} دروس · {curriculum.items.length} فقرة
+            </span>
+          )}
+        </div>
+
+        {/* New Chapter Creation Form */}
+        {editMode && showNewChapter && (
+          <form
+            onSubmit={handleAddChapter}
+            className="mt-2 p-3.5 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs"
+          >
+            <input
+              type="text"
+              required
+              value={newChAr}
+              onChange={(e) => setNewChAr(e.target.value)}
+              placeholder="عنوان الدرس بالعربية..."
+              className="border border-slate-300 rounded-md px-2.5 py-1.5 bg-white"
+            />
+            <input
+              type="text"
+              value={newChFr}
+              onChange={(e) => setNewChFr(e.target.value)}
+              placeholder="Titre en français..."
+              className="ltr-inline border border-slate-300 rounded-md px-2.5 py-1.5 bg-white"
+            />
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={40}
+                value={newChHours}
+                onChange={(e) => setNewChHours(Number(e.target.value))}
+                placeholder="الساعات"
+                className="w-20 border border-slate-300 rounded-md px-2 py-1.5 bg-white tabular-nums"
+              />
+              <input
+                type="text"
+                value={newChWeeks}
+                onChange={(e) => setNewChWeeks(e.target.value)}
+                placeholder="الأسابيع"
+                className="flex-1 border border-slate-300 rounded-md px-2 py-1.5 bg-white"
+              />
+            </div>
+            <div className="flex items-center gap-2 justify-end">
+              <button
+                type="submit"
+                className="px-3 py-1.5 bg-teal-900 text-white rounded-md font-semibold hover:bg-teal-950"
+              >
+                حفظ الدرس
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewChapter(false)}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-md bg-white text-slate-700"
+              >
+                إلغاء
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Chapters Accordion */}
+      <div className="space-y-4">
+        {curriculum.chapters.map((chapter, chapterIdx) => {
+          const matchingItems = chapter.items.filter((it) => {
+            if (normalizedQuery) {
+              const hay = `${it.ar} ${it.fr} ${it.badge} ${chapter.ar} ${chapter.fr}`.toLowerCase();
+              if (!hay.includes(normalizedQuery)) return false;
+            }
+            if (filter === 'tice') {
+              return it.badge === 'TICE' || it.badge === 'نشاط بنائي';
+            }
+            if (filter === 'done') {
+              return state.config.classes.some((c) =>
+                isItemCompleted(getLogEntry(state, c.id, it.id))
+              );
+            }
+            if (filter === 'in_progress') {
+              return state.config.classes.some(
+                (c) => getLogEntry(state, c.id, it.id).status === 'in_progress'
+              );
+            }
+            if (filter === 'pending') {
+              return state.config.classes.some(
+                (c) => !isItemCompleted(getLogEntry(state, c.id, it.id))
+              );
+            }
+            return true;
+          });
+
+          if ((normalizedQuery || filter !== 'all') && matchingItems.length === 0) {
+            return null;
+          }
+
+          const isOpen = Boolean(openChapters[chapter.id] || normalizedQuery || filter !== 'all');
+          const firstClass = state.config.classes[0];
+          const firstClassId = firstClass?.id;
+          const doneInFirst = firstClassId
+            ? chapter.items.filter((it) =>
+                isItemCompleted(getLogEntry(state, firstClassId, it.id))
+              ).length
+            : 0;
+          const chapterFreeSessions = state.freeSessions.filter(
+            (fs) => fs.chapterId === chapter.id
+          );
+
+          const isEditingThisChapter = editingChapterId === chapter.id;
+
+          return (
+            <div
+              key={chapter.id}
+              className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+            >
+              <div className="bg-teal-900 text-white px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => toggleChapter(chapter.id)}
+                  className="flex items-center gap-2.5 min-w-0 text-right flex-1 hover:opacity-95"
+                >
+                  {isOpen ? (
+                    <ChevronDown className="w-4 h-4 text-amber-300 shrink-0" />
+                  ) : (
+                    <ChevronLeft className="w-4 h-4 text-amber-300 shrink-0" />
+                  )}
+                  <span className="font-bold text-base">
+                    الدرس {chapter.n}: {langMode === 'biof' ? chapter.fr : chapter.ar}
+                  </span>
+                  {langMode === 'bilingual' && (
+                    <span className="text-xs text-teal-200 ltr-inline hidden sm:inline">
+                      — {chapter.fr}
+                    </span>
+                  )}
+                </button>
+
+                <div className="flex items-center gap-3 text-xs text-teal-100 tabular-nums">
+                  <span>الأسابيع {chapter.w}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{chapter.h} س</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {doneInFirst}/{chapter.items.length} منجز
+                    {firstClass && state.config.classes.length > 1 ? ` (${firstClass.nom})` : ''}
+                  </span>
+                  {editMode && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingChapterId(chapter.id);
+                          setChDraft({
+                            ar: chapter.ar,
+                            fr: chapter.fr,
+                            h: chapter.h,
+                            w: chapter.w,
+                          });
+                          setOpenChapters((prev) => ({ ...prev, [chapter.id]: true }));
+                        }}
+                        title="تعديل بيانات الدرس"
+                        className="p-1 rounded hover:bg-teal-800 text-amber-200"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      {curriculum.chapters.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingChapterId === chapter.id) setEditingChapterId(null);
+                            mutateChapters((chs) => chs.filter((_, i) => i !== chapterIdx));
+                            onToast?.('تم حذف الدرس');
+                          }}
+                          title="حذف الدرس"
+                          className="p-1 rounded hover:bg-red-800 text-red-200"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {isOpen && (
+                <div>
+                  {/* Per-Class Chapter Completion Overview Bar */}
+                  {state.config.classes.length > 0 && (
+                    <div className="px-4 sm:px-5 py-2 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-4 text-xs">
+                      {state.config.classes.map((cls) => {
+                        const doneCnt = chapter.items.filter((it) =>
+                          isItemCompleted(getLogEntry(state, cls.id, it.id))
+                        ).length;
+                        const pct = chapter.items.length
+                          ? Math.round((100 * doneCnt) / chapter.items.length)
+                          : 0;
+                        return (
+                          <div key={cls.id} className="flex items-center gap-2 min-w-[140px]">
+                            <span className="ltr-inline font-semibold text-slate-800">{cls.nom}</span>
+                            <div className="w-20 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  pct === 100 ? 'bg-emerald-600' : 'bg-teal-700'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="font-mono-num text-[11px] text-slate-600">
+                              {doneCnt}/{chapter.items.length}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Edit Chapter Metadata Panel */}
+                  {editMode && isEditingThisChapter && (
+                    <div className="p-4 bg-amber-50/60 border-b border-amber-200 grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+                      <input
+                        type="text"
+                        value={chDraft.ar}
+                        onChange={(e) => setChDraft((d) => ({ ...d, ar: e.target.value }))}
+                        placeholder="عنوان الدرس (عربية)"
+                        className="border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={chDraft.fr}
+                        onChange={(e) => setChDraft((d) => ({ ...d, fr: e.target.value }))}
+                        placeholder="Titre (français)"
+                        className="ltr-inline border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                      />
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={chDraft.h}
+                          onChange={(e) => setChDraft((d) => ({ ...d, h: Number(e.target.value) }))}
+                          className="w-20 border border-slate-300 rounded px-2 py-1.5 bg-white tabular-nums"
+                        />
+                        <input
+                          type="text"
+                          value={chDraft.w}
+                          onChange={(e) => setChDraft((d) => ({ ...d, w: e.target.value }))}
+                          placeholder="الأسابيع"
+                          className="flex-1 border border-slate-300 rounded px-2 py-1.5 bg-white"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            mutateChapters((chs) =>
+                              chs.map((c, i) =>
+                                i === chapterIdx
+                                  ? {
+                                      ...c,
+                                      ar: chDraft.ar.trim() || c.ar,
+                                      fr: chDraft.fr.trim() || c.fr,
+                                      h: Math.max(1, chDraft.h || c.h),
+                                      w: chDraft.w.trim() || c.w,
+                                    }
+                                  : c
+                              )
+                            );
+                            setEditingChapterId(null);
+                            onToast?.('تم تحديث بيانات الدرس');
+                          }}
+                          className="px-3 py-1.5 bg-teal-900 text-white rounded font-semibold"
+                        >
+                          حفظ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingChapterId(null)}
+                          className="px-2.5 py-1.5 border border-slate-300 bg-white rounded text-slate-700"
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Capacités Attendues (القدرات المنتظرة) */}
+                  {(chapter.capacities.length > 0 || editMode) && (
+                    <div className="px-4 sm:px-5 py-3 bg-teal-50/40 border-b border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                          <Target className="w-3.5 h-3.5" />
+                          <span>
+                            {langMode === 'biof'
+                              ? 'Capacités attendues (Orientations pédagogiques)'
+                              : 'القدرات المنتظرة (التوجيهات التربوية والأطر المرجعية)'}
+                          </span>
+                        </div>
+                      </div>
+                      {chapter.capacities.length > 0 && (
+                        <ul className="list-disc list-inside text-xs text-slate-700 space-y-1">
+                          {(langMode === 'biof' ? chapter.capacitiesFR : chapter.capacities).map(
+                            (cap, i) => (
+                              <li
+                                key={i}
+                                className={`flex items-start justify-between gap-2 ${
+                                  langMode === 'biof' ? 'ltr-inline text-left' : ''
+                                }`}
+                              >
+                                <span className="flex-1">
+                                  • <MathText text={cap} />
+                                </span>
+                                {editMode && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      mutateChapters((chs) =>
+                                        chs.map((c, ci) =>
+                                          ci === chapterIdx
+                                            ? {
+                                                ...c,
+                                                capacities: c.capacities.filter((_, idx) => idx !== i),
+                                                capacitiesFR: c.capacitiesFR.filter((_, idx) => idx !== i),
+                                              }
+                                            : c
+                                        )
+                                      )
+                                    }
+                                    className="text-red-600 hover:text-red-800 p-0.5 shrink-0"
+                                    title="حذف القدرة"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      )}
+
+                      {editMode && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={newCapByCh[chapter.id]?.ar || ''}
+                            onChange={(e) =>
+                              setNewCapByCh((prev) => ({
+                                ...prev,
+                                [chapter.id]: { ar: e.target.value, fr: prev[chapter.id]?.fr || '' },
+                              }))
+                            }
+                            placeholder="إضافة قدرة منتظرة جديدة بالعربية..."
+                            className="flex-1 min-w-[200px] text-xs border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={newCapByCh[chapter.id]?.fr || ''}
+                            onChange={(e) =>
+                              setNewCapByCh((prev) => ({
+                                ...prev,
+                                [chapter.id]: { ar: prev[chapter.id]?.ar || '', fr: e.target.value },
+                              }))
+                            }
+                            placeholder="Capacité en français (اختياري)..."
+                            className="flex-1 min-w-[180px] ltr-inline text-xs border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const draft = newCapByCh[chapter.id];
+                              if (!draft?.ar.trim()) return;
+                              mutateChapters((chs) =>
+                                chs.map((c, ci) =>
+                                  ci === chapterIdx
+                                    ? {
+                                        ...c,
+                                        capacities: [...c.capacities, draft.ar.trim()],
+                                        capacitiesFR: [
+                                          ...c.capacitiesFR,
+                                          draft.fr.trim() || draft.ar.trim(),
+                                        ],
+                                      }
+                                    : c
+                                )
+                              );
+                              setNewCapByCh((prev) => ({ ...prev, [chapter.id]: { ar: '', fr: '' } }));
+                            }}
+                            className="px-2.5 py-1.5 text-xs font-semibold bg-teal-900 text-white rounded hover:bg-teal-950"
+                          >
+                            + قدرة
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Lesson Matrix Table */}
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                          <th className="py-2.5 px-4 text-right font-semibold min-w-[300px]">
+                            فقرات وعناصر الدرس
+                          </th>
+                          {state.config.classes.map((cls) => (
+                            <th
+                              key={cls.id}
+                              className="py-2.5 px-3 text-right font-semibold min-w-[210px] border-r border-slate-200"
+                            >
+                              <span className="ltr-inline">{cls.nom}</span> · التاريخ والملاحظات
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chapter.sections.map((sec, secIdx) => {
+                          const secItems = matchingItems.filter((it) => it.secIdx === secIdx);
+                          if (!secItems.length && !editMode) return null;
+
+                          const secKey = `${chapter.id}|${secIdx}`;
+                          const isEditingSec = editingSectionKey === secKey;
+                          const isAddingHere = addingItemKey === secKey;
+
+                          return (
+                            <React.Fragment key={secIdx}>
+                              <tr className="bg-slate-100/70 border-y border-slate-200">
+                                <td
+                                  colSpan={state.config.classes.length + 1}
+                                  className="py-2 px-4 text-xs font-bold text-teal-900"
+                                >
+                                  {editMode && isEditingSec ? (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <input
+                                        type="text"
+                                        value={secDraft.ar}
+                                        onChange={(e) =>
+                                          setSecDraft((d) => ({ ...d, ar: e.target.value }))
+                                        }
+                                        className="flex-1 min-w-[180px] border border-slate-300 rounded px-2 py-1 bg-white font-normal text-slate-900"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={secDraft.fr}
+                                        onChange={(e) =>
+                                          setSecDraft((d) => ({ ...d, fr: e.target.value }))
+                                        }
+                                        className="flex-1 min-w-[180px] ltr-inline border border-slate-300 rounded px-2 py-1 bg-white font-normal text-slate-900"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          mutateChapters((chs) =>
+                                            chs.map((c, ci) =>
+                                              ci === chapterIdx
+                                                ? {
+                                                    ...c,
+                                                    sections: c.sections.map((s, si) =>
+                                                      si === secIdx
+                                                        ? {
+                                                            ...s,
+                                                            ar: secDraft.ar.trim() || s.ar,
+                                                            fr: secDraft.fr.trim() || s.fr,
+                                                          }
+                                                        : s
+                                                    ),
+                                                  }
+                                                : c
+                                            )
+                                          );
+                                          setEditingSectionKey(null);
+                                        }}
+                                        className="px-2.5 py-1 bg-teal-900 text-white rounded"
+                                      >
+                                        حفظ
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingSectionKey(null)}
+                                        className="px-2 py-1 border border-slate-300 bg-white rounded text-slate-700"
+                                      >
+                                        إلغاء
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span>
+                                        <MathText text={langMode === 'biof' ? sec.fr : sec.ar} />
+                                      </span>
+                                      <div className="flex items-center gap-2">
+                                        {langMode === 'bilingual' && (
+                                          <span className="ltr-inline text-slate-500 font-normal">
+                                            <MathText text={sec.fr} />
+                                          </span>
+                                        )}
+                                        {editMode && (
+                                          <div className="flex items-center gap-1">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setAddingItemKey(
+                                                  isAddingHere ? null : secKey
+                                                );
+                                                setNewItemDraft({
+                                                  badge: 'تعريف',
+                                                  ar: '',
+                                                  fr: '',
+                                                  weight: 1,
+                                                });
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-teal-900 text-white font-normal hover:bg-teal-950"
+                                            >
+                                              + فقرة
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setEditingSectionKey(secKey);
+                                                setSecDraft({ ar: sec.ar, fr: sec.fr });
+                                              }}
+                                              title="تعديل عنوان المحور الفرعي"
+                                              className="p-1 text-slate-600 hover:text-teal-900"
+                                            >
+                                              <Edit3 className="w-3.5 h-3.5" />
+                                            </button>
+                                            {chapter.sections.length > 1 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  mutateChapters((chs) =>
+                                                    chs.map((c, ci) =>
+                                                      ci === chapterIdx
+                                                        ? {
+                                                            ...c,
+                                                            sections: c.sections.filter(
+                                                              (_, si) => si !== secIdx
+                                                            ),
+                                                          }
+                                                        : c
+                                                    )
+                                                  );
+                                                  onToast?.('تم حذف المحور الفرعي');
+                                                }}
+                                                title="حذف المحور الفرعي"
+                                                className="p-1 text-red-600 hover:text-red-800"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+
+                              {/* Inline Add Paragraph Form */}
+                              {editMode && isAddingHere && (
+                                <tr className="bg-emerald-50/40 border-b border-emerald-200">
+                                  <td
+                                    colSpan={state.config.classes.length + 1}
+                                    className="p-3 text-xs"
+                                  >
+                                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                      <select
+                                        value={newItemDraft.badge}
+                                        onChange={(e) =>
+                                          setNewItemDraft((d) => ({
+                                            ...d,
+                                            badge: e.target.value as ItemBadge,
+                                          }))
+                                        }
+                                        className="sm:col-span-2 border border-slate-300 rounded px-2 py-1.5 bg-white"
+                                      >
+                                        {ITEM_BADGES.map((b) => (
+                                          <option key={b} value={b}>
+                                            {b}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <input
+                                        type="text"
+                                        value={newItemDraft.ar}
+                                        onChange={(e) =>
+                                          setNewItemDraft((d) => ({ ...d, ar: e.target.value }))
+                                        }
+                                        placeholder="نص الفقرة بالعربية (يدعم $LaTeX$)..."
+                                        className="sm:col-span-4 border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={newItemDraft.fr}
+                                        onChange={(e) =>
+                                          setNewItemDraft((d) => ({ ...d, fr: e.target.value }))
+                                        }
+                                        placeholder="En français..."
+                                        className="sm:col-span-3 ltr-inline border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                                      />
+                                      <input
+                                        type="number"
+                                        step={0.25}
+                                        min={0.25}
+                                        value={newItemDraft.weight ?? 1}
+                                        onChange={(e) =>
+                                          setNewItemDraft((d) => ({
+                                            ...d,
+                                            weight: Number(e.target.value) || 1,
+                                          }))
+                                        }
+                                        title="الوزن البيداغوجي للفقرة"
+                                        className="sm:col-span-1 border border-slate-300 rounded px-2 py-1.5 bg-white tabular-nums"
+                                      />
+                                      <div className="sm:col-span-2 flex items-center gap-1.5 justify-end">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (!newItemDraft.ar.trim()) return;
+                                            mutateChapters((chs) =>
+                                              chs.map((c, ci) =>
+                                                ci === chapterIdx
+                                                  ? {
+                                                      ...c,
+                                                      sections: c.sections.map((s, si) =>
+                                                        si === secIdx
+                                                          ? {
+                                                              ...s,
+                                                              items: [
+                                                                ...s.items,
+                                                                {
+                                                                  id: makeItemUid(chapter.id),
+                                                                  badge: newItemDraft.badge,
+                                                                  ar: newItemDraft.ar.trim(),
+                                                                  fr:
+                                                                    newItemDraft.fr.trim() ||
+                                                                    newItemDraft.ar.trim(),
+                                                                  weight: newItemDraft.weight || 1,
+                                                                },
+                                                              ],
+                                                            }
+                                                          : s
+                                                      ),
+                                                    }
+                                                  : c
+                                              )
+                                            );
+                                            setAddingItemKey(null);
+                                            onToast?.('تمت إضافة الفقرة');
+                                          }}
+                                          className="px-2.5 py-1.5 bg-teal-900 text-white rounded font-semibold"
+                                        >
+                                          إضافة
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setAddingItemKey(null)}
+                                          className="px-2 py-1.5 border border-slate-300 bg-white rounded text-slate-700"
+                                        >
+                                          إلغاء
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+
+                              {secItems.map((it) => {
+                                // Locate exact index inside chapter.sections[secIdx].items
+                                const rawSecItems = chapter.sections[secIdx]?.items || [];
+                                const itemIdxInSec = chapter.items
+                                  .filter((x) => x.secIdx === secIdx)
+                                  .findIndex((x) => x.id === it.id);
+                                const isEditingThisItem = editingItemId === it.id;
+
+                                return (
+                                  <tr
+                                    key={it.id}
+                                    className="border-b border-slate-100 hover:bg-slate-50/40"
+                                  >
+                                    <td className="py-2.5 px-4 align-top">
+                                      {editMode && isEditingThisItem ? (
+                                        <div className="space-y-2 text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg">
+                                          <div className="flex items-center gap-2">
+                                            <select
+                                              value={itemDraft.badge}
+                                              onChange={(e) =>
+                                                setItemDraft((d) => ({
+                                                  ...d,
+                                                  badge: e.target.value as ItemBadge,
+                                                }))
+                                              }
+                                              className="border border-slate-300 rounded px-2 py-1 bg-white"
+                                            >
+                                              {ITEM_BADGES.map((b) => (
+                                                <option key={b} value={b}>
+                                                  {b}
+                                                </option>
+                                              ))}
+                                            </select>
+                                            <label className="text-slate-600">الوزن:</label>
+                                            <input
+                                              type="number"
+                                              step={0.25}
+                                              min={0.25}
+                                              value={itemDraft.weight ?? 1}
+                                              onChange={(e) =>
+                                                setItemDraft((d) => ({
+                                                  ...d,
+                                                  weight: Number(e.target.value) || 1,
+                                                }))
+                                              }
+                                              className="w-16 border border-slate-300 rounded px-2 py-1 bg-white tabular-nums"
+                                            />
+                                          </div>
+                                          <input
+                                            type="text"
+                                            value={itemDraft.ar}
+                                            onChange={(e) =>
+                                              setItemDraft((d) => ({ ...d, ar: e.target.value }))
+                                            }
+                                            className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                                          />
+                                          <input
+                                            type="text"
+                                            value={itemDraft.fr}
+                                            onChange={(e) =>
+                                              setItemDraft((d) => ({ ...d, fr: e.target.value }))
+                                            }
+                                            className="w-full ltr-inline border border-slate-300 rounded px-2 py-1 bg-white"
+                                          />
+                                          <div className="flex items-center gap-1.5 justify-end">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                mutateChapters((chs) =>
+                                                  chs.map((c, ci) =>
+                                                    ci === chapterIdx
+                                                      ? {
+                                                          ...c,
+                                                          sections: c.sections.map((s, si) =>
+                                                            si === secIdx
+                                                              ? {
+                                                                  ...s,
+                                                                    items: s.items.map((x, xi) =>
+                                                                      xi === itemIdxInSec
+                                                                        ? {
+                                                                            id: x.id,
+                                                                            badge: itemDraft.badge,
+                                                                            ar:
+                                                                              itemDraft.ar.trim() ||
+                                                                              x.ar,
+                                                                            fr:
+                                                                              itemDraft.fr.trim() ||
+                                                                              x.fr,
+                                                                            weight:
+                                                                              itemDraft.weight || 1,
+                                                                          }
+                                                                        : x
+                                                                    ),
+                                                                }
+                                                              : s
+                                                          ),
+                                                        }
+                                                      : c
+                                                  )
+                                                );
+                                                setEditingItemId(null);
+                                                onToast?.('تم تعديل الفقرة');
+                                              }}
+                                              className="px-2.5 py-1 bg-teal-900 text-white rounded font-semibold"
+                                            >
+                                              حفظ
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditingItemId(null)}
+                                              className="px-2 py-1 border border-slate-300 bg-white rounded"
+                                            >
+                                              إلغاء
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <>
+                                          <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-0.5">
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-semibold text-sky-800">
+                                                {it.badge}
+                                              </span>
+                                              <span aria-hidden="true">·</span>
+                                              <span className="tabular-nums">
+                                                {it.hours.toFixed(1)} س
+                                              </span>
+                                            </div>
+                                            {editMode && itemIdxInSec >= 0 && (
+                                              <div className="flex items-center gap-0.5">
+                                                <button
+                                                  type="button"
+                                                  disabled={itemIdxInSec === 0}
+                                                  onClick={() =>
+                                                    mutateChapters((chs) =>
+                                                      chs.map((c, ci) => {
+                                                        if (ci !== chapterIdx) return c;
+                                                        return {
+                                                          ...c,
+                                                          sections: c.sections.map((s, si) => {
+                                                            if (si !== secIdx) return s;
+                                                            const arr = [...s.items];
+                                                            const tmp = arr[itemIdxInSec - 1];
+                                                            arr[itemIdxInSec - 1] =
+                                                              arr[itemIdxInSec];
+                                                            arr[itemIdxInSec] = tmp;
+                                                            return { ...s, items: arr };
+                                                          }),
+                                                        };
+                                                      })
+                                                    )
+                                                  }
+                                                  title="تحريك للأعلى"
+                                                  className="p-1 text-slate-500 hover:text-slate-900 disabled:opacity-30"
+                                                >
+                                                  <ArrowUp className="w-3 h-3" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  disabled={itemIdxInSec >= rawSecItems.length - 1}
+                                                  onClick={() =>
+                                                    mutateChapters((chs) =>
+                                                      chs.map((c, ci) => {
+                                                        if (ci !== chapterIdx) return c;
+                                                        return {
+                                                          ...c,
+                                                          sections: c.sections.map((s, si) => {
+                                                            if (si !== secIdx) return s;
+                                                            const arr = [...s.items];
+                                                            const tmp = arr[itemIdxInSec + 1];
+                                                            arr[itemIdxInSec + 1] =
+                                                              arr[itemIdxInSec];
+                                                            arr[itemIdxInSec] = tmp;
+                                                            return { ...s, items: arr };
+                                                          }),
+                                                        };
+                                                      })
+                                                    )
+                                                  }
+                                                  title="تحريك للأسفل"
+                                                  className="p-1 text-slate-500 hover:text-slate-900 disabled:opacity-30"
+                                                >
+                                                  <ArrowDown className="w-3 h-3" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setEditingItemId(it.id);
+                                                    setItemDraft({
+                                                      badge: it.badge,
+                                                      ar: it.ar,
+                                                      fr: it.fr,
+                                                      weight: it.weight,
+                                                    });
+                                                  }}
+                                                  title="تعديل الفقرة"
+                                                  className="p-1 text-slate-600 hover:text-teal-900"
+                                                >
+                                                  <Edit3 className="w-3 h-3" />
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    mutateChapters((chs) =>
+                                                      chs.map((c, ci) =>
+                                                        ci === chapterIdx
+                                                          ? {
+                                                              ...c,
+                                                              sections: c.sections.map((s, si) =>
+                                                                si === secIdx
+                                                                  ? {
+                                                                      ...s,
+                                                                      items: s.items.filter(
+                                                                        (_, xi) =>
+                                                                          xi !== itemIdxInSec
+                                                                      ),
+                                                                    }
+                                                                  : s
+                                                              ),
+                                                            }
+                                                          : c
+                                                      )
+                                                    );
+                                                    onToast?.('تم حذف الفقرة');
+                                                  }}
+                                                  title="حذف الفقرة"
+                                                  className="p-1 text-red-600 hover:text-red-800"
+                                                >
+                                                  <Trash2 className="w-3 h-3" />
+                                                </button>
+                                              </div>
+                                            )}
+                                          </div>
+                                          {langMode !== 'biof' && (
+                                            <div className="text-slate-900 leading-relaxed">
+                                              <MathText text={it.ar} />
+                                            </div>
+                                          )}
+                                          {langMode !== 'ar' && (
+                                            <div
+                                              className={`ltr-inline text-left ${
+                                                langMode === 'biof'
+                                                  ? 'text-slate-900'
+                                                  : 'text-xs text-slate-500 mt-0.5'
+                                              }`}
+                                            >
+                                              <MathText text={it.fr} />
+                                            </div>
+                                          )}
+                                        </>
+                                      )}
+                                    </td>
+
+                                    {state.config.classes.map((cls) => {
+                                      const v = getLogEntry(state, cls.id, it.id);
+                                      const sug = suggestedItemDate(
+                                        state,
+                                        curriculum,
+                                        cls.id,
+                                        it,
+                                        slotsByClass[cls.id]
+                                      );
+                                      const bgState =
+                                        v.status === 'in_progress'
+                                          ? 'bg-amber-50/40'
+                                          : v.date
+                                            ? 'bg-emerald-50/35'
+                                            : '';
+
+                                      return (
+                                        <td
+                                          key={cls.id}
+                                          className={`py-2 px-3 align-top border-r border-slate-200 space-y-1.5 ${bgState}`}
+                                        >
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="date"
+                                              value={v.date || ''}
+                                              onChange={(e) =>
+                                                updateCell(cls.id, it.id, 'date', e.target.value)
+                                              }
+                                              className="ltr-inline font-mono-num text-xs border border-slate-300 rounded px-2 py-1 bg-white flex-1 min-w-0"
+                                            />
+                                            {!v.date && sug && (
+                                              <button
+                                                type="button"
+                                                onClick={() => updateCell(cls.id, it.id, 'date', sug)}
+                                                title={`اعتماد التاريخ المقترح ${formatDateFR(sug)}`}
+                                                className="p-1 text-teal-800 hover:bg-teal-50 border border-slate-200 rounded"
+                                              >
+                                                <CornerDownLeft className="w-3.5 h-3.5" />
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          {!v.date && sug && (
+                                            <div className="text-[11px] text-slate-400 font-mono-num">
+                                              مقترح: <span className="ltr-inline">{formatDateFR(sug)}</span>
+                                            </div>
+                                          )}
+
+                                          {v.date && (
+                                            <select
+                                              value={v.status || 'done'}
+                                              onChange={(e) =>
+                                                updateCell(cls.id, it.id, 'status', e.target.value)
+                                              }
+                                              className="w-full text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
+                                            >
+                                              <option value="done">منجز بالكامل</option>
+                                              <option value="in_progress">قيد الإنجاز</option>
+                                            </select>
+                                          )}
+
+                                          <input
+                                            type="text"
+                                            value={v.note || ''}
+                                            onChange={(e) =>
+                                              updateCell(cls.id, it.id, 'note', e.target.value)
+                                            }
+                                            placeholder="تمارين القسم..."
+                                            className="w-full text-xs border border-slate-200 rounded px-2 py-1 bg-white"
+                                          />
+                                          <input
+                                            type="text"
+                                            value={v.homework || ''}
+                                            onChange={(e) =>
+                                              updateCell(cls.id, it.id, 'homework', e.target.value)
+                                            }
+                                            placeholder="واجب منزلي..."
+                                            className="w-full text-xs border border-slate-200 rounded px-2 py-1 bg-white"
+                                          />
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              })}
+                            </React.Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Add New Section Bar inside Chapter (Edit Mode) */}
+                  {editMode && (
+                    <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-slate-700">إضافة محور فرعي جديد للدرس:</span>
+                      <input
+                        type="text"
+                        value={newSecByCh[chapter.id]?.ar || ''}
+                        onChange={(e) =>
+                          setNewSecByCh((prev) => ({
+                            ...prev,
+                            [chapter.id]: { ar: e.target.value, fr: prev[chapter.id]?.fr || '' },
+                          }))
+                        }
+                        placeholder="عنوان المحور الفرعي بالعربية..."
+                        className="flex-1 min-w-[180px] border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={newSecByCh[chapter.id]?.fr || ''}
+                        onChange={(e) =>
+                          setNewSecByCh((prev) => ({
+                            ...prev,
+                            [chapter.id]: { ar: prev[chapter.id]?.ar || '', fr: e.target.value },
+                          }))
+                        }
+                        placeholder="Sous-titre (FR)..."
+                        className="flex-1 min-w-[160px] ltr-inline border border-slate-300 rounded px-2.5 py-1.5 bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const draft = newSecByCh[chapter.id];
+                          if (!draft?.ar.trim()) return;
+                          mutateChapters((chs) =>
+                            chs.map((c, ci) =>
+                              ci === chapterIdx
+                                ? {
+                                    ...c,
+                                    sections: [
+                                      ...c.sections,
+                                      {
+                                        ar: draft.ar.trim(),
+                                        fr: draft.fr.trim() || draft.ar.trim(),
+                                        items: [
+                                          {
+                                            id: makeItemUid(chapter.id),
+                                            badge: 'تعريف',
+                                            ar: 'فقرة جديدة',
+                                            fr: 'Nouveau paragraphe',
+                                            weight: 1,
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                  }
+                                : c
+                            )
+                          );
+                          setNewSecByCh((prev) => ({ ...prev, [chapter.id]: { ar: '', fr: '' } }));
+                          onToast?.('تمت إضافة المحور الفرعي');
+                        }}
+                        className="px-3 py-1.5 bg-teal-900 text-white rounded font-semibold hover:bg-teal-950"
+                      >
+                        + محور فرعي
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Chapter-linked Free Sessions */}
+                  {chapterFreeSessions.length > 0 && (
+                    <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200">
+                      <div className="text-xs font-bold text-slate-700 mb-2">
+                        الحصص المستقلة المرتبطة بهذا الدرس (دعم / تمارين / تحضير)
+                      </div>
+                      <div className="space-y-1.5">
+                        {chapterFreeSessions.map((fs) => {
+                          const clsName =
+                            state.config.classes.find((c) => c.id === fs.classId)?.nom || fs.classId;
+                          return (
+                            <div
+                              key={fs.id}
+                              className="flex items-center justify-between gap-2 text-xs bg-white border border-slate-200 rounded-lg px-3 py-2"
+                            >
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span className="font-semibold text-teal-800">{fs.kind}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="ltr-inline font-semibold text-slate-800">
+                                  {clsName}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono-num text-slate-500 ltr-inline">
+                                  {formatDateFR(fs.date)}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-slate-900">{fs.title}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateState((prev) => ({
+                                    ...prev,
+                                    freeSessions: prev.freeSessions.filter((x) => x.id !== fs.id),
+                                  }))
+                                }
+                                className="text-red-600 hover:text-red-800 p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
