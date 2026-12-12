@@ -28,7 +28,6 @@ export function isPaperStoreReady(): boolean {
 
 const paperKey = (levelKey: string, evKey: string) => `${levelKey}|${evKey}`;
 
-/** يفتح القاعدة ويحمّل كل الصفحات في الذاكرة. لا يرمي خطأ أبدا. */
 /**
  * أقصى مدة انتظار لفتح IndexedDB قبل أول عرض. قد لا يستجيب طلب الفتح أبدا
  * (لا نجاح ولا خطأ ولا blocked)، مثلا عند فتح الملف بنقرة مزدوجة (file://) في بعض المتصفحات
@@ -36,6 +35,7 @@ const paperKey = (levelKey: string, evKey: string) => `${levelKey}|${evKey}`;
  */
 const INIT_TIMEOUT_MS = 2500;
 
+/** يفتح القاعدة ويحمّل كل الصفحات في الذاكرة. لا يرمي خطأ أبدا. */
 export async function initPaperStore(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   let timedOut = false;
