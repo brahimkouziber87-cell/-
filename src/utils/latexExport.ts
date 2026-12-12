@@ -132,15 +132,16 @@ export function buildTexData(
   rn('ClasseA', picked[0]?.nom || ' ');
   rn('ClasseB', picked[1]?.nom || ' ');
 
-  // Professional Card
+  // Professional Card (CIN/tel/mail only when printPersonalData is enabled)
+  const showPersonal = !!c.printPersonalData;
   lines.push('', '% --- Fiche professionnelle ---');
   set('PROF:ppr', nf(tx(c.ppr)));
-  set('PROF:cin', nf(tx(c.cin)));
+  set('PROF:cin', showPersonal ? nf(tx(c.cin)) : '');
   set('PROF:grade', tx(c.grade));
   set('PROF:centre', tx(c.centreFormation));
   set('PROF:nom', formatDateFR(c.dateNomination));
-  set('PROF:tel', nf(tx(c.phone)));
-  set('PROF:mail', nf(tx(c.email)));
+  set('PROF:tel', showPersonal ? nf(tx(c.phone)) : '');
+  set('PROF:mail', showPersonal ? nf(tx(c.email)) : '');
 
   // Timetable & Structure
   lines.push('', '% --- Structure des classes et emploi du temps ---');

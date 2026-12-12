@@ -240,6 +240,8 @@ export interface AppConfig extends ProfProfile {
   week1: string;
   classes: ClassConfig[];
   holidays: HolidayItem[];
+  /** طباعة رقم البطاقة الوطنية والهاتف والبريد في الدفتر (معطّل افتراضيا حماية للمعطيات الشخصية) */
+  printPersonalData?: boolean;
   activitiesWeight: number; // % of الأنشطة المندمجة (default 0% = 100% DS per Note 142-08)
 }
 

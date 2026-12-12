@@ -33,18 +33,18 @@ export function createDefaultState(levelKey: string): SemesterState {
   const isS2 = cur.semester === 2;
 
   const baseConfig: AppConfig = {
-    prof: 'ذ. إبراهيم قزيبر',
-    profFR: 'Pr. Brahim KOUZIBER',
-    lycee: 'الثانوية التأهيلية محمد الفقيه الركراكي',
-    lyceeFR: 'Lycée Qualifiant Mohammed Elfaqih Erragragui',
-    academie: 'جهة طنجة - تطوان - الحسيمة',
-    direction: 'المديرية الإقليمية : طنجة - أصيلة',
-    directionFR: 'Direction Provinciale : Tanger-Assilah',
+    prof: '',
+    profFR: '',
+    lycee: '',
+    lyceeFR: '',
+    academie: '',
+    direction: '',
+    directionFR: '',
     annee: '2026 / 2027',
     ppr: '',
     cin: '',
     grade: 'أستاذ التعليم الثانوي التأهيلي',
-    centreFormation: 'المركز الجهوي لمهن التربية والتكوين طنجة',
+    centreFormation: '',
     dateNomination: '',
     phone: '',
     email: '',
@@ -147,6 +147,7 @@ const SHARED_PROFILE_FIELDS: Array<keyof AppConfig> = [
   'phone',
   'email',
   'scheduleSystem',
+  'printPersonalData',
   'customLogo',
 ];
 
