@@ -266,7 +266,7 @@ export const DIDACTICS_LSH: Record<string, LessonDidactics> = {
       'التحقق بـ GeoGebra',
     ],
   },
-  '1BLSH_S2|L1': {
+  '1BLSH_S1|L4': {
     prerequisites: [
       'الحساب العددي والنسب المئوية',
       'الدوال العددية',
@@ -356,5 +356,3 @@ export const DIDACTICS_LSH: Record<string, LessonDidactics> = {
   },
 };
 
-// في التوزيع الدوري الرسمي تُدرَّس المتتاليات العددية في نهاية الأسدس الأول (curricula_lsh.ts)
-DIDACTICS_LSH['1BLSH_S1|L4'] = DIDACTICS_LSH['1BLSH_S2|L1'];
