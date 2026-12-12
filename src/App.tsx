@@ -793,7 +793,8 @@ export default function App() {
               <span aria-hidden="true">·</span>
               <span>
                 {curriculum.totalResourceHours} س موارد +{' '}
-                {curriculum.totalAllHours - curriculum.totalResourceHours} س تقويم
+                {curriculum.reviewHours > 0 && <>{curriculum.reviewHours} س مراجعة +{' '}</>}
+                {curriculum.totalAllHours - curriculum.totalResourceHours - curriculum.reviewHours} س تقويم
               </span>
               {curriculum.level.coefficient !== undefined && (
                 <>

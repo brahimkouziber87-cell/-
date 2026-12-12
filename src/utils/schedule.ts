@@ -258,7 +258,11 @@ export function computeProgress(
 
   const sl = computeClassSlots(state, classId);
   const today = isoDate(new Date());
-  const elapsedUnits = sl.filter((s) => s.date < today).length;
+  // لا يُحتسب ما بعد آخر ساعة مبرمجة في التوزيع (وإلا تضخم «التأخر» بعد نهاية الأسدس)
+  const elapsedUnits = Math.min(
+    sl.filter((s) => s.date < today).length,
+    curriculum.units.length
+  );
   const nextItem =
     curriculum.items.find((it) => !isItemCompleted(getLogEntry(state, classId, it.id))) || null;
 
