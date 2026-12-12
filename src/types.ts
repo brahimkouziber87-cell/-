@@ -161,6 +161,8 @@ export interface EvalPaperAttachment {
   fileName: string;
   kind: 'image' | 'pdf' | 'text';
   pages: string[]; // Data URLs of imported/rendered exam pages (for PDF & images)
+  /** عدد الصفحات المحفوظة في IndexedDB (تُنزع من JSON في localStorage) */
+  storedPages?: number;
   textContent?: string; // Imported or pasted math/LaTeX/text content
   includeInPrint: boolean;
   importedAt: string;

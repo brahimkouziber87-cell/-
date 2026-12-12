@@ -393,17 +393,22 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         // Full multi-level archive format
         if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
           let count = 0;
+          let failed = 0;
           Object.entries(parsed.levels).forEach(([k, val]) => {
             const mapped = mapLegacyLevelCode(k) || k;
             if (!CURRICULA[mapped]) return;
             const norm = normalizeState(val, mapped);
-            saveSemesterState(norm);
-            count++;
+            if (saveSemesterState(norm)) count++;
+            else failed++;
           });
           if (parsed.levels[state.levelKey]) {
             onReplaceState(normalizeState(parsed.levels[state.levelKey], state.levelKey));
           }
-          onToast(`تم استيراد الأرشيف الكامل (${count} مستويات/أسدس) مع حفظ نقطة أمان`);
+          onToast(
+            failed
+              ? `تعذر حفظ ${failed} من ${count + failed} مستويات: مساحة التخزين في المتصفح غير كافية`
+              : `تم استيراد الأرشيف الكامل (${count} مستويات/أسدس) مع حفظ نقطة أمان`
+          );
           return;
         }
 
@@ -417,7 +422,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         }
         const targetKey = mappedKey || state.levelKey;
         const norm = normalizeState(parsed, targetKey);
-        saveSemesterState(norm);
+        // onReplaceState يحفظ ويعرض تنبيه الفشل عند الحاجة
         onReplaceState(norm, targetKey !== state.levelKey ? targetKey : undefined);
         onToast('تم استيراد البيانات مع حفظ نقطة أمان تلقائية للرجوع عند الحاجة');
       } catch {
