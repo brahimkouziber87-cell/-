@@ -29,33 +29,67 @@ export function isPaperStoreReady(): boolean {
 const paperKey = (levelKey: string, evKey: string) => `${levelKey}|${evKey}`;
 
 /** يفتح القاعدة ويحمّل كل الصفحات في الذاكرة. لا يرمي خطأ أبدا. */
+/**
+ * أقصى مدة انتظار لفتح IndexedDB قبل أول عرض. قد لا يستجيب طلب الفتح أبدا
+ * (لا نجاح ولا خطأ ولا blocked)، مثلا عند فتح الملف بنقرة مزدوجة (file://) في بعض المتصفحات
+ * أو عند بقاء اتصال عالق. بدون هذه المهلة كانت الصفحة تبقى بيضاء.
+ */
+const INIT_TIMEOUT_MS = 2500;
+
 export async function initPaperStore(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
-  try {
+  let timedOut = false;
+  const load = async (): Promise<IDBDatabase> => {
     const opened = await new Promise<IDBDatabase>((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        // فتحٌ متأخر بعد انتهاء المهلة: يُغلق الاتصال، ويواصل التطبيق دون IndexedDB
+        if (timedOut) {
+          req.result.close();
+          reject(new Error('IndexedDB opened after timeout'));
+          return;
+        }
+        resolve(req.result);
+      };
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(new Error('IndexedDB blocked'));
     });
+    const loaded = new Map<string, string[]>();
     await new Promise<void>((resolve, reject) => {
       const tx = opened.transaction(STORE, 'readonly');
       const req = tx.objectStore(STORE).openCursor();
       req.onsuccess = () => {
         const cur = req.result;
         if (!cur) return resolve();
-        if (Array.isArray(cur.value)) cache.set(String(cur.key), cur.value as string[]);
+        if (Array.isArray(cur.value)) loaded.set(String(cur.key), cur.value as string[]);
         cur.continue();
       };
       req.onerror = () => reject(req.error);
     });
-    db = opened;
+    if (timedOut) {
+      opened.close();
+      throw new Error('IndexedDB loaded after timeout');
+    }
+    loaded.forEach((pages, key) => cache.set(key, pages));
+    return opened;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error('IndexedDB timeout'));
+    }, INIT_TIMEOUT_MS);
+  });
+  try {
+    db = await Promise.race([load(), timeout]);
   } catch {
     db = null;
     cache.clear();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
