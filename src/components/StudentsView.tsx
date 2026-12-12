@@ -1,9 +1,12 @@
 import {
+  CheckCircle2,
   ClipboardList,
   Copy,
   Download,
+  FileSpreadsheet,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
   UserPlus,
@@ -11,7 +14,17 @@ import {
 import React, { useMemo, useState } from 'react';
 import { CURRICULA, type BuiltCurriculum } from '../data/curricula';
 import type { SemesterState, StudentRecord } from '../types';
-import { exportClassToExcel, importMassarFile } from '../utils/massar';
+import {
+  analyzeMassarFile,
+  buildAnonymizedSheetStructureReport,
+  downloadMassarTemplate,
+  exportClassToExcel,
+  findBestClassMatch,
+  reparseMassarSheetWithMapping,
+  type MassarColumnMapping,
+  type MassarParsedSheet,
+  type MassarWorkbookAnalysis,
+} from '../utils/massar';
 import { computeClassCCAverage, computeStudentCCAverage } from '../utils/schedule';
 import { createSafetySnapshot, syncClassStudentsToLevel } from '../utils/storage';
 
@@ -46,10 +59,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [showGradePaste, setShowGradePaste] = useState(false);
   const [gradePasteKey, setGradePasteKey] = useState<string>(() => evalIds[0] || 'ACT');
   const [gradePasteText, setGradePasteText] = useState('');
-  const [pendingImport, setPendingImport] = useState<{
-    classId: string;
-    className: string;
-    students: StudentRecord[];
+  const [importPreview, setImportPreview] = useState<{
+    analysis: MassarWorkbookAnalysis;
+    selectedSheetIdx: number;
+    sheetClassMap: Record<number, string>;
+    mergeUpdateGrades: boolean;
+    syncGenderStats: boolean;
+    showColumnMapper: boolean;
   } | null>(null);
 
   const siblingLevelKey = useMemo(() => {
@@ -105,44 +121,228 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     [classStudents, state.config.activitiesWeight, evalIds]
   );
 
-  const applyReplaceImport = (targetClassId: string, imported: StudentRecord[]) => {
-    createSafetySnapshot(`قبل استيراد لائحة مسار (${activeClass?.nom || targetClassId})`, state.levelKey);
-    onUpdateState((prev) => ({
-      ...prev,
-      students: [
-        ...prev.students.filter((s) => s.classId !== targetClassId),
-        ...imported,
-      ],
+  const mergeSheetIntoStudentsList = (
+    allStudents: StudentRecord[],
+    targetClassId: string,
+    imported: StudentRecord[],
+    mode: 'merge' | 'replace',
+    mergeUpdateGrades: boolean
+  ): { nextStudents: StudentRecord[]; added: number; updated: number } => {
+    const normalizedImported = imported.map((s) => ({
+      ...s,
+      classId: targetClassId,
     }));
-    setPendingImport(null);
-    onToast(`تم استيراد ${imported.length} تلميذا مع حفظ نسخة أمان تلقائية للبيانات السابقة`);
+
+    if (mode === 'replace') {
+      return {
+        nextStudents: [
+          ...allStudents.filter((s) => s.classId !== targetClassId),
+          ...normalizedImported,
+        ],
+        added: normalizedImported.length,
+        updated: 0,
+      };
+    }
+
+    const byCode = new Map<string, number>();
+    const byName = new Map<string, number>();
+    const nextStudents = allStudents.map((s, idx) => {
+      if (s.classId === targetClassId) {
+        if (s.massarCode.trim()) byCode.set(s.massarCode.trim().toLowerCase(), idx);
+        if (s.fullName.trim()) byName.set(s.fullName.trim().toLowerCase(), idx);
+      }
+      return s;
+    });
+
+    let added = 0;
+    let updated = 0;
+
+    normalizedImported.forEach((imp) => {
+      const codeKey = imp.massarCode.trim().toLowerCase();
+      const nameKey = imp.fullName.trim().toLowerCase();
+      const matchIdx =
+        (codeKey ? byCode.get(codeKey) : undefined) ??
+        (nameKey ? byName.get(nameKey) : undefined);
+
+      if (matchIdx !== undefined) {
+        const existing = nextStudents[matchIdx];
+        let changed = false;
+        const nextRec: StudentRecord = {
+          ...existing,
+          grades: { ...existing.grades },
+        };
+
+        if (!existing.massarCode.trim() && imp.massarCode.trim()) {
+          nextRec.massarCode = imp.massarCode.trim();
+          changed = true;
+        }
+        if (!existing.internalId && imp.internalId) {
+          nextRec.internalId = imp.internalId;
+          changed = true;
+        }
+        if (!existing.birthDate && imp.birthDate) {
+          nextRec.birthDate = imp.birthDate;
+          changed = true;
+        }
+
+        if (mergeUpdateGrades) {
+          Object.entries(imp.grades).forEach(([k, val]) => {
+            if (typeof val === 'number' && nextRec.grades[k] !== val) {
+              nextRec.grades[k] = val;
+              changed = true;
+            }
+          });
+          const impNote = (imp.note || '').trim();
+          const curNote = (nextRec.note || '').trim();
+          if (impNote && !curNote) {
+            nextRec.note = impNote;
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          nextStudents[matchIdx] = nextRec;
+          updated++;
+        }
+        return;
+      }
+
+      const newIdx = nextStudents.length;
+      nextStudents.push(imp);
+      if (codeKey) byCode.set(codeKey, newIdx);
+      if (nameKey) byName.set(nameKey, newIdx);
+      added++;
+    });
+
+    return { nextStudents, added, updated };
   };
 
-  const applyMergeImport = (targetClassId: string, imported: StudentRecord[]) => {
-    createSafetySnapshot(`قبل دمج لائحة مسار (${activeClass?.nom || targetClassId})`, state.levelKey);
-    let addedCount = 0;
+  const applySingleSheetImport = (mode: 'merge' | 'replace') => {
+    if (!importPreview) return;
+    const sheet = importPreview.analysis.sheets[importPreview.selectedSheetIdx];
+    if (!sheet) return;
+    if (sheet.students.length === 0) {
+      onToast('لم يُرصد أي تلميذ؛ استعمل زر «ضبط الأعمدة يدوياً» لتحديد صف العناوين والأعمدة');
+      return;
+    }
+    const targetClassId =
+      importPreview.sheetClassMap[importPreview.selectedSheetIdx] || activeClassId;
+    const targetCls = state.config.classes.find((c) => c.id === targetClassId);
+
+    createSafetySnapshot(
+      `قبل استيراد مسار (${targetCls?.nom || targetClassId})`,
+      state.levelKey
+    );
+
+    let summary = { added: 0, updated: 0 };
     onUpdateState((prev) => {
-      const existing = prev.students.filter((s) => s.classId === targetClassId);
-      const existingKeys = new Set(
-        existing.map((s) =>
-          (s.massarCode || s.fullName).trim().toLowerCase()
-        )
+      const res = mergeSheetIntoStudentsList(
+        prev.students,
+        targetClassId,
+        sheet.students,
+        mode,
+        importPreview.mergeUpdateGrades
       );
-      const fresh = imported.filter((imp) => {
-        const key = (imp.massarCode || imp.fullName).trim().toLowerCase();
-        return key && !existingKeys.has(key);
-      });
-      addedCount = fresh.length;
+      summary = { added: res.added, updated: res.updated };
+
+      const shouldSyncGender =
+        importPreview.syncGenderStats &&
+        sheet.detectedColumns.hasGender &&
+        sheet.genderCounts.boys + sheet.genderCounts.girls > 0;
+
       return {
         ...prev,
-        students: [...prev.students, ...fresh],
+        students: res.nextStudents,
+        config: shouldSyncGender
+          ? {
+              ...prev.config,
+              classes: prev.config.classes.map((cls) =>
+                cls.id === targetClassId
+                  ? {
+                      ...cls,
+                      g: sheet.genderCounts.boys,
+                      f: sheet.genderCounts.girls,
+                    }
+                  : cls
+              ),
+            }
+          : prev.config,
       };
     });
-    setPendingImport(null);
+
+    setActiveClassId(targetClassId);
+    setImportPreview(null);
+    if (mode === 'replace') {
+      onToast(
+        `تم استيراد ${sheet.students.length} تلميذا للقسم ${targetCls?.nom || targetClassId} مع حفظ نسخة أمان`
+      );
+    } else {
+      onToast(
+        `تمت العملية للقسم ${targetCls?.nom || targetClassId}: إضافة ${summary.added} تلميذا وتحديث ${summary.updated} سجلاً`
+      );
+    }
+  };
+
+  const applyAllSheetsImport = (mode: 'merge' | 'replace') => {
+    if (!importPreview) return;
+    createSafetySnapshot(
+      `قبل استيراد ملف مسار متعدد الأقسام (${importPreview.analysis.fileName})`,
+      state.levelKey
+    );
+
+    let totalAdded = 0;
+    let totalUpdated = 0;
+    const touchedClasses = new Set<string>();
+
+    onUpdateState((prev) => {
+      let runningStudents = [...prev.students];
+      const genderUpdates = new Map<string, { boys: number; girls: number }>();
+
+      importPreview.analysis.sheets.forEach((sheet, idx) => {
+        const targetClassId = importPreview.sheetClassMap[idx];
+        if (!targetClassId) return;
+        touchedClasses.add(targetClassId);
+        const res = mergeSheetIntoStudentsList(
+          runningStudents,
+          targetClassId,
+          sheet.students,
+          mode,
+          importPreview.mergeUpdateGrades
+        );
+        runningStudents = res.nextStudents;
+        totalAdded += res.added;
+        totalUpdated += res.updated;
+
+        if (
+          importPreview.syncGenderStats &&
+          sheet.detectedColumns.hasGender &&
+          sheet.genderCounts.boys + sheet.genderCounts.girls > 0
+        ) {
+          genderUpdates.set(targetClassId, sheet.genderCounts);
+        }
+      });
+
+      return {
+        ...prev,
+        students: runningStudents,
+        config:
+          genderUpdates.size > 0
+            ? {
+                ...prev.config,
+                classes: prev.config.classes.map((cls) => {
+                  const counts = genderUpdates.get(cls.id);
+                  return counts
+                    ? { ...cls, g: counts.boys, f: counts.girls }
+                    : cls;
+                }),
+              }
+            : prev.config,
+      };
+    });
+
+    setImportPreview(null);
     onToast(
-      addedCount > 0
-        ? `تمت إضافة ${addedCount} تلميذا جديدا مع الإبقاء على اللوائح والنقط الحالية`
-        : 'جميع التلاميذ في الملف موجودون مسبقا في اللائحة'
+      `تم استيراد ${touchedClasses.size} أقسام: إضافة ${totalAdded} تلميذا وتحديث ${totalUpdated} سجلاً (مع حفظ نسخة أمان)`
     );
   };
 
@@ -151,22 +351,79 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     e.target.value = '';
     if (!file) return;
     try {
-      const imported = await importMassarFile(file, activeClassId);
-      if (!imported.length) {
+      const analysis = await analyzeMassarFile(file, activeClassId);
+      if (!analysis.sheets.length) {
         onToast('لم يتم العثور على أسماء تلاميذ صالحة داخل الملف');
         return;
       }
-      if (classStudents.length > 0) {
-        setPendingImport({
-          classId: activeClassId,
-          className: activeClass?.nom || activeClassId,
-          students: imported,
-        });
-        return;
-      }
-      applyReplaceImport(activeClassId, imported);
+
+      const sheetClassMap: Record<number, string> = {};
+      analysis.sheets.forEach((sheet, idx) => {
+        const matched =
+          findBestClassMatch(sheet, state.config.classes) ||
+          (analysis.sheets.length === 1
+            ? activeClassId
+            : state.config.classes[idx]?.id || activeClassId);
+        sheetClassMap[idx] = matched;
+      });
+
+      const hasAnyGender = analysis.sheets.some((s) => s.detectedColumns.hasGender);
+
+      setImportPreview({
+        analysis,
+        selectedSheetIdx: analysis.defaultSelectedIdx,
+        sheetClassMap,
+        mergeUpdateGrades: true,
+        syncGenderStats: hasAnyGender,
+        showColumnMapper: analysis.sheets.some((s) => s.students.length === 0),
+      });
     } catch {
       onToast('تعذر قراءة الملف؛ تأكد أنه بصيغة Excel أو CSV صالحة');
+    }
+  };
+
+  const updateSelectedSheetMapping = (
+    updater: (prev: MassarColumnMapping) => MassarColumnMapping
+  ) => {
+    setImportPreview((prev) => {
+      if (!prev) return prev;
+      const idx = prev.selectedSheetIdx;
+      const sheet = prev.analysis.sheets[idx];
+      if (!sheet) return prev;
+      const nextMapping = updater(sheet.mapping);
+      const targetClassId = prev.sheetClassMap[idx] || activeClassId;
+      const reparsed = reparseMassarSheetWithMapping(
+        sheet.rawRows,
+        sheet.sheetName,
+        targetClassId,
+        nextMapping,
+        [],
+        {
+          formatDetected: sheet.formatDetected,
+          detectedClassName: sheet.detectedClassName,
+          detectedLevelName: sheet.detectedLevelName,
+        }
+      );
+      const nextSheets = prev.analysis.sheets.map((s, sIdx) =>
+        sIdx === idx ? reparsed : s
+      );
+      return {
+        ...prev,
+        analysis: { ...prev.analysis, sheets: nextSheets },
+        syncGenderStats: reparsed.detectedColumns.hasGender
+          ? prev.syncGenderStats || true
+          : prev.syncGenderStats,
+      };
+    });
+  };
+
+  const handleCopyAnonymizedStructure = async (sheet: MassarParsedSheet) => {
+    const report = buildAnonymizedSheetStructureReport(sheet);
+    try {
+      await navigator.clipboard.writeText(report);
+      onToast('تم نسخ بنية الأعمدة (بدون أسماء التلاميذ)؛ يمكنك لصقها في المحادثة مباشرة');
+    } catch {
+      onToast('تعذر النسخ التلقائي للحافظة');
     }
   };
 
@@ -418,6 +675,19 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                downloadMassarTemplate(activeClass?.nom || 'Classe', evalIds);
+                onToast('تم تنزيل نموذج مسار جاهز للتعبئة');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 whitespace-nowrap"
+              title="تنزيل ملف Excel فارغ متوافق كلياً مع استيراد مسار"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              نموذج مسار فارغ
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setShowBulkPaste((v) => !v);
                 setShowGradePaste(false);
               }}
@@ -499,42 +769,547 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
         </div>
 
-        {/* Pending Import Confirmation Banner (when class already has students/grades) */}
-        {pendingImport && pendingImport.classId === activeClassId && (
-          <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-lg space-y-2.5 text-xs">
-            <div className="font-bold text-amber-950">
-              تأكيد استيراد لائحة مسار للقسم{' '}
-              <span className="ltr-inline">{pendingImport.className}</span>
+        {/* Smart Massar Import Preview & Workbook Mapper */}
+        {importPreview && (() => {
+          const sheets = importPreview.analysis.sheets;
+          const activeSheet: MassarParsedSheet | undefined =
+            sheets[importPreview.selectedSheetIdx] || sheets[0];
+          if (!activeSheet) return null;
+
+          const mappedClassId =
+            importPreview.sheetClassMap[importPreview.selectedSheetIdx] || activeClassId;
+          const existingCountInTarget = state.students.filter(
+            (s) => s.classId === mappedClassId
+          ).length;
+
+          return (
+            <div className="p-4 bg-teal-50/45 border border-teal-300 rounded-xl space-y-3 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 font-bold text-teal-950 text-sm">
+                    <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" />
+                    معاينة واستيراد ملف مسار:
+                    <span className="ltr-inline font-mono-num text-xs bg-white px-2 py-0.5 rounded border border-teal-200">
+                      {importPreview.analysis.fileName}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-1">
+                    تم اكتشاف <strong className="font-mono-num">{sheets.length}</strong> ورقة صالحة بالملف. راجع الأعمدة والأقسام ثم أكد الاستيراد (يُحفظ تلقائياً نسخة أمان قبل التعديل).
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImportPreview((prev) =>
+                        prev ? { ...prev, showColumnMapper: !prev.showColumnMapper } : prev
+                      )
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 border rounded-md text-[11px] font-semibold transition-colors ${
+                      importPreview.showColumnMapper
+                        ? 'bg-teal-800 text-white border-teal-800'
+                        : 'border-teal-300 bg-white text-teal-900 hover:bg-teal-50'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    ضبط الأعمدة يدوياً
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyAnonymizedStructure(activeSheet)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 text-[11px]"
+                    title="ينسخ أسماء الأعمدة والصفوف الأولى مع إخفاء جميع أسماء التلاميذ وأرقامهم"
+                  >
+                    <Copy className="w-3 h-3" />
+                    نسخ بنية الملف (دون أسماء)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportPreview(null)}
+                    className="px-2.5 py-1 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50"
+                  >
+                    إغلاق
+                  </button>
+                </div>
+              </div>
+
+              {/* Multi-sheet selector tabs */}
+              {sheets.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                  {sheets.map((sh, idx) => {
+                    const clsId = importPreview.sheetClassMap[idx];
+                    const clsName = state.config.classes.find((c) => c.id === clsId)?.nom;
+                    return (
+                      <button
+                        key={sh.sheetName}
+                        type="button"
+                        onClick={() =>
+                          setImportPreview((prev) =>
+                            prev ? { ...prev, selectedSheetIdx: idx } : prev
+                          )
+                        }
+                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                          idx === importPreview.selectedSheetIdx
+                            ? 'bg-teal-800 text-white border-teal-800'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="ltr-inline">{sh.sheetName}</span> ({sh.students.length})
+                        {clsName ? ` ← ${clsName}` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Target class mapping & summary badges */}
+              <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-700">القسم المستهدف لهذه الورقة:</span>
+                  <select
+                    value={mappedClassId}
+                    onChange={(e) =>
+                      setImportPreview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              sheetClassMap: {
+                                ...prev.sheetClassMap,
+                                [prev.selectedSheetIdx]: e.target.value,
+                              },
+                            }
+                          : prev
+                      )
+                    }
+                    className="ltr-inline font-mono-num font-bold border border-teal-300 rounded-md px-2.5 py-1 bg-teal-50/40 text-teal-950"
+                  >
+                    {state.config.classes.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.nom}
+                      </option>
+                    ))}
+                  </select>
+                  {activeSheet.detectedClassName && (
+                    <span className="text-[11px] text-slate-500">
+                      (القسم {activeSheet.formatDetected === 'notescc' ? 'I9' : 'من الملف'}:{' '}
+                      <strong className="ltr-inline text-slate-800">{activeSheet.detectedClassName}</strong>)
+                    </span>
+                  )}
+                  {activeSheet.detectedLevelName && (
+                    <span className="text-[11px] text-slate-500">
+                      · المستوى (D9): <strong className="text-slate-800">{activeSheet.detectedLevelName}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  {activeSheet.formatDetected === 'notescc' && (
+                    <span className="px-2 py-0.5 rounded bg-teal-100 text-teal-950 border border-teal-300 font-bold">
+                      ورقة NotesCC الرسمية ✓
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold">
+                    التلاميذ: <span className="font-mono-num">{activeSheet.students.length}</span>
+                  </span>
+                  {activeSheet.detectedColumns.gradeKeys.length > 0 && (
+                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200 font-semibold">
+                      النقط: <span className="ltr-inline font-mono-num">{activeSheet.detectedColumns.gradeKeys.join(', ')}</span>
+                    </span>
+                  )}
+                  {activeSheet.detectedColumns.hasGender && (
+                    <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200 font-semibold">
+                      ذكور: <span className="font-mono-num">{activeSheet.genderCounts.boys}</span> · إناث:{' '}
+                      <span className="font-mono-num">{activeSheet.genderCounts.girls}</span>
+                    </span>
+                  )}
+                  {activeSheet.detectedColumns.hasNotes && (
+                    <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-semibold">
+                      ملاحظات ✓
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {activeSheet.warnings.length > 0 && (
+                <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5">
+                  {activeSheet.warnings.join(' · ')}
+                </div>
+              )}
+
+              {/* Manual Column Mapper */}
+              {importPreview.showColumnMapper && (
+                <div className="bg-white border border-teal-200 rounded-lg p-3 space-y-3 text-[11px]">
+                  <div className="font-bold text-teal-950">
+                    مطابقة أعمدة ملف الإكسل يدوياً (تتحدث المعاينة أسفله فوراً):
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-slate-600 mb-1">صف العناوين (بداية الجدول):</label>
+                      <select
+                        value={activeSheet.mapping.headerRowIdx}
+                        onChange={(e) => {
+                          const headerRowIdx = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({
+                            ...m,
+                            headerRowIdx,
+                            startDataRowIdx:
+                              activeSheet.formatDetected === 'notescc' && headerRowIdx === 15
+                                ? 17
+                                : undefined,
+                          }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>بدون صف عناوين (ابدأ من الصف 1)</option>
+                        {Array.from(
+                          { length: Math.min(25, activeSheet.rawRows.length) },
+                          (_, rIdx) => {
+                            const previewRow = (activeSheet.rawRows[rIdx] || [])
+                              .map((c) => String(c ?? '').trim())
+                              .filter(Boolean)
+                              .slice(0, 4)
+                              .join(' | ');
+                            return (
+                              <option key={rIdx} value={rIdx}>
+                                صف {rIdx + 1}
+                                {previewRow ? `: ${previewRow.slice(0, 36)}` : ''}
+                              </option>
+                            );
+                          }
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">عمود رقم مسار:</label>
+                      <select
+                        value={activeSheet.mapping.codeCol}
+                        onChange={(e) => {
+                          const codeCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({ ...m, codeCol }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير موجود —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">
+                        عمود الاسم الكامل (أو النسب):
+                      </label>
+                      <select
+                        value={
+                          activeSheet.mapping.lastNameCol >= 0
+                            ? activeSheet.mapping.lastNameCol
+                            : activeSheet.mapping.fullNameCol
+                        }
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          updateSelectedSheetMapping((m) =>
+                            m.firstNameCol >= 0
+                              ? { ...m, lastNameCol: val, fullNameCol: val }
+                              : { ...m, fullNameCol: val, lastNameCol: -1 }
+                          );
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير محدد —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">
+                        عمود الاسم الشخصي (إذا كان مفصولاً عن النسب):
+                      </label>
+                      <select
+                        value={activeSheet.mapping.firstNameCol}
+                        onChange={(e) => {
+                          const firstNameCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({
+                            ...m,
+                            firstNameCol,
+                            lastNameCol:
+                              firstNameCol >= 0
+                                ? m.lastNameCol >= 0
+                                  ? m.lastNameCol
+                                  : m.fullNameCol
+                                : -1,
+                          }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— مدمج في عمود واحد —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">عمود الجنس (ذكور/إناث):</label>
+                      <select
+                        value={activeSheet.mapping.genderCol}
+                        onChange={(e) => {
+                          const genderCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({ ...m, genderCol }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير موجود —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">عمود الملاحظات:</label>
+                      <select
+                        value={activeSheet.mapping.noteCol}
+                        onChange={(e) => {
+                          const noteCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({ ...m, noteCol }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير موجود —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">عمود المعرف الداخلي (B):</label>
+                      <select
+                        value={activeSheet.mapping.internalIdCol ?? -1}
+                        onChange={(e) => {
+                          const internalIdCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({ ...m, internalIdCol }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير موجود —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 mb-1">عمود تاريخ الازدياد (F):</label>
+                      <select
+                        value={activeSheet.mapping.birthDateCol ?? -1}
+                        onChange={(e) => {
+                          const birthDateCol = Number(e.target.value);
+                          updateSelectedSheetMapping((m) => ({ ...m, birthDateCol }));
+                        }}
+                        className="w-full border border-slate-300 rounded px-2 py-1 bg-white"
+                      >
+                        <option value={-1}>— غير موجود —</option>
+                        {activeSheet.columnHeaders.map((ch) => (
+                          <option key={ch.colIdx} value={ch.colIdx}>
+                            {ch.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Grade columns assignment */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <div className="text-slate-600 font-semibold mb-1.5">
+                      ربط أعمدة نقط الفروض والأنشطة:
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                      {gradeKeys.map((gk) => (
+                        <div key={gk}>
+                          <label className="block text-[10.5px] font-mono-num text-slate-600 mb-0.5 ltr-inline">
+                            {gk === 'ACT' ? 'أنشطة (ACT)' : gk}
+                          </label>
+                          <select
+                            value={activeSheet.mapping.gradeCols[gk] ?? -1}
+                            onChange={(e) => {
+                              const colIdx = Number(e.target.value);
+                              updateSelectedSheetMapping((m) => {
+                                const nextGrades = { ...m.gradeCols };
+                                if (colIdx < 0) delete nextGrades[gk];
+                                else nextGrades[gk] = colIdx;
+                                return { ...m, gradeCols: nextGrades };
+                              });
+                            }}
+                            className="w-full border border-slate-300 rounded px-1.5 py-1 bg-white text-[10.5px]"
+                          >
+                            <option value={-1}>—</option>
+                            {activeSheet.columnHeaders.map((ch) => (
+                              <option key={ch.colIdx} value={ch.colIdx}>
+                                {ch.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Live Sample Preview Table (first 5 rows) */}
+              <div className="overflow-x-auto bg-white border border-slate-200 rounded-lg">
+                <table className="w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <th className="py-1.5 px-2 text-center w-9">ر.ت</th>
+                      {activeSheet.detectedColumns.hasInternalId && (
+                        <th className="py-1.5 px-2 text-center">المعرف الداخلي</th>
+                      )}
+                      <th className="py-1.5 px-2.5 text-right">رقم مسار</th>
+                      <th className="py-1.5 px-2.5 text-right">الاسم الكامل</th>
+                      {activeSheet.detectedColumns.hasBirthDate && (
+                        <th className="py-1.5 px-2 text-center">تاريخ الازدياد</th>
+                      )}
+                      <th className="py-1.5 px-2.5 text-right">النقط المكتشفة</th>
+                      <th className="py-1.5 px-2.5 text-right">ملاحظة</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeSheet.students.slice(0, 5).map((st, idx) => {
+                      const gradeEntries = Object.entries(st.grades).filter(
+                        ([, v]) => typeof v === 'number'
+                      );
+                      return (
+                        <tr key={st.id}>
+                          <td className="py-1.5 px-2 text-center font-mono-num text-slate-500">
+                            {idx + 1}
+                          </td>
+                          {activeSheet.detectedColumns.hasInternalId && (
+                            <td className="py-1.5 px-2 text-center font-mono-num text-slate-500">
+                              {st.internalId || '—'}
+                            </td>
+                          )}
+                          <td className="py-1.5 px-2.5 font-mono-num ltr-inline text-slate-700">
+                            {st.massarCode || '—'}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-semibold text-slate-900">
+                            {st.fullName}
+                          </td>
+                          {activeSheet.detectedColumns.hasBirthDate && (
+                            <td className="py-1.5 px-2 text-center font-mono-num ltr-inline text-slate-600">
+                              {st.birthDate || '—'}
+                            </td>
+                          )}
+                          <td className="py-1.5 px-2.5 font-mono-num ltr-inline text-teal-900">
+                            {gradeEntries.length > 0
+                              ? gradeEntries.map(([k, v]) => `${k}:${v}`).join(' · ')
+                              : '—'}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-slate-600">{st.note || '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {activeSheet.students.length > 5 && (
+                  <div className="px-3 py-1 bg-slate-50 border-t border-slate-100 text-[10.5px] text-slate-500">
+                    ... و <span className="font-mono-num">{activeSheet.students.length - 5}</span> تلاميذ إضافيين في هذه الورقة
+                  </div>
+                )}
+              </div>
+
+              {/* Options */}
+              <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-slate-700">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={importPreview.mergeUpdateGrades}
+                    onChange={(e) =>
+                      setImportPreview((prev) =>
+                        prev ? { ...prev, mergeUpdateGrades: e.target.checked } : prev
+                      )
+                    }
+                    className="rounded border-slate-300 text-teal-800"
+                  />
+                  تحديث النقط ورمز مسار للتلاميذ الموجودين عند الدمج
+                </label>
+
+                {activeSheet.detectedColumns.hasGender && (
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={importPreview.syncGenderStats}
+                      onChange={(e) =>
+                        setImportPreview((prev) =>
+                          prev ? { ...prev, syncGenderStats: e.target.checked } : prev
+                        )
+                      }
+                      className="rounded border-slate-300 text-teal-800"
+                    />
+                    تحديث إحصاء الذكور والإناث تلقائياً في إعدادات القسم
+                  </label>
+                )}
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {existingCountInTarget > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => applySingleSheetImport('merge')}
+                      className="px-3.5 py-1.5 bg-teal-800 text-white rounded-lg font-semibold hover:bg-teal-900"
+                    >
+                      دمج ذكي في القسم (حفظ الحاليين وإضافة/تحديث)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applySingleSheetImport('replace')}
+                      className="px-3.5 py-1.5 bg-amber-700 text-white rounded-lg font-semibold hover:bg-amber-800"
+                    >
+                      استبدال لائحة القسم كاملة ({existingCountInTarget} ← {activeSheet.students.length})
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => applySingleSheetImport('replace')}
+                    className="px-3.5 py-1.5 bg-teal-800 text-white rounded-lg font-semibold hover:bg-teal-900"
+                  >
+                    استيراد اللائحة إلى القسم الآن ({activeSheet.students.length} تلميذ)
+                  </button>
+                )}
+
+                {sheets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => applyAllSheetsImport('merge')}
+                    className="px-3.5 py-1.5 bg-emerald-800 text-white rounded-lg font-semibold hover:bg-emerald-900"
+                  >
+                    استيراد ودمج جميع الأوراق ({sheets.length}) للأقسام دفعة واحدة
+                  </button>
+                )}
+              </div>
             </div>
-            <p className="text-amber-900 leading-relaxed">
-              تمت قراءة <strong className="font-mono-num">{pendingImport.students.length}</strong> تلميذا من الملف. توجد حاليا{' '}
-              <strong className="font-mono-num">{classStudents.length}</strong> أسماء/نقط مسجلة لهذا القسم. كيف تود المتابعة؟ (سيتم حفظ نسخة أمان تلقائية قبل التعديل)
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => applyMergeImport(pendingImport.classId, pendingImport.students)}
-                className="px-3 py-1.5 bg-teal-800 text-white rounded-md font-semibold hover:bg-teal-900"
-              >
-                إضافة التلاميذ الجدد فقط (حفظ النقط الحالية)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyReplaceImport(pendingImport.classId, pendingImport.students)}
-                className="px-3 py-1.5 bg-amber-700 text-white rounded-md font-semibold hover:bg-amber-800"
-              >
-                استبدال اللائحة كاملة بالجديدة
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingImport(null)}
-                className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50"
-              >
-                إلغاء
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Bulk Paste Drawer */}
         {showBulkPaste && (
@@ -698,7 +1473,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <td className="py-2 px-3 font-mono-num text-slate-600 ltr-inline">
                       {st.massarCode || '—'}
                     </td>
-                    <td className="py-2 px-3 font-medium text-slate-900">{st.fullName}</td>
+                    <td className="py-2 px-3 font-medium text-slate-900">
+                      <div>{st.fullName}</div>
+                      {(st.internalId || st.birthDate) && (
+                        <div className="text-[10px] text-slate-400 font-mono-num mt-0.5">
+                          {st.internalId ? `المعرف: ${st.internalId}` : ''}
+                          {st.internalId && st.birthDate ? ' · ' : ''}
+                          {st.birthDate ? `الازدياد: ${st.birthDate}` : ''}
+                        </div>
+                      )}
+                    </td>
                     {gradeKeys.map((gk) => (
                       <td key={gk} className="py-1.5 px-1 text-center">
                         <input

@@ -193,6 +193,8 @@ export interface StudentRecord {
   classId: string;
   massarCode: string;
   fullName: string;
+  internalId?: string;
+  birthDate?: string;
   grades: Record<string, number | ''>; // keys: 'DM1','DS1','DM2','DS2','DM3','DS3','ACT' (الأنشطة المندمجة)
   note?: string;
 }

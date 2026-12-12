@@ -598,11 +598,22 @@ export function syncClassStudentsToLevel(
 
     if (existingIdx !== undefined) {
       const prevStudent = nextStudents[existingIdx];
+      let patched = false;
+      const updatedRec = { ...prevStudent };
       if (!prevStudent.massarCode.trim() && src.massarCode.trim()) {
-        nextStudents[existingIdx] = {
-          ...prevStudent,
-          massarCode: src.massarCode.trim(),
-        };
+        updatedRec.massarCode = src.massarCode.trim();
+        patched = true;
+      }
+      if (!prevStudent.internalId && src.internalId) {
+        updatedRec.internalId = src.internalId;
+        patched = true;
+      }
+      if (!prevStudent.birthDate && src.birthDate) {
+        updatedRec.birthDate = src.birthDate;
+        patched = true;
+      }
+      if (patched) {
+        nextStudents[existingIdx] = updatedRec;
         updatedCodes++;
       }
       return;
@@ -613,6 +624,8 @@ export function syncClassStudentsToLevel(
       classId: matchedClassId,
       massarCode: src.massarCode.trim(),
       fullName: src.fullName.trim(),
+      ...(src.internalId ? { internalId: src.internalId } : {}),
+      ...(src.birthDate ? { birthDate: src.birthDate } : {}),
       grades: {},
       note: '',
     };
