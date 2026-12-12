@@ -49,10 +49,25 @@ function readFileAsText(file: File): Promise<string> {
   });
 }
 
+let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
+
+/** تحميل pdf.js مع عامل (worker) مدمج كـ Blob حتى يعمل الملف الواحد دون إنترنت ومن file:// */
+function loadPdfJs(): Promise<typeof import('pdfjs-dist')> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?raw'),
+    ]).then(([pdfjs, worker]) => {
+      const blob = new Blob([worker.default], { type: 'text/javascript' });
+      pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+      return pdfjs;
+    });
+  }
+  return pdfjsPromise;
+}
+
 async function renderPdfToPages(file: File): Promise<{ pages: string[]; totalPages: number }> {
-  const pdfjsLib = await import('pdfjs-dist');
-  const workerMod = await import('pdfjs-dist/build/pdf.worker.mjs?url');
-  pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
+  const pdfjsLib = await loadPdfJs();
 
   const buffer = await file.arrayBuffer();
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
