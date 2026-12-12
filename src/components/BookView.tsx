@@ -30,6 +30,7 @@ import {
   suggestedItemDate,
 } from '../utils/schedule';
 import { MathText } from './MathText';
+import { getLessonDidactics } from '../data/lessonDidactics';
 
 interface BookViewProps {
   state: SemesterState;
@@ -742,6 +743,38 @@ export const BookView: React.FC<BookViewProps> = ({
                       )}
                     </div>
                   )}
+
+                  {/* إغناء محتوى الدرس: معطيات ديدكتيكية من التوجيهات التربوية */}
+                  {(() => {
+                    const did = getLessonDidactics(curriculum.level.key, chapter.id);
+                    if (!did) return null;
+                    const groups: Array<[string, string[]]> = [
+                      ['المكتسبات القبلية', did.prerequisites],
+                      ['توجيهات تربوية خاصة بالدرس', did.orientations],
+                      ['الامتدادات', did.extensions],
+                      ['الصعوبات المتوقعة', did.difficulties],
+                      ['سبل المعالجة والدعم', did.remediation],
+                    ];
+                    return (
+                      <details className="px-4 sm:px-5 py-2.5 bg-amber-50/40 border-b border-slate-200 group">
+                        <summary className="cursor-pointer text-xs font-bold text-amber-900 select-none">
+                          المعطيات الديدكتيكية للدرس (التوجيهات التربوية) — تُدرج تلقائيا في بطاقة التحضير
+                        </summary>
+                        <div className="grid gap-3 md:grid-cols-2 mt-2.5">
+                          {groups.map(([title, list]) => (
+                            <div key={title}>
+                              <div className="text-xs font-bold text-slate-800 mb-1">{title}</div>
+                              <ul className="list-disc list-inside text-xs text-slate-700 space-y-0.5">
+                                {list.map((t, i) => (
+                                  <li key={i}><MathText text={t} /></li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    );
+                  })()}
 
                   {/* Lesson Matrix Table */}
                   <div className="overflow-x-auto">

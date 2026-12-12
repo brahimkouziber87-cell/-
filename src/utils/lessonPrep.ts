@@ -7,6 +7,7 @@ import type {
   LessonPrepSheetData,
   SemesterState,
 } from '../types';
+import { formatDidacticList, getLessonDidactics } from '../data/lessonDidactics';
 import { formatDateFR, getLogEntry, isoDate } from './schedule';
 import { texifyInlineMath, texifyMathAware, wrapFrenchWithMath } from './texHelpers';
 
@@ -111,14 +112,18 @@ export function generateLessonPrepSheet(
       ? curriculum.chapters[resolvedIdx + 1]
       : null;
 
+  // معطيات ديدكتيكية خاصة بالدرس (عربية) — تحل محل الصيغ العامة عند توفرها
+  const didactics = langVariant === 'biof' ? null : getLessonDidactics(curriculum.level.key, chapter.id);
+
   // Prerequisites
   const diagSummary = curriculum.level.diagnosticItems
     .slice(3, 5)
     .map((d) => (langVariant === 'biof' ? d.fr : d.ar))
     .join(' · ');
 
-  const prerequisites =
-    langVariant === 'biof'
+  const prerequisites = didactics
+    ? formatDidacticList(didactics.prerequisites)
+    : langVariant === 'biof'
       ? [
           prevChapter ? `Notions du chapitre précédent : ${prevChapter.fr}.` : '',
           diagSummary || 'Calcul algébrique, équations/inéquations et fonctions de référence.',
@@ -133,8 +138,9 @@ export function generateLessonPrepSheet(
           .join(' ');
 
   // Extensions
-  const extensions =
-    langVariant === 'biof'
+  const extensions = didactics
+    ? formatDidacticList(didactics.extensions)
+    : langVariant === 'biof'
       ? nextChapter
         ? `Préparation directe au chapitre « ${nextChapter.fr} », aux problèmes de synthèse et aux disciplines scientifiques (Physique / SVT).`
         : 'Réinvestissement dans les problèmes de synthèse, le Baccalauréat National et les sciences physiques.'
@@ -225,13 +231,15 @@ export function generateLessonPrepSheet(
     ? scopedItems.reduce((acc, it) => acc + it.hours, 0)
     : chapter.h;
 
-  const orientations =
-    langVariant === 'biof'
+  const orientations = didactics
+    ? formatDidacticList(didactics.orientations)
+    : langVariant === 'biof'
       ? `Respecter la progression officielle (${curriculum.level.nameFR}). Privilégier les situations d'approche avant l'institutionnalisation, veiller à la rigueur rédactionnelle et intégrer l'outil informatique (GeoGebra) lorsque pertinent.`
       : `احترام التوجيهات التربوية لمادة الرياضيات بالتعليم الثانوي التأهيلي (${curriculum.level.name})، الانطلاق من وضعيات بنائية دالة، إكساب المتعلمين دقة الصياغة والبرهان الرياضي، والانتقال المتدرج من البسيط نحو التوليف${hasTice ? ' مع إدماج تكنولوجيا المعلومات (GeoGebra)' : ''}.`;
 
-  const difficultiesRemediation =
-    langVariant === 'biof'
+  const difficultiesRemediation = didactics
+    ? `الصعوبات المحتملة:\n${formatDidacticList(didactics.difficulties)}\nسبل المعالجة:\n${formatDidacticList(didactics.remediation)}`
+    : langVariant === 'biof'
       ? '• Difficultés probables : erreurs de calcul algébrique, confusion dans les conditions d’application des théorèmes, mauvaise lecture graphique.\n• Remédiation : proposer des contre-exemples ciblés, expliciter les hypothèses avant toute application et guider par des schémas.'
       : '• الصعوبات المحتملة: أخطاء في الحساب الجبري والتعميل، خلط في شروط تطبيق المبرهنات، وصعوبة التأويل الهندسي/المبياني.\n• سبل المعالجة: اعتماد أمثلة مضادة لتصحيح التمثلات، إبراز الشروط اللازمة قبل التطبيق، وتبسيط المفاهيم عبر التمثيل المبياني والتمارين الموجهة.';
 
@@ -277,6 +285,14 @@ export function generateLessonPrepSheet(
 
 function escTex(s: string): string {
   return texifyMathAware(s);
+}
+
+/** يحافظ على أسطر النقط (•) داخل خلايا الجدول والفقرات في LaTeX */
+function escTexLines(s: string): string {
+  return s
+    .split('\n')
+    .map((line) => escTex(line))
+    .join(' \\newline ');
 }
 
 export function buildLessonPrepTex(
@@ -353,14 +369,14 @@ export function buildLessonPrepTex(
     `\\textbf{الأستاذ:} ${escTex(c.prof)} & \\textbf{المادة والمستوى:} الرياضيات --- ${escTex(lv.name)} \\\\ \\hline`,
     `\\textbf{عنوان الدرس:} ${sheetTitle} & \\textbf{رقم الجذاذة:} ${escTex(sheet.sheetNumber)} \\quad | \\quad \\textbf{التاريخ:} \\LR{${escTex(formatDateFR(sheet.prepDate))}} \\\\ \\hline`,
     `\\textbf{الغلاف الرسمي:} ${escTex(sheet.durationLabel)} (مجموع المقاطع: ${totalMins} د) & \\textbf{الوسائط الديداكتيكية:} ${isBiof ? wrapFrenchWithMath(sheet.tools) : escTex(sheet.tools)} \\\\ \\hline`,
-    `\\textbf{المكتسبات القبلية:} ${isBiof ? wrapFrenchWithMath(sheet.prerequisites) : escTex(sheet.prerequisites)} & \\textbf{الامتدادات:} ${isBiof ? wrapFrenchWithMath(sheet.extensions) : escTex(sheet.extensions)} \\\\ \\hline`,
+    `\\textbf{المكتسبات القبلية:} ${isBiof ? wrapFrenchWithMath(sheet.prerequisites) : escTexLines(sheet.prerequisites)} & \\textbf{الامتدادات:} ${isBiof ? wrapFrenchWithMath(sheet.extensions) : escTexLines(sheet.extensions)} \\\\ \\hline`,
     r`\end{tabular}`,
     r`\vspace{6pt}`,
     `\n\\textbf{\\textcolor{tealhead}{القدرات المنتظرة:}}`,
     r`\begin{itemize}`,
     capsItems,
     r`\end{itemize}`,
-    `\\textbf{\\textcolor{tealhead}{التوجيهات التربوية:}} ${isBiof ? wrapFrenchWithMath(sheet.orientations) : escTex(sheet.orientations)}`,
+    `\\textbf{\\textcolor{tealhead}{التوجيهات التربوية:}} ${isBiof ? wrapFrenchWithMath(sheet.orientations) : escTexLines(sheet.orientations)}`,
     r`\vspace{6pt}`,
     r`\begin{longtable}{|p{0.16\textwidth}|p{0.28\textwidth}|p{0.26\textwidth}|p{0.08\textwidth}|p{0.16\textwidth}|}`,
     r`\hline`,
@@ -369,7 +385,7 @@ export function buildLessonPrepTex(
     phasesRows,
     r`\end{longtable}`,
     r`\vspace{6pt}`,
-    `\\textbf{\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة:}} \\\\ ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTex(sheet.difficultiesRemediation)}`,
+    `\\textbf{\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة:}} \\\\ ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTexLines(sheet.difficultiesRemediation)}`,
     r`\vspace{4pt}`,
     `\\textbf{\\textcolor{tealhead}{التمارين والواجبات المنزلية:}} \\\\ ${escTex(sheet.exercisesHomework)}`,
     r`\vspace{12pt}`,

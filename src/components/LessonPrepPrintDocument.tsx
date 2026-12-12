@@ -104,11 +104,11 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
             </td>
           </tr>
           <tr>
-            <td className="border border-slate-400 p-1.5 align-top">
-              <strong>المكتسبات القبلية:</strong> {sheet.prerequisites}
+            <td className="border border-slate-400 p-1.5 align-top whitespace-pre-line">
+              <strong>المكتسبات القبلية:</strong> <MathText text={sheet.prerequisites} />
             </td>
-            <td className="border border-slate-400 p-1.5 align-top">
-              <strong>الامتدادات:</strong> {sheet.extensions}
+            <td className="border border-slate-400 p-1.5 align-top whitespace-pre-line">
+              <strong>الامتدادات:</strong> <MathText text={sheet.extensions} />
             </td>
           </tr>
           <tr>
@@ -142,7 +142,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
           <div className="font-bold text-teal-950 mb-1">
             التوجيهات التربوية والمنهجية:
           </div>
-          <div className="leading-relaxed whitespace-pre-line">{sheet.orientations}</div>
+          <div className="leading-relaxed whitespace-pre-line"><MathText text={sheet.orientations} /></div>
         </div>
       </div>
 
