@@ -201,8 +201,9 @@ export function alignDsAfterChapters(lv: LevelCurriculum): LevelCurriculum {
 
 export const CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
   Object.entries(RAW_CURRICULA).map(([k, raw]) => {
-    const aligned = alignDsAfterChapters(raw);
-    const lv = LAST_DS_RULE_SEMESTERS.includes(raw.semester) ? applyLastDsRule(aligned) : aligned;
+    // مواضع الفروض المحروسة كما في التوزيع الدوري الرسمي (قد يقع فرض وسط درس).
+    // alignDsAfterChapters (نقل الفرض إلى ما بعد نهاية الدرس) متاحة لكنها غير مفعلة.
+    const lv = LAST_DS_RULE_SEMESTERS.includes(raw.semester) ? applyLastDsRule(raw) : raw;
     const norm = getTrackNorm(lv.trackCode);
     const dsList = lv.evals.filter((e) => e.type === 'DS');
     const dmList = lv.evals.filter((e) => e.type === 'DM');

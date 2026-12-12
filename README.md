@@ -30,7 +30,7 @@ npm run build
 | التثبيت والبناء | `npm install` يعمل دون `--legacy-peer-deps` (esbuild ^0.28)، وإضافة `react-is` التي يحتاجها recharts (كان البناء يفشل)، وحذف مكتبات AI Studio غير المستعملة (firebase، genai، express، dotenv، motion، tsx) وملفاتها | `package.json` |
 | ملف واحد دون إنترنت | `vite-plugin-singlefile`، وخطوط مدمجة (Amiri، IBM Plex Sans Arabic، وخطوط KaTeX بصيغة woff2)، وعامل pdf.js مدمج | `vite.config.ts`، `src/main.tsx`، `src/katex-woff2.css`، `src/utils/examImport.ts` |
 | الخصوصية | لا اسم أستاذ ولا مؤسسة في الإعدادات الافتراضية. رقم البطاقة الوطنية والهاتف والبريد لا تُطبع (الدفتر و LaTeX) إلا بتفعيل خيار في «السجلات الإدارية» | `storage.ts`، `AdminRecordsView.tsx`، `PrintDocument.tsx`، `latexExport.ts` |
-| موضع الفروض المحروسة | الفرض لا يُجرى قبل انتهاء آخر درس يغطيه (`alignDsAfterChapters`)؛ والفرض الأخير في الأسبوع الأخير بعد حصة مراجعة ودعم، وتصحيحه في أسبوع مضاف (`applyLastDsRule`، الأسدسان). كان في كل المستويات الـ18 فرض قبل نهاية درسه | `data/curricula.ts` |
+| موضع الفروض المحروسة | مواضع الفروض كما في التوزيع الدوري الرسمي، ولو وقع الفرض وسط درس (قاعدة نقله إلى ما بعد الدرس `alignDsAfterChapters` غير مفعلة)؛ والفرض الأخير في الأسبوع الأخير بعد حصة مراجعة ودعم، وتصحيحه في أسبوع مضاف (`applyLastDsRule`، الأسدسان) | `data/curricula.ts` |
 | الآداب والعلوم الإنسانية | TCLSH_S1 (5 دروس) و1BLSH_S1 (4 دروس) حسب التوزيع الدوري الرسمي | `data/curricula_lsh.ts` |
 | حساب التأخر | لا يتضخم التأخر بعد آخر ساعة مبرمجة (نهاية الأسدس) | `utils/schedule.ts` |
 | المراقبة المستمرة | المعدل الحسابي للفروض المحروسة وحدها (المذكرة 142-08)، مقصورا على فروض المستوى. حذف خيار وزن الأنشطة. الأرقام العشرية في جدول LaTeX لم تعد تنقلب (12.67 كانت تظهر 67.12) | `utils/schedule.ts`، `StudentsView.tsx`، `PrintDocument.tsx`، `latexExport.ts` |
