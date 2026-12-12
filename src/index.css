@@ -42,26 +42,80 @@
   font-family: "Amiri", "IBM Plex Sans Arabic", serif;
 }
 
+/* ورقة A4 حقيقية على الشاشة: 210×297 مم بالهوامش نفسها المستعملة في الطباعة
+   (9 مم أعلى وأسفل، 10 مم للجانب الحر، 22 مم لجانب التسفير). */
+.a4-preview-sheet {
+  --a4-w: 210mm;
+  --a4-h: 297mm;
+  --a4-pad-y: 9mm;
+  --a4-pad-free: 10mm;
+  --a4-pad-bind: 22mm;
+}
+
+.a4-preview-sheet.print-orient-landscape {
+  --a4-w: 297mm;
+  --a4-h: 210mm;
+}
+
 .a4-preview-sheet .print-page {
   position: relative;
+  box-sizing: border-box;
+  width: var(--a4-w);
+  min-height: var(--a4-h);
+  margin: 0 auto 10mm;
+  padding: var(--a4-pad-y) var(--a4-pad-free);
   background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  margin-bottom: 24px;
-  padding: 20px 22px;
-  box-shadow: 0 3px 14px -4px rgba(15, 23, 42, 0.12);
+  border: 1px solid #d5dde6;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 8px 24px -10px rgba(15, 23, 42, 0.22);
   scroll-margin-top: 76px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .a4-preview-sheet .print-page:last-child {
   margin-bottom: 0;
 }
 
-/* Visual Spiral-Binding Gutter Strip (Screen Preview Only — 22mm scaled) */
+/* رقم الورقة خارج حدودها (للتنقل فقط، لا يُطبع) */
+.a4-preview-sheet .print-page::after {
+  content: attr(data-sheet-label);
+  position: absolute;
+  top: 2mm;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 9px/1 "IBM Plex Sans Arabic", sans-serif;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+/* ورقة يتجاوز محتواها صفحة A4: ستُطبع على أكثر من صفحة */
+.a4-preview-sheet .print-page.sheet-overflow {
+  border-color: #f59e0b;
+  box-shadow:
+    0 0 0 2px rgba(245, 158, 11, 0.35),
+    0 8px 24px -10px rgba(15, 23, 42, 0.22);
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(var(--a4-h) - 1px),
+    #f59e0b calc(var(--a4-h) - 1px),
+    #f59e0b var(--a4-h),
+    transparent var(--a4-h)
+  );
+}
+
+.a4-preview-sheet .print-page.sheet-overflow::after {
+  content: attr(data-sheet-label) "  ·  تتجاوز صفحة A4 — ستُطبع على صفحتين";
+  color: #b45309;
+}
+
+/* شريط التسفير (للمعاينة فقط) */
 .a4-preview-sheet.print-bind-rtl-single .print-page,
 .a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd) {
-  padding: 20px 84px 22px 24px;
+  padding-right: var(--a4-pad-bind);
 }
 
 .a4-preview-sheet.print-bind-rtl-single .print-page::before,
@@ -71,17 +125,17 @@
   top: 0;
   bottom: 0;
   right: 0;
-  width: 64px;
+  width: 15mm;
   background-color: #f8fafc;
-  background-image: radial-gradient(circle at 22px 14px, #cbd5e1 4px, transparent 4.6px);
-  background-size: 64px 28px;
-  border-left: 1.5px dashed #94a3b8;
+  background-image: radial-gradient(circle at 6mm 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
+  background-size: 15mm 7.5mm;
+  border-left: 1px dashed #cbd5e1;
   pointer-events: none;
 }
 
 .a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even),
 .a4-preview-sheet.print-bind-ltr-single .print-page {
-  padding: 20px 24px 22px 84px;
+  padding-left: var(--a4-pad-bind);
 }
 
 .a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even)::before,
@@ -91,22 +145,39 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 64px;
+  width: 15mm;
   background-color: #f8fafc;
-  background-image: radial-gradient(circle at 42px 14px, #cbd5e1 4px, transparent 4.6px);
-  background-size: 64px 28px;
-  border-right: 1.5px dashed #94a3b8;
+  background-image: radial-gradient(circle at 9mm 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
+  background-size: 15mm 7.5mm;
+  border-right: 1px dashed #cbd5e1;
   pointer-events: none;
 }
 
-.a4-preview-sheet.print-bind-standard .print-page {
-  padding: 20px 22px;
+/* المحتوى يملأ الورقة والتذييل في أسفلها (شاشة وطباعة) */
+.print-sheet-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
 }
 
-/* Landscape Preview Frame Adjustment */
-.a4-preview-sheet.print-orient-landscape .print-cover-frame,
-.a4-preview-sheet.print-orient-landscape .print-divider-frame {
-  min-height: 175mm !important;
+.print-sheet-content {
+  flex: 1 1 auto;
+}
+
+.print-sheet-content:has(> .print-cover-frame),
+.print-sheet-content:has(> .print-divider-frame) {
+  display: flex;
+  flex-direction: column;
+}
+
+.print-sheet-content > .print-cover-frame,
+.print-sheet-content > .print-divider-frame {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+}
+
+.print-page-footer {
+  margin-top: 3mm;
 }
 
 .a4-zoom-75 {
@@ -395,7 +466,7 @@ table.print-layout-frame > tfoot > tr > td {
     background: #ffffff !important;
     color: #0f172a !important;
     font-family: "Amiri", "IBM Plex Sans Arabic", serif !important;
-    font-size: 10.5px !important;
+    font-size: 11px !important;
     line-height: 1.48 !important;
   }
 
@@ -449,6 +520,21 @@ table.print-layout-frame > tfoot > tr > td {
   .print-page {
     page-break-after: always;
     break-after: page;
+  }
+
+  /* عمود الورقة = ارتفاع A4 ناقص الفراغين العلوي والسفلي (9 مم لكل منهما)، مع هامش أمان 2 مم
+     حتى لا يدفع التقريب التذييلَ إلى صفحة بيضاء زائدة. */
+  #print-area .print-sheet-body {
+    min-height: 277mm;
+  }
+
+  #print-area.print-orient-landscape .print-sheet-body {
+    min-height: 190mm;
+  }
+
+  /* لا تُطبع علامات المعاينة */
+  .print-page::after {
+    content: none !important;
   }
 
   .print-page:last-child {
