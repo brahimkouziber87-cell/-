@@ -751,21 +751,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-slate-600">قاعدة احتساب المراقبة المستمرة:</label>
-            <select
-              value={state.config.activitiesWeight}
-              onChange={(e) =>
-                onUpdateState((prev) => ({
-                  ...prev,
-                  config: { ...prev.config, activitiesWeight: Number(e.target.value) },
-                }))
-              }
-              className="border border-slate-300 rounded px-2 py-1 bg-white font-mono-num text-xs"
-            >
-              <option value={0}>0% — 100% فروض محروسة فقط (المذكرة 142-08 الرسمية)</option>
-              <option value={15}>15% أنشطة مندمجة + 85% فروض محروسة</option>
-              <option value={25}>25% أنشطة مندمجة + 75% فروض محروسة</option>
-            </select>
+            <span className="text-slate-600">قاعدة احتساب المراقبة المستمرة:</span>
+            <span className="border border-slate-200 rounded px-2 py-1 bg-slate-50 text-xs text-slate-800">
+              المعدل الحسابي للفروض المحروسة وحدها (المذكرة 142-08)
+            </span>
           </div>
         </div>
 

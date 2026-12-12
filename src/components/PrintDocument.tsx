@@ -848,9 +848,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               <span className="font-bold text-teal-900">الضوابط التربوية الرسمية :</span>
               <span className="tabular-nums">
                 المعامل {lv.coefficient} · {lv.weeklyHours} س/أسبوع · {lv.dsCount ?? 3} فروض محروسة ({lv.dsDurationHours ?? 2}س) ·{' '}
-                {c.activitiesWeight === 0
-                  ? '100% فروض محروسة'
-                  : `${100 - c.activitiesWeight}% فروض + ${c.activitiesWeight}% أنشطة`}
+                100% فروض محروسة (معدل حسابي)
               </span>
             </div>
           )}
@@ -1073,7 +1071,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         const curLv = curCurriculum.level;
         const curEvalIds = curLv.evals.map((e) => e.id);
         const curShowAct =
-          curCfg.activitiesWeight > 0 ||
           curState.students.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
         const curRosterKeys = curShowAct ? [...curEvalIds, 'ACT'] : curEvalIds;
         const curSemAR = curLv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';

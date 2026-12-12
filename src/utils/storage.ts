@@ -101,6 +101,8 @@ export function normalizeState(raw: unknown, targetLevelKey: string): SemesterSt
     ...rawCfg,
     classes: Array.isArray(rawCfg.classes) && rawCfg.classes.length > 0 ? rawCfg.classes : def.config.classes,
     holidays: Array.isArray(rawCfg.holidays) ? rawCfg.holidays : def.config.holidays,
+    // المذكرة 142-08: المراقبة المستمرة = معدل الفروض المحروسة وحدها (لا وزن للأنشطة)
+    activitiesWeight: 0,
   };
 
   const rawDiag = (obj.diagnostic && typeof obj.diagnostic === 'object' ? obj.diagnostic : {}) as Partial<SemesterState['diagnostic']>;
