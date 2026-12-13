@@ -258,7 +258,11 @@ export function computeProgress(
 
   const sl = computeClassSlots(state, classId);
   const today = isoDate(new Date());
-  const elapsedUnits = sl.filter((s) => s.date < today).length;
+  // لا يُحتسب ما بعد آخر ساعة مبرمجة في التوزيع (وإلا تضخم «التأخر» بعد نهاية الأسدس)
+  const elapsedUnits = Math.min(
+    sl.filter((s) => s.date < today).length,
+    curriculum.units.length
+  );
   const nextItem =
     curriculum.items.find((it) => !isItemCompleted(getLogEntry(state, classId, it.id))) || null;
 
@@ -357,46 +361,34 @@ export function computeEvalStats(
   return st ? { ...st, source } : null;
 }
 
+/** معرّفات الفروض المحروسة من قائمة فروض المستوى (DS1، DS2 [، DS3]). */
+function dsIdsFrom(evalIds?: string[]): ((k: string) => boolean) {
+  const own = (evalIds || []).filter((k) => /^DS\d+$/.test(k));
+  if (own.length) {
+    const allowed = new Set(own);
+    return (k) => allowed.has(k);
+  }
+  return (k) => /^DS\d+$/.test(k);
+}
+
 /**
- * Computes individual continuous assessment average (Note 142-08):
- * DS average carries (100 - activitiesWeight)%, integrated activities (DM + ACT) carry activitiesWeight%.
- * If activitiesWeight is 0 or no DM/ACT grades exist, uses DS average (or available grades).
+ * معدل المراقبة المستمرة للتلميذ = المعدل الحسابي لنقط الفروض المحروسة وحدها (المذكرة 142-08).
+ * نقط الفروض المنزلية والأنشطة (ACT) تُسجَّل للتتبع ولا تدخل في الحساب.
+ * evalIds: فروض المستوى؛ تُتجاهل نقطة أي فرض غير مبرمج (مثلا DS3 مستوردة في مستوى بفرضين).
+ * المعامل الثاني محفوظ للتوافق مع النسخ السابقة ولا أثر له.
  */
 export function computeStudentCCAverage(
   student: StudentRecord,
-  activitiesWeightPct: number,
+  _activitiesWeightPct?: number,
   evalIds?: string[]
 ): number | null {
-  const dsKeys = evalIds
-    ? evalIds.filter((k) => k.startsWith('DS'))
-    : ['DS1', 'DS2', 'DS3', 'DS4'];
-  const dmKeys = evalIds
-    ? evalIds.filter((k) => k.startsWith('DM'))
-    : ['DM1', 'DM2', 'DM3', 'DM4'];
-
-  const dsGrades = dsKeys
+  const isDs = dsIdsFrom(evalIds);
+  const dsGrades = Object.keys(student.grades)
+    .filter(isDs)
     .map((k) => student.grades[k])
     .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
-
-  const actGrades = [...dmKeys, 'ACT']
-    .map((k) => student.grades[k])
-    .filter((v): v is number => typeof v === 'number' && !Number.isNaN(v));
-
-  if (!dsGrades.length && !actGrades.length) return null;
-
-  const dsAvg = dsGrades.length
-    ? dsGrades.reduce((a, b) => a + b, 0) / dsGrades.length
-    : null;
-  const actAvg = actGrades.length
-    ? actGrades.reduce((a, b) => a + b, 0) / actGrades.length
-    : null;
-
-  const wAct = Math.max(0, Math.min(50, activitiesWeightPct)) / 100;
-  if (dsAvg !== null && actAvg !== null && wAct > 0) {
-    return dsAvg * (1 - wAct) + actAvg * wAct;
-  }
-  if (dsAvg !== null) return dsAvg;
-  return actAvg;
+  if (!dsGrades.length) return null;
+  return dsGrades.reduce((a, b) => a + b, 0) / dsGrades.length;
 }
 
 export function computeClassCCAverage(
@@ -404,39 +396,21 @@ export function computeClassCCAverage(
   classId: string,
   evalIds?: string[]
 ): number | null {
-  const clsStudents = state.students.filter((s) => s.classId === classId);
-  const avgs = clsStudents
-    .map((st) => computeStudentCCAverage(st, state.config.activitiesWeight, evalIds))
+  const avgs = state.students
+    .filter((s) => s.classId === classId)
+    .map((st) => computeStudentCCAverage(st, 0, evalIds))
     .filter((v): v is number => v !== null);
-
   if (avgs.length > 0) {
     return avgs.reduce((a, b) => a + b, 0) / avgs.length;
   }
-
-  const dsKeys = evalIds
-    ? evalIds.filter((k) => k.startsWith('DS'))
-    : ['DS1', 'DS2', 'DS3', 'DS4'];
-  const dmKeys = evalIds
-    ? evalIds.filter((k) => k.startsWith('DM'))
-    : ['DM1', 'DM2', 'DM3', 'DM4'];
-
-  // Fallback to DS/DM pasted averages
-  const dsMoys = dsKeys
+  // في غياب لائحة التلاميذ: معدل معدلات الفروض المحروسة الملصقة
+  const dsKeys = (evalIds || []).filter((k) => /^DS\d+$/.test(k));
+  const keys = dsKeys.length ? dsKeys : ['DS1', 'DS2', 'DS3'];
+  const dsMoys = keys
     .map((id) => computeEvalStats(state, classId, id)?.moy)
     .filter((v): v is number => typeof v === 'number');
   if (!dsMoys.length) return null;
-
-  const dmMoys = dmKeys
-    .map((id) => computeEvalStats(state, classId, id)?.moy)
-    .filter((v): v is number => typeof v === 'number');
-
-  const dsAvg = dsMoys.reduce((a, b) => a + b, 0) / dsMoys.length;
-  const wAct = Math.max(0, Math.min(50, state.config.activitiesWeight)) / 100;
-  if (dmMoys.length && wAct > 0) {
-    const dmAvg = dmMoys.reduce((a, b) => a + b, 0) / dmMoys.length;
-    return dsAvg * (1 - wAct) + dmAvg * wAct;
-  }
-  return dsAvg;
+  return dsMoys.reduce((a, b) => a + b, 0) / dsMoys.length;
 }
 
 /**

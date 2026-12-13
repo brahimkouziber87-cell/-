@@ -5,6 +5,12 @@ import {
   getDefaultSlots,
   type DetectedClassSession,
 } from './schedule';
+import {
+  hydratePaperPages,
+  isPaperStoreReady,
+  persistPaperPages,
+  stripPaperPages,
+} from './paperStore';
 
 const STORAGE_PREFIX = 'cdt-math-v2:';
 const ACTIVE_LEVEL_KEY = 'cdt-math-v2:active-level';
@@ -33,18 +39,18 @@ export function createDefaultState(levelKey: string): SemesterState {
   const isS2 = cur.semester === 2;
 
   const baseConfig: AppConfig = {
-    prof: 'ذ. إبراهيم قزيبر',
-    profFR: 'Pr. Brahim KOUZIBER',
-    lycee: 'الثانوية التأهيلية محمد الفقيه الركراكي',
-    lyceeFR: 'Lycée Qualifiant Mohammed Elfaqih Erragragui',
-    academie: 'جهة طنجة - تطوان - الحسيمة',
-    direction: 'المديرية الإقليمية : طنجة - أصيلة',
-    directionFR: 'Direction Provinciale : Tanger-Assilah',
+    prof: '',
+    profFR: '',
+    lycee: '',
+    lyceeFR: '',
+    academie: '',
+    direction: '',
+    directionFR: '',
     annee: '2026 / 2027',
     ppr: '',
     cin: '',
     grade: 'أستاذ التعليم الثانوي التأهيلي',
-    centreFormation: 'المركز الجهوي لمهن التربية والتكوين طنجة',
+    centreFormation: '',
     dateNomination: '',
     phone: '',
     email: '',
@@ -101,6 +107,8 @@ export function normalizeState(raw: unknown, targetLevelKey: string): SemesterSt
     ...rawCfg,
     classes: Array.isArray(rawCfg.classes) && rawCfg.classes.length > 0 ? rawCfg.classes : def.config.classes,
     holidays: Array.isArray(rawCfg.holidays) ? rawCfg.holidays : def.config.holidays,
+    // المذكرة 142-08: المراقبة المستمرة = معدل الفروض المحروسة وحدها (لا وزن للأنشطة)
+    activitiesWeight: 0,
   };
 
   const rawDiag = (obj.diagnostic && typeof obj.diagnostic === 'object' ? obj.diagnostic : {}) as Partial<SemesterState['diagnostic']>;
@@ -147,6 +155,7 @@ const SHARED_PROFILE_FIELDS: Array<keyof AppConfig> = [
   'phone',
   'email',
   'scheduleSystem',
+  'printPersonalData',
   'customLogo',
 ];
 
@@ -154,7 +163,7 @@ export function loadSemesterState(levelKey: string): SemesterState {
   try {
     const saved = localStorage.getItem(STORAGE_PREFIX + levelKey);
     if (saved) {
-      return normalizeState(JSON.parse(saved), levelKey);
+      return hydratePaperPages(normalizeState(JSON.parse(saved), levelKey), levelKey);
     }
     // Check legacy v1 localStorage key if present
     const cur = CURRICULA[levelKey];
@@ -216,7 +225,11 @@ export function loadSemesterState(levelKey: string): SemesterState {
 
 export function saveSemesterState(state: SemesterState): boolean {
   try {
-    localStorage.setItem(STORAGE_PREFIX + state.levelKey, JSON.stringify(state));
+    // صفحات أوراق الفروض تُحفظ في IndexedDB (paperStore) ولا تُثقل localStorage
+    localStorage.setItem(
+      STORAGE_PREFIX + state.levelKey,
+      JSON.stringify(stripPaperPages(state, state.levelKey))
+    );
     return true;
   } catch {
     return false;
@@ -651,12 +664,19 @@ export function syncClassStudentsToLevel(
   };
 }
 
-export function exportAllLevelsArchive(): string {
+/**
+ * أرشيف JSON لكل المستويات. includePapers: إدراج صفحات أوراق الفروض (من IndexedDB) حتى تكون النسخة
+ * الاحتياطية كاملة؛ نسخة الأمان الداخلية لا تحتاجها لأن الصفحات لا تُحذف من IndexedDB.
+ */
+export function exportAllLevelsArchive(includePapers = true): string {
   const archive: Record<string, SemesterState> = {};
   for (const key of Object.keys(CURRICULA)) {
     try {
       const raw = localStorage.getItem(STORAGE_PREFIX + key);
-      if (raw) archive[key] = JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        archive[key] = includePapers ? hydratePaperPages(parsed, key) : parsed;
+      }
     } catch {
       // ignore
     }
@@ -690,7 +710,7 @@ export function createSafetySnapshot(reason: string, activeLevelKey?: string): b
       timestamp: new Date().toISOString(),
       reason,
       levelKey: activeLevelKey || loadActiveLevelKey(),
-      archiveJson: exportAllLevelsArchive(),
+      archiveJson: exportAllLevelsArchive(false),
     };
     localStorage.setItem(SAFETY_SNAPSHOT_KEY, JSON.stringify(payload));
     return true;
@@ -740,7 +760,10 @@ export function restoreSafetySnapshot(currentLevelKey: string): SemesterState | 
     }
 
     if (levels[currentLevelKey]) {
-      return normalizeState(levels[currentLevelKey], currentLevelKey);
+      return hydratePaperPages(
+        normalizeState(levels[currentLevelKey], currentLevelKey),
+        currentLevelKey
+      );
     }
     return loadSemesterState(currentLevelKey);
   } catch {
@@ -757,4 +780,26 @@ export function mapLegacyLevelCode(code?: string): string | null {
     TCS: 'TCS_S1',
   };
   return legacyMap[code] || null;
+}
+
+/**
+ * ترحيل: الحالات المحفوظة بنسخ سابقة كانت تضم صفحات أوراق الفروض داخل localStorage.
+ * تُكتب الصفحات في IndexedDB أولا (مع انتظار اكتمال الكتابة)، ثم تُنزع من localStorage.
+ * يُستدعى مرة عند البدء.
+ */
+export async function migrateEmbeddedPaperPages(): Promise<number> {
+  if (!isPaperStoreReady()) return 0;
+  let migrated = 0;
+  for (const key of Object.keys(CURRICULA)) {
+    try {
+      const raw = localStorage.getItem(STORAGE_PREFIX + key);
+      if (!raw || !raw.includes('"pages":["data:')) continue;
+      const st = loadSemesterState(key);
+      if (!(await persistPaperPages(st, key))) continue;
+      if (saveSemesterState(st)) migrated++;
+    } catch {
+      // ignore
+    }
+  }
+  return migrated;
 }

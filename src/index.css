@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "katex/dist/katex.min.css";
+@import "./katex-woff2.css";
 
 @layer base {
   :root {

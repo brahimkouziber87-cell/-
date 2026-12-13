@@ -2,7 +2,5 @@
   "name": "دفتر النصوص التفاعلي — الرياضيات",
   "description": "منصة دفتر النصوص التفاعلي لأستاذ الرياضيات بالسلك الثانوي التأهيلي وفق التوجيهات التربوية والمذكرة 142-08 مع دعم مسار وتصدير LaTeX والطباعة الرسمية.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": []
 }

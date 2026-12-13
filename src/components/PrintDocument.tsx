@@ -1,3 +1,4 @@
+import appIcon from '../assets/app-icon.png';
 import React from 'react';
 import { getEventName, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState, StudentRecord } from '../types';
@@ -26,7 +27,7 @@ export type PrintColorTheme = 'official' | 'ink_saver';
 
 export type PrintDensity = 'normal' | 'compact';
 
-export const DEFAULT_APP_LOGO = '/assets/aistudio/app-icon-transparent_a89342e4.png';
+export const DEFAULT_APP_LOGO: string = appIcon;
 
 export function resolveInstitutionLogo(customLogo?: string): string | null {
   if (customLogo === 'NONE') return null;
@@ -847,9 +848,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               <span className="font-bold text-teal-900">الضوابط التربوية الرسمية :</span>
               <span className="tabular-nums">
                 المعامل {lv.coefficient} · {lv.weeklyHours} س/أسبوع · {lv.dsCount ?? 3} فروض محروسة ({lv.dsDurationHours ?? 2}س) ·{' '}
-                {c.activitiesWeight === 0
-                  ? '100% فروض محروسة'
-                  : `${100 - c.activitiesWeight}% فروض + ${c.activitiesWeight}% أنشطة`}
+                100% فروض محروسة (معدل حسابي)
               </span>
             </div>
           )}
@@ -955,7 +954,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               </td>
               <td className="border border-slate-400 p-1.5">
                 <strong>رقم ب.و.ت (CIN) :</strong>{' '}
-                <span className="ltr-inline font-mono-num">{c.cin || '..................'}</span>
+                <span className="ltr-inline font-mono-num">{(c.printPersonalData && c.cin) || '..................'}</span>
               </td>
             </tr>
             <tr>
@@ -972,11 +971,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             <tr>
               <td className="border border-slate-400 p-1.5">
                 <strong>الهاتف :</strong>{' '}
-                <span className="ltr-inline font-mono-num">{c.phone || '..................'}</span>
+                <span className="ltr-inline font-mono-num">{(c.printPersonalData && c.phone) || '..................'}</span>
               </td>
               <td className="border border-slate-400 p-1.5">
                 <strong>البريد الإلكتروني :</strong>{' '}
-                <span className="ltr-inline">{c.email || '..................'}</span>
+                <span className="ltr-inline">{(c.printPersonalData && c.email) || '..................'}</span>
               </td>
             </tr>
           </tbody>
@@ -1072,7 +1071,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         const curLv = curCurriculum.level;
         const curEvalIds = curLv.evals.map((e) => e.id);
         const curShowAct =
-          curCfg.activitiesWeight > 0 ||
           curState.students.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
         const curRosterKeys = curShowAct ? [...curEvalIds, 'ACT'] : curEvalIds;
         const curSemAR = curLv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';

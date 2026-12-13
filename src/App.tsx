@@ -87,6 +87,7 @@ import {
   savePrintOptions,
   saveSemesterState,
 } from './utils/storage';
+import { setPaperStoreErrorListener } from './utils/paperStore';
 
 type TabKey =
   | 'today'
@@ -318,6 +319,12 @@ export default function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // فشل آخر حفظ (localStorage ممتلئ أو ممنوع، أو تعذر كتابة أوراق الفروض في IndexedDB)
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    setPaperStoreErrorListener(() => setSaveFailed(true));
+    return () => setPaperStoreErrorListener(null);
+  }, []);
   const [lessonSheetToPrint, setLessonSheetToPrint] =
     useState<LessonPrepSheetData | null>(null);
   const [weeklyReportToPrint, setWeeklyReportToPrint] =
@@ -400,11 +407,8 @@ export default function App() {
             ? next
             : { ...next, levelKey: prev.levelKey };
         const saved = saveSemesterState(safeNext);
-        if (!saved) {
-          queueMicrotask(() =>
-            showToast('تعذر الحفظ التلقائي: مساحة التخزين ممتلئة — يُنصح بتصدير نسخة JSON احتياطية')
-          );
-        }
+        // تنبيه دائم (لا toast عابر) ما دام الحفظ متعذرا؛ يختفي عند أول حفظ ناجح
+        queueMicrotask(() => setSaveFailed(!saved));
         return safeNext;
       });
     },
@@ -455,9 +459,7 @@ export default function App() {
       const normalized = normalizeState(next, targetKey);
       saveActiveLevelKey(targetKey);
       const saved = saveSemesterState(normalized);
-      if (!saved) {
-        showToast('تعذر الحفظ الكامل في ذاكرة المتصفح — يُنصح بتصدير نسخة JSON احتياطية');
-      }
+      setSaveFailed(!saved);
       setState(normalized);
       setHiddenLevelKeys(loadHiddenLevelKeys());
       setSelectedAllLevelKeys(getSavedLevelKeys(targetKey));
@@ -793,7 +795,8 @@ export default function App() {
               <span aria-hidden="true">·</span>
               <span>
                 {curriculum.totalResourceHours} س موارد +{' '}
-                {curriculum.totalAllHours - curriculum.totalResourceHours} س تقويم
+                {curriculum.reviewHours > 0 && <>{curriculum.reviewHours} س مراجعة +{' '}</>}
+                {curriculum.totalAllHours - curriculum.totalResourceHours - curriculum.reviewHours} س تقويم
               </span>
               {curriculum.level.coefficient !== undefined && (
                 <>
@@ -832,6 +835,39 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          {saveFailed && (
+            <div
+              role="alert"
+              className="mx-4 sm:mx-6 mt-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 flex flex-wrap items-center gap-3"
+            >
+              <div className="flex-1 min-w-[16rem]">
+                <div className="font-bold">تنبيه: آخر التعديلات لم تُحفظ في المتصفح</div>
+                <div className="text-xs mt-0.5">
+                  قد تكون مساحة التخزين ممتلئة أو التخزين ممنوعا (تصفح خاص). ما تراه الآن سيضيع عند إغلاق الصفحة.
+                  صدّر نسخة احتياطية JSON فورا، ثم أعد المحاولة.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleSelectTab('data')}
+                className="px-3 py-1.5 rounded-md bg-red-700 text-white text-xs font-semibold hover:bg-red-800"
+              >
+                تصدير نسخة احتياطية
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = saveSemesterState(state);
+                  setSaveFailed(!ok);
+                  showToast(ok ? 'تم الحفظ بنجاح' : 'ما زال الحفظ متعذرا');
+                }}
+                className="px-3 py-1.5 rounded-md border border-red-400 text-red-800 text-xs font-semibold hover:bg-red-100"
+              >
+                إعادة محاولة الحفظ
+              </button>
+            </div>
+          )}
 
           {/* Main Active View */}
           <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">

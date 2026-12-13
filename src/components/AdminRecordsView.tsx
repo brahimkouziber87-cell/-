@@ -153,6 +153,20 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
           </button>
         </div>
 
+        <label className="mb-3 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={!!c.printPersonalData}
+            onChange={(e) =>
+              onUpdateState((prev) => ({
+                ...prev,
+                config: { ...prev.config, printPersonalData: e.target.checked },
+              }))
+            }
+          />
+          طباعة رقم البطاقة الوطنية والهاتف والبريد الإلكتروني في الدفتر (معطّل افتراضيا: تُترك نقط فارغة)
+        </label>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
           <div>
             <label className="block text-slate-600 mb-1">رقم التأجير (PPR)</label>

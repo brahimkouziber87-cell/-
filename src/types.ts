@@ -161,6 +161,8 @@ export interface EvalPaperAttachment {
   fileName: string;
   kind: 'image' | 'pdf' | 'text';
   pages: string[]; // Data URLs of imported/rendered exam pages (for PDF & images)
+  /** عدد الصفحات المحفوظة في IndexedDB (تُنزع من JSON في localStorage) */
+  storedPages?: number;
   textContent?: string; // Imported or pasted math/LaTeX/text content
   includeInPrint: boolean;
   importedAt: string;
@@ -240,6 +242,8 @@ export interface AppConfig extends ProfProfile {
   week1: string;
   classes: ClassConfig[];
   holidays: HolidayItem[];
+  /** طباعة رقم البطاقة الوطنية والهاتف والبريد في الدفتر (معطّل افتراضيا حماية للمعطيات الشخصية) */
+  printPersonalData?: boolean;
   activitiesWeight: number; // % of الأنشطة المندمجة (default 0% = 100% DS per Note 142-08)
 }
 

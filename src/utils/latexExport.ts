@@ -132,15 +132,16 @@ export function buildTexData(
   rn('ClasseA', picked[0]?.nom || ' ');
   rn('ClasseB', picked[1]?.nom || ' ');
 
-  // Professional Card
+  // Professional Card (CIN/tel/mail only when printPersonalData is enabled)
+  const showPersonal = !!c.printPersonalData;
   lines.push('', '% --- Fiche professionnelle ---');
   set('PROF:ppr', nf(tx(c.ppr)));
-  set('PROF:cin', nf(tx(c.cin)));
+  set('PROF:cin', showPersonal ? nf(tx(c.cin)) : '');
   set('PROF:grade', tx(c.grade));
   set('PROF:centre', tx(c.centreFormation));
   set('PROF:nom', formatDateFR(c.dateNomination));
-  set('PROF:tel', nf(tx(c.phone)));
-  set('PROF:mail', nf(tx(c.email)));
+  set('PROF:tel', showPersonal ? nf(tx(c.phone)) : '');
+  set('PROF:mail', showPersonal ? nf(tx(c.email)) : '');
 
   // Timetable & Structure
   lines.push('', '% --- Structure des classes et emploi du temps ---');
@@ -405,7 +406,6 @@ export function buildTexTemplate(
   const studentTable = (clsId: string, clsLabel: string) => {
     const list = state.students.filter((s) => s.classId === clsId);
     const includeAct =
-      state.config.activitiesWeight > 0 ||
       list.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
     const tableCols = includeAct ? [...evalIds, 'ACT'] : evalIds;
     const rows: string[] = [];
@@ -418,9 +418,15 @@ export function buildTexTemplate(
       const st = list[i];
       if (st) {
         const avg = computeStudentCCAverage(st, state.config.activitiesWeight, evalIds);
-        const cells = tableCols.map((id) => st.grades[id] ?? '').join(' & ');
+        // \textfrench يمنع انقلاب الأرقام العشرية في جدول عربي (12.67 كانت تظهر 67.12)
+        const cells = tableCols
+          .map((id) => {
+            const g = st.grades[id];
+            return typeof g === 'number' ? `\\textfrench{${g}}` : '';
+          })
+          .join(' & ');
         rows.push(
-          `\t\t\\rowcolor{white}${i + 1} & ${tx(st.fullName)} & \\LR{\\scriptsize ${tx(st.massarCode)}} & ${cells} & ${avg !== null ? avg.toFixed(2) : ''} \\\\ \\hline`
+          `\t\t\\rowcolor{white}${i + 1} & ${tx(st.fullName)} & \\LR{\\scriptsize ${tx(st.massarCode)}} & ${cells} & ${avg !== null ? `\\textfrench{\\textbf{${avg.toFixed(2)}}}` : ''} \\\\ \\hline`
         );
       } else {
         rows.push(`\t\t\\rowcolor{white}${i + 1} & & &${emptyCells}& \\\\ \\hline`);

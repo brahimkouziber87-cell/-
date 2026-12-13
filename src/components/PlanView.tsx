@@ -22,7 +22,9 @@ export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode 
             </h2>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
               {curriculum.level.weeks.length} أسبوعا × {curriculum.level.weeklyHours} س أسبوعيا ·{' '}
-              {curriculum.totalResourceHours} س لإرساء الموارد + {evalHours} س للتقويم ={' '}
+              {curriculum.totalResourceHours} س لإرساء الموارد +{' '}
+              {curriculum.reviewHours > 0 && <>{curriculum.reviewHours} س مراجعة ودعم +{' '}</>}
+              {evalHours - curriculum.reviewHours} س للتقويم ={' '}
               {curriculum.totalAllHours} س
             </p>
           </div>
