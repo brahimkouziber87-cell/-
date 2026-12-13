@@ -5,7 +5,8 @@
   :root {
     --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
     --font-serif: "Amiri", "Traditional Arabic", Georgia, serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    /* الأرقام: أرقام جدولية بالخط الرئيسي (خط أحادي المسافة غير مضمَّن كان يُعوَّض بـ Courier دون إنترنت) */
+    --font-mono: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   }
 
   body {
@@ -20,7 +21,8 @@
 
   .font-mono-num {
     font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: 0.01em;
   }
 }
 
@@ -61,6 +63,9 @@
   background: transparent;
   color: #0f172a;
   font-family: "Amiri", "IBM Plex Sans Arabic", serif;
+  /* نفس مقاس الخط وتباعد الأسطر في الطباعة: المعاينة تطابق الورق (وكشف تجاوز الصفحة يصبح دقيقا) */
+  font-size: 11px;
+  line-height: 1.48;
 }
 
 /* ورقة A4 حقيقية على الشاشة: 210×297 مم بالهوامش نفسها المستعملة في الطباعة
@@ -135,12 +140,12 @@
 
 /* شريط التسفير (للمعاينة فقط) */
 .a4-preview-sheet.print-bind-rtl-single .print-page,
-.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd) {
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd of .print-page) {
   padding-right: var(--a4-pad-bind);
 }
 
 .a4-preview-sheet.print-bind-rtl-single .print-page::before,
-.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd)::before {
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(odd of .print-page)::before {
   content: "";
   position: absolute;
   top: 0;
@@ -154,12 +159,12 @@
   pointer-events: none;
 }
 
-.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even),
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even of .print-page),
 .a4-preview-sheet.print-bind-ltr-single .print-page {
   padding-left: var(--a4-pad-bind);
 }
 
-.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even)::before,
+.a4-preview-sheet.print-bind-rtl-duplex .print-page:nth-child(even of .print-page)::before,
 .a4-preview-sheet.print-bind-ltr-single .print-page::before {
   content: "";
   position: absolute;
@@ -199,6 +204,120 @@
 
 .print-page-footer {
   margin-top: 3mm;
+}
+
+/* ==========================================================================
+   إطار الصفحة (بسيط / مزدوج) — نفس إطار تصدير LaTeX: خط خارجي أخضر داكن وخط داخلي ذهبي.
+   لا يُرسم على الغلاف والفواصل (لها إطارها) ولا على الصفحات البيضاء.
+   ========================================================================== */
+/* يُرسم بـ outline و border (لا بعناصر مطلقة الموضع) لأن جسم الورقة داخل خلية جدول عند الطباعة،
+   والعناصر المطلقة داخلها لا تُطبع في Chrome. الهامش السالب يُبقي المحتوى في مكانه. */
+.print-frame-single
+  .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
+  .print-sheet-body {
+  outline: 0.9pt solid #134e4a;
+  outline-offset: 3.2mm;
+  border-radius: 0.5mm;
+}
+
+/* المزدوج: خط ذهبي داخلي (box-shadow) وخط خارجي أخضر داكن (outline)؛ لا يأخذ أي مساحة من الصفحة */
+.print-frame-double
+  .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
+  .print-sheet-body {
+  outline: 1.3pt solid #134e4a;
+  outline-offset: 3.2mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  box-shadow:
+    0 0 0 2mm #ffffff,
+    0 0 0 calc(2mm + 0.6pt) #d97706;
+}
+
+.print-theme-ink-saver.print-frame-double .print-sheet-body {
+  box-shadow:
+    0 0 0 2mm #ffffff,
+    0 0 0 calc(2mm + 0.6pt) #475569 !important;
+}
+
+.print-theme-ink-saver .print-sheet-body {
+  outline-color: #0f172a !important;
+}
+
+/* الغلاف والفواصل: الإطار المزدوج نفسه (أخضر داكن + ذهبي) */
+.print-cover-frame,
+.print-divider-frame {
+  border: 1.3pt solid #134e4a !important;
+  border-radius: 1.5mm;
+  outline: 0.5pt solid #d97706;
+  outline-offset: -1.6mm;
+}
+
+.print-theme-ink-saver :is(.print-cover-frame, .print-divider-frame) {
+  border-color: #0f172a !important;
+  outline-color: #475569;
+}
+
+/* صفحة بيضاء مقصودة (ظهر الغلاف أو قبل فاصل): تُطبع بيضاء، وتُوسَم في المعاينة فقط */
+.print-blank-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 250mm;
+  font: 600 12px/1.4 "IBM Plex Sans Arabic", sans-serif;
+  color: #cbd5e1;
+}
+
+.a4-preview-sheet .print-blank-page {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 6mm,
+    rgba(148, 163, 184, 0.08) 6mm 12mm
+  );
+}
+
+/* ==========================================================================
+   معاينة الصفحات المتقابلة (كتاب مفتوح، تسليك عربي): الصفحة الفردية يسارا والزوجية يمينا،
+   والصفحة الأولى وحدها كما في الكتاب.
+   ========================================================================== */
+.a4-spread .a4-preview-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, var(--a4-w));
+  justify-content: center;
+  direction: rtl;
+  row-gap: 8mm;
+}
+
+.a4-spread .a4-preview-sheet > :not(.print-page) {
+  grid-column: 1 / -1;
+}
+
+.a4-spread .a4-preview-sheet .print-page {
+  margin: 0;
+}
+
+.a4-spread .a4-preview-sheet .print-page:nth-child(1 of .print-page) {
+  grid-column: 2;
+}
+
+.a4-spread .a4-preview-sheet .print-page:nth-child(even of .print-page) {
+  box-shadow:
+    inset -6px 0 10px -8px rgba(15, 23, 42, 0.35),
+    0 8px 24px -10px rgba(15, 23, 42, 0.22);
+}
+
+.a4-spread .a4-preview-sheet .print-page:nth-child(odd of .print-page) {
+  box-shadow:
+    inset 6px 0 10px -8px rgba(15, 23, 42, 0.35),
+    0 8px 24px -10px rgba(15, 23, 42, 0.22);
+}
+
+.a4-zoom-spread {
+  zoom: 0.5;
+}
+
+/* على الشاشات الضيقة: تمرير أفقي بدل قص الصفحتين */
+.a4-spread-scroll {
+  overflow-x: auto;
 }
 
 .a4-zoom-75 {
@@ -370,10 +489,12 @@
    Top & bottom @page margins are set to 0mm + margin boxes cleared so browsers
    NEVER print page URLs (https://...), dates, or titles at the bottom/top.
    Physical vertical margins (9mm) are supplied by table.print-layout-frame.
+   Side margins are 3.5mm smaller than the visible margins (10mm / 22mm binding):
+   .print-page adds the 3.5mm back as padding so the page frame is never clipped.
    ========================================================================== */
 @page {
   size: A4 portrait;
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 
   @top-left {
     content: none !important;
@@ -397,63 +518,63 @@
 
 @page book-rtl-single {
   size: A4 portrait;
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-rtl-duplex {
   size: A4 portrait;
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-rtl-duplex:first {
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-rtl-duplex:left {
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-rtl-duplex:right {
-  margin: 0mm 10mm 0mm 22mm;
+  margin: 0mm 6.5mm 0mm 18.5mm;
 }
 
 @page book-ltr-single {
   size: A4 portrait;
-  margin: 0mm 10mm 0mm 22mm;
+  margin: 0mm 6.5mm 0mm 18.5mm;
 }
 
 @page book-standard {
   size: A4 portrait;
-  margin: 0mm 10mm 0mm 10mm;
+  margin: 0mm 6.5mm 0mm 6.5mm;
 }
 
 /* A4 Landscape Book Variants (for Wide Multi-Class Tables & Rosters) */
 @page book-landscape-rtl {
   size: A4 landscape;
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-landscape-rtl-duplex {
   size: A4 landscape;
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-landscape-rtl-duplex:left {
-  margin: 0mm 22mm 0mm 10mm;
+  margin: 0mm 18.5mm 0mm 6.5mm;
 }
 
 @page book-landscape-rtl-duplex:right {
-  margin: 0mm 10mm 0mm 22mm;
+  margin: 0mm 6.5mm 0mm 18.5mm;
 }
 
 @page book-landscape-ltr {
   size: A4 landscape;
-  margin: 0mm 10mm 0mm 22mm;
+  margin: 0mm 6.5mm 0mm 18.5mm;
 }
 
 @page book-landscape-standard {
   size: A4 landscape;
-  margin: 0mm 10mm 0mm 10mm;
+  margin: 0mm 6.5mm 0mm 6.5mm;
 }
 
 #print-area {
@@ -538,9 +659,19 @@ table.print-layout-frame > tfoot > tr > td {
     min-height: 168mm !important;
   }
 
+  /* هوامش الصفحة الجانبية أصغر بـ 3.5 مم، تعوضها هذه الحشوة: يبقى المحتوى في مكانه (10 مم / 22 مم للتسليك)
+     ويقع إطار الصفحة داخل المساحة القابلة للطباعة (Chrome يقص ما يتجاوز إلى هوامش @page). */
   .print-page {
     page-break-after: always;
     break-after: page;
+    box-sizing: border-box;
+    padding-inline: 3.5mm;
+  }
+
+  /* الوثائق المطبوعة دون أوراق .print-page (التقرير الأسبوعي، الجذاذة): نفس التعويض */
+  #print-area:not(:has(.print-page)) {
+    box-sizing: border-box;
+    padding-inline: 3.5mm;
   }
 
   /* عمود الورقة = ارتفاع A4 ناقص الفراغين العلوي والسفلي (9 مم لكل منهما)، مع هامش أمان 2 مم
@@ -556,6 +687,10 @@ table.print-layout-frame > tfoot > tr > td {
   /* لا تُطبع علامات المعاينة */
   .print-page::after {
     content: none !important;
+  }
+
+  .print-blank-note {
+    visibility: hidden;
   }
 
   .print-page:last-child {

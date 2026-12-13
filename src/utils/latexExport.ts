@@ -1,4 +1,4 @@
-import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
+import { levelPeriodLabel, semesterLabel, type BuiltCurriculum } from '../data/curricula';
 import type { SemesterState } from '../types';
 import {
   computeClassCCAverage,
@@ -205,7 +205,8 @@ export function buildTexData(
   picked.forEach((cls, i) => {
     curriculum.level.weeks.forEach((_, wi) => {
       const rng = weekRangeLabel(state, cls.id, wi + 1);
-      if (rng !== '—') set(`W${wi + 1}:${pos[i]}`, rng.replace(' → ', ' -- '));
+      // الشرطة ملتصقة بالتاريخ الأول: سطران بدل ثلاثة في عمود التاريخ الضيق
+      if (rng !== '—') set(`W${wi + 1}:${pos[i]}`, rng.split(' → ').join('~-- '));
     });
   });
 
@@ -319,6 +320,8 @@ export function buildTexData(
 export interface TexExportLayoutOptions {
   bindingMode?: 'rtl_single' | 'rtl_duplex' | 'ltr_single' | 'standard';
   colorTheme?: 'official' | 'ink_saver';
+  /** إطار الصفحات الداخلية (نفس خيار الطباعة من المتصفح) */
+  pageFrame?: 'none' | 'single' | 'double';
 }
 
 /**
@@ -340,16 +343,27 @@ export function buildTexTemplate(
   const cols = getScheduleColumns(state);
   const bindingMode = layoutOptions.bindingMode || 'rtl_single';
   const isInkSaver = layoutOptions.colorTheme === 'ink_saver';
+  const isDuplex = bindingMode === 'rtl_duplex';
+  const pageFrame = layoutOptions.pageFrame ?? 'double';
+  // مواضع إطار الصفحة من حافة الورقة [يسار، يمين]: 5 مم من الحافة الحرة و17 مم من جهة التسليك (22 مم)
+  const frameSides = (side: 'odd' | 'even'): [string, string] => {
+    if (bindingMode === 'standard') return ['0.5cm', '0.5cm'];
+    if (bindingMode === 'ltr_single') return ['1.7cm', '0.5cm'];
+    if (isDuplex && side === 'even') return ['1.7cm', '0.5cm'];
+    return ['0.5cm', '1.7cm']; // الصفحة الفردية العربية تُسلَّك من اليمين
+  };
+  const [frameOddL, frameOddR] = frameSides('odd');
+  const [frameEvenL, frameEvenR] = frameSides('even');
   const docClassOpts =
     bindingMode === 'rtl_duplex' ? 'a4paper,10pt,twoside' : 'a4paper,10pt';
   const geometryOpts =
     bindingMode === 'rtl_duplex'
-      ? 'inner=2.2cm, outer=1cm, top=1.2cm, bottom=1.5cm, headheight=35pt, footskip=25pt'
+      ? 'inner=2.2cm, outer=1cm, top=1cm, bottom=0.9cm, includeheadfoot, headheight=16pt, headsep=4mm, footskip=7mm'
       : bindingMode === 'ltr_single'
-        ? 'left=2.2cm, right=1cm, top=1.2cm, bottom=1.5cm, headheight=35pt, footskip=25pt'
+        ? 'left=2.2cm, right=1cm, top=1cm, bottom=0.9cm, includeheadfoot, headheight=16pt, headsep=4mm, footskip=7mm'
         : bindingMode === 'standard'
-          ? 'left=1cm, right=1cm, top=1.2cm, bottom=1.5cm, headheight=35pt, footskip=25pt'
-          : 'left=1cm, right=2.2cm, top=1.2cm, bottom=1.5cm, headheight=35pt, footskip=25pt';
+          ? 'left=1cm, right=1cm, top=1cm, bottom=0.9cm, includeheadfoot, headheight=16pt, headsep=4mm, footskip=7mm'
+          : 'left=1cm, right=2.2cm, top=1cm, bottom=0.9cm, includeheadfoot, headheight=16pt, headsep=4mm, footskip=7mm';
   const coverShiftL = bindingMode === 'ltr_single' ? '2.0cm' : '0.7cm';
   const coverShiftR =
     bindingMode === 'rtl_single' || bindingMode === 'rtl_duplex' ? '-2.0cm' : '-0.7cm';
@@ -403,11 +417,17 @@ export function buildTexTemplate(
     )
     .join('\n');
 
-  const studentTable = (clsId: string, clsLabel: string) => {
+  const studentTable = (clsId: string, clsLabel: string, period: 1 | 2 | null = null) => {
     const list = state.students.filter((s) => s.classId === clsId);
     const includeAct =
       list.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
-    const tableCols = includeAct ? [...evalIds, 'ACT'] : evalIds;
+    // الدفتر السنوي: لائحة ومعدل لكل أسدس (المذكرة 142-08)، كما في الطباعة من المتصفح
+    const periodEvalIds = period
+      ? lv.evals.filter((e) => (e.semester ?? 1) === period).map((e) => e.id)
+      : evalIds;
+    const periodAR = period ? ` -- ${semesterLabel(period, 'ar')}` : '';
+    const periodFR = period ? ` -- ${semesterLabel(period, 'fr')}` : '';
+    const tableCols = includeAct ? [...periodEvalIds, 'ACT'] : periodEvalIds;
     const rows: string[] = [];
     const count = Math.max(list.length, 32);
     const colW = tableCols.length <= 4 ? '1.15cm' : tableCols.length <= 6 ? '0.92cm' : '0.8cm';
@@ -417,7 +437,7 @@ export function buildTexTemplate(
     for (let i = 0; i < count; i++) {
       const st = list[i];
       if (st) {
-        const avg = computeStudentCCAverage(st, state.config.activitiesWeight, evalIds);
+        const avg = computeStudentCCAverage(st, state.config.activitiesWeight, periodEvalIds);
         // \textfrench يمنع انقلاب الأرقام العشرية في جدول عربي (12.67 كانت تظهر 67.12)
         const cells = tableCols
           .map((id) => {
@@ -435,7 +455,7 @@ export function buildTexTemplate(
     const headerCells = tableCols
       .map((id) => (id === 'ACT' ? '\\textbf{\\scriptsize أنشطة}' : `\\textbf{\\LR{${id}}}`))
       .join(' & ');
-    return `\\BandeauSection{لائحة التلاميذ وتتبع نقط المراقبة المستمرة -- \\LR{${tx(clsLabel)}}}{Liste des élèves \\& notes -- ${tx(clsLabel)}}
+    return `\\BandeauSection{لائحة التلاميذ وتتبع نقط المراقبة المستمرة -- \\LR{${tx(clsLabel)}}${periodAR}}{Liste des élèves \\& notes -- ${tx(clsLabel)}${periodFR}}
 {\\footnotesize
 \\renewcommand{\\arraystretch}{1.18}%
 \\begin{longtable}{|>{\\centering\\arraybackslash}p{0.7cm}|p{${nameW}}|>{\\centering\\arraybackslash}p{2.1cm}|*{${tableCols.length}}{>{\\centering\\arraybackslash}p{${colW}}|}>{\\centering\\arraybackslash}p{1.3cm}|}
@@ -532,6 +552,11 @@ ${freeTex}
 \\usepackage[most]{tcolorbox}
 \\usepackage{tikz}
 \\usetikzlibrary{calc,positioning}
+\\usepackage[protrusion=true,expansion=false]{microtype}
+% فهرس PDF تفاعلي (علامات جانبية) وبيانات الوثيقة؛ يُحمَّل قبل polyglossia/bidi
+\\usepackage[unicode,hidelinks,pdfdisplaydoctitle]{hyperref}
+\\usepackage{bookmark}
+\\hypersetup{pdftitle={Cahier de textes -- Mathématiques -- ${tx(lv.nameFR)}}, pdfsubject={${tx(semFR)}}, pdfkeywords={cahier de textes, mathématiques}, pdfstartview=FitH${isDuplex ? ', pdfpagelayout=TwoPageRight' : ''}}
 \\usepackage{polyglossia}
 \\setdefaultlanguage[numerals=maghrib]{arabic}
 \\setotherlanguage{french}
@@ -585,12 +610,34 @@ ${
 \\renewcommand{\\headrule}{\\hbox to\\headwidth{\\color{navy}\\leaders\\hrule height \\headrulewidth\\hfill}}
 \\renewcommand{\\footrulewidth}{0.5pt}
 \\renewcommand{\\footrule}{\\hbox to\\headwidth{\\color{gold}\\leaders\\hrule height \\footrulewidth\\hfill}}
-\\fancyhead[R]{\\footnotesize\\bfseries\\textcolor{navy}{\\LyceeAR}}
+% على الوجهين: رقم الصفحة والسنة في الحافة الخارجية، والمؤسسة والأستاذ في جهة التسليك
+% (الصفحة الفردية تُسلَّك من اليمين والزوجية من اليسار)
+\\fancyhead[${isDuplex ? 'RO,LE' : 'R'}]{\\footnotesize\\bfseries\\textcolor{navy}{\\LyceeAR}}
 \\fancyhead[C]{\\footnotesize\\textcolor{tealaccent}{\\textbf{دفتر النصوص -- ${semAR}} \\LR{| Cahier de Textes (${semShort})}}}
-\\fancyhead[L]{\\footnotesize\\LR{\\textbf{\\AnneeScolaire}}}
-\\fancyfoot[R]{\\footnotesize\\ProfAR\\ \\LR{(\\ProfFR)}}
+\\fancyhead[${isDuplex ? 'LO,RE' : 'L'}]{\\footnotesize\\LR{\\textbf{\\AnneeScolaire}}}
+\\fancyfoot[${isDuplex ? 'RO,LE' : 'R'}]{\\footnotesize\\ProfAR\\ \\LR{(\\ProfFR)}}
 \\fancyfoot[C]{\\footnotesize\\textcolor{navy}{\\textbf{الرياضيات} \\LR{-- ${tx(lv.nameFR)}}}}
-\\fancyfoot[L]{\\footnotesize\\LR{\\textbf{\\thepage\\,/\\,\\pageref{LastPage}}}}
+\\fancyfoot[${isDuplex ? 'LO,RE' : 'L'}]{\\footnotesize\\LR{\\textbf{\\thepage\\,/\\,\\pageref{LastPage}}}}
+${
+  pageFrame === 'none'
+    ? ''
+    : `
+% إطار الصفحات الداخلية (مثل الطباعة من المتصفح): متناظر على الوجهين، ولا يُرسم على الغلاف ولا على الصفحات البيضاء
+\\newif\\ifSansCadre
+% #1 بُعد الإطار عن الحافة اليسرى، #2 عن اليمنى، #3 إزاحة نحو الداخل، #4 نمط الخط
+% (tikz بإحداثيات الصفحة: لا يتأثر بانعكاس الاتجاه العربي في bidi)
+\\newcommand{\\CadreRect}[4]{\\begin{tikzpicture}[remember picture, overlay]
+  \\draw[#4] ($(current page.south west)+(#1,0.55cm)+(#3,#3)$) rectangle ($(current page.north east)-(#2,0.55cm)-(#3,#3)$);
+\\end{tikzpicture}}
+\\newcommand{\\CadrePage}{%
+  \\ifSansCadre\\global\\SansCadrefalse\\else\\ifnum\\value{page}>1
+    \\ifodd\\value{page}\\def\\cadreL{${frameOddL}}\\def\\cadreR{${frameOddR}}\\else\\def\\cadreL{${frameEvenL}}\\def\\cadreR{${frameEvenR}}\\fi
+    \\CadreRect{\\cadreL}{\\cadreR}{0pt}{navy, line width=1.1pt, rounded corners=1mm}%
+    ${pageFrame === 'double' ? '\\CadreRect{\\cadreL}{\\cadreR}{1.1mm}{gold, line width=0.45pt, rounded corners=0.6mm}%' : ''}
+  \\fi\\fi}
+\\AddToHook{shipout/background}{\\put(0,0){\\CadrePage}}
+`
+}
 
 \\setlength{\\parindent}{0pt}
 \\setlength{\\tabcolsep}{4pt}
@@ -605,7 +652,7 @@ ${
 \\newlength{\\diagcolw}\\setlength{\\diagcolw}{\\dimexpr 0.5\\textwidth - 1.1cm - 3\\tabcolsep - 1.0pt\\relax}
 \\newlength{\\quartcolw}\\setlength{\\quartcolw}{\\dimexpr (\\textwidth - 8\\tabcolsep - 3.5pt)/4\\relax}
 \\newlength{\\brackw}\\setlength{\\brackw}{\\dimexpr (\\textwidth - 5.2cm - 18\\tabcolsep - 6.0pt)/7\\relax}
-\\newlength{\\semdatew}\\setlength{\\semdatew}{\\dimexpr (\\textwidth - 13.4cm - 14\\tabcolsep - 5.0pt)/2\\relax}
+\\newlength{\\semdatew}\\setlength{\\semdatew}{\\dimexpr (\\textwidth - 12.6cm - 14\\tabcolsep - 5.0pt)/2\\relax}
 \\newlength{\\lessonmainw}\\setlength{\\lessonmainw}{\\dimexpr \\textwidth - 7.3cm - 8\\tabcolsep - 3.5pt\\relax}
 
 \\newcommand{\\SetCC}[2]{\\expandafter\\gdef\\csname cc@#1\\endcsname{#2}}
@@ -619,8 +666,11 @@ ${
 \\newcommand{\\pointilles}{{\\color{linegray}\\dotfill}}
 \\newcommand{\\badge}[1]{\\tikz[baseline=(X.base)]{\\node[fill=tagbg,draw=tealaccent!70,rounded corners=1.5pt,inner xsep=3.2pt,inner ysep=1.2pt,font=\\scriptsize\\bfseries\\color{tealaccent}] (X) {#1};}}
 
-\\newcommand{\\BandeauSection}[2]{\\begin{tcolorbox}[enhanced, colback=navy, colframe=navy, arc=1.5mm, left=3mm, right=3mm, top=1.6mm, bottom=1.6mm, boxrule=0pt, borderline south={1.5pt}{0pt}{gold}, after skip=2.5mm]\\color{white}\\textbf{\\large #1} \\hfill \\LR{\\textbf{\\normalsize #2}}\\end{tcolorbox}}
-\\newcommand{\\BandeauLecon}[5]{\\begin{tcolorbox}[enhanced, colback=navy, colframe=navy, arc=2mm, left=3mm, right=3mm, top=1.8mm, bottom=1.8mm, boxrule=0pt, borderline south={1.8pt}{0pt}{gold}, after skip=1.5mm]\\color{white}\\textbf{\\large الدرس #1 : #2} \\hfill \\LR{\\textbf{\\normalsize Chapitre #1 : #3}}\\\\[1mm]{\\footnotesize\\color{gold!25!white} ${semAR} \\quad|\\quad الأسابيع : #4 \\quad|\\quad الغلاف الزمني الرسمي : #5}\\end{tcolorbox}}
+% علامة في فهرس PDF الجانبي لكل قسم (بالفرنسية: تُعرض سليمة في كل قارئات PDF)
+\\newcounter{signet}
+\\newcommand{\\Signet}[1]{\\stepcounter{signet}\\pdfbookmark[1]{#1}{signet.\\arabic{signet}}}
+\\newcommand{\\BandeauSection}[2]{\\Signet{#2}\\begin{tcolorbox}[enhanced, colback=navy, colframe=navy, arc=1.5mm, left=3mm, right=3mm, top=1.6mm, bottom=1.6mm, boxrule=0pt, borderline south={1.5pt}{0pt}{gold}, after skip=2.5mm]\\color{white}\\textbf{\\large #1} \\hfill \\LR{\\textbf{\\normalsize #2}}\\end{tcolorbox}}
+\\newcommand{\\BandeauLecon}[5]{\\Signet{Chapitre #1 : #3}\\begin{tcolorbox}[enhanced, colback=navy, colframe=navy, arc=2mm, left=3mm, right=3mm, top=1.8mm, bottom=1.8mm, boxrule=0pt, borderline south={1.8pt}{0pt}{gold}, after skip=1.5mm]\\color{white}\\textbf{\\large الدرس #1 : #2} \\hfill \\LR{\\textbf{\\normalsize Chapitre #1 : #3}}\\\\[1mm]{\\footnotesize\\color{gold!25!white} ${semAR} \\quad|\\quad الأسابيع : #4 \\quad|\\quad الغلاف الزمني الرسمي : #5}\\end{tcolorbox}}
 \\newcommand{\\SousTitreCours}[2]{\\rowcolor{softbg}\\multicolumn{4}{|>{\\columncolor{softbg}}p{\\dimexpr \\textwidth - 2\\tabcolsep - 1.4pt\\relax}|}{\\textbf{\\textcolor{navy}{\\small $\\blacktriangleleft$ #1}} \\hfill \\LR{\\textbf{\\textcolor{tealaccent}{\\footnotesize #2}}}}\\\\ \\hline}
 
 \\newcommand{\\LigneCours}[4]{\\rowcolor{white}\\xdef\\curkey{#1}\\ifcsname cc@\\curkey:A\\endcsname\\chkok\\else\\ifcsname cc@\\curkey:B\\endcsname\\chkok\\else\\chk\\fi\\fi\\ \\badge{#2}\\ {\\small\\color{black} #3}\\newline\\hspace*{5mm}\\LR{\\footnotesize\\color{black!75}#4} & \\ifcsname cc@\\curkey:N\\endcsname{\\scriptsize\\csname cc@\\curkey:N\\endcsname}\\else\\pointilles\\newline\\pointilles\\fi & \\LR{\\scriptsize\\CC{\\curkey:A}} & \\LR{\\scriptsize\\CC{\\curkey:B}} \\\\ \\hline}
@@ -674,6 +724,7 @@ ${
 ${inlineData ? buildTexData(state, curriculum, selectedClassIds) : '\\InputIfFileExists{donnees_cahier.tex}{}{}'}
 
 \\begin{document}
+\\pdfbookmark[0]{Cahier de textes -- ${tx(lv.nameFR)}}{couverture}
 \\thispagestyle{empty}
 \\begin{tikzpicture}[remember picture, overlay]
   \\draw[navy, line width=2.2pt] ([shift={(${coverShiftL},-0.7cm)}]current page.north west) rectangle ([shift={(${coverShiftR},0.7cm)}]current page.south east);
@@ -698,7 +749,13 @@ ${inlineData ? buildTexData(state, curriculum, selectedClassIds) : '\\InputIfFil
     \\textbf{\\textcolor{navy}{الأقسام المسندة :}} \\LR{\\textbf{\\large \\textcolor{tealaccent}{\\ClasseA} -- \\textcolor{tealaccent}{\\ClasseB}}}
   \\end{tcolorbox}
 \\end{center}
-\\newpage
+\\newpage${
+  isDuplex
+    ? `
+% ظهر الغلاف أبيض: تبدأ الوثائق على وجه (صفحة فردية) في الطباعة على الوجهين
+\\null\\thispagestyle{empty}${pageFrame === 'none' ? '' : '\\global\\SansCadretrue'}\\newpage`
+    : ''
+}
 
 \\BandeauSection{البطاقة المهنية وجدول الحصص}{Fiche Professionnelle \\& Emploi du Temps}
 \\renewcommand{\\arraystretch}{1.4}
@@ -721,7 +778,7 @@ ${['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'ا
 \\vfill\\BlocSignatures\\newpage
 
 \\BandeauSection{التوزيع الدوري الأسبوعي (${semAR})}{Répartition hebdomadaire (${semShort})}
-\\begin{longtable}{|>{\\centering\\arraybackslash}p{1.1cm}|>{\\raggedleft\\arraybackslash}p{5.5cm}|>{\\centering\\arraybackslash}p{1.2cm}|>{\\centering\\arraybackslash}p{2.4cm}|>{\\centering\\arraybackslash}p{2.4cm}|>{\\centering\\arraybackslash}p{\\semdatew}|>{\\centering\\arraybackslash}p{\\semdatew}|}\\hline
+\\begin{longtable}{|>{\\centering\\arraybackslash}p{1.1cm}|>{\\raggedleft\\arraybackslash}p{4.7cm}|>{\\centering\\arraybackslash}p{1.2cm}|>{\\centering\\arraybackslash}p{2.4cm}|>{\\centering\\arraybackslash}p{2.4cm}|>{\\centering\\arraybackslash}p{\\semdatew}|>{\\centering\\arraybackslash}p{\\semdatew}|}\\hline
 \\rowcolor{navy}\\textcolor{white}{\\scriptsize الأسبوع} & \\textcolor{white}{\\scriptsize المضمون} & \\textcolor{white}{\\scriptsize س} & \\textcolor{white}{\\scriptsize المنزلي} & \\textcolor{white}{\\scriptsize المحروس} & \\textcolor{white}{\\LR{\\scriptsize\\ClasseA}} & \\textcolor{white}{\\LR{\\scriptsize\\ClasseB}} \\\\* \\hline
 ${weekRows}
 \\end{longtable}
@@ -738,7 +795,9 @@ ${diagRows}
 
 ${lessonsAndEvals}
 
-${picked.map((cls) => studentTable(cls.id, cls.nom)).join('\n')}
+${(lv.annual ? ([1, 2] as const) : ([null] as const))
+  .flatMap((period) => picked.map((cls) => studentTable(cls.id, cls.nom, period)))
+  .join('\n')}
 
 \\BandeauSection{سجل الاجتماعات واللقاءات التربوية والرخص}{Registre des réunions \\& absences}
 \\begin{longtable}{|>{\\centering\\arraybackslash}p{0.8cm}|>{\\centering\\arraybackslash}p{2.4cm}|>{\\raggedleft\\arraybackslash}p{4cm}|>{\\raggedleft\\arraybackslash}p{\\dimexpr\\textwidth-10cm-10\\tabcolsep-2.4pt\\relax}|>{\\centering\\arraybackslash}p{2.8cm}|}\\hline
