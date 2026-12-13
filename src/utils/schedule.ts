@@ -235,7 +235,214 @@ export function formatHoursLabel(h: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(Number(rounded.toFixed(2)));
 }
 
-export function getLoggedItemHours(item: IndexedItem, log: LessonLogEntry): number {
+/**
+ * مدد الحصص الرسمية للقسم في تاريخ معين (مرتبة زمنياً).
+ */
+export function getOfficialClassDateSlotDurations(
+  state: SemesterState,
+  classId: string,
+  dateStr?: string
+): number[] {
+  const cls = state.config.classes.find((c) => c.id === classId);
+  if (!cls || !cls.slots.length || !dateStr) return [];
+  const dayIndex = parseIsoDate(dateStr).getDay();
+  return cls.slots
+    .filter((s) => Number(s.d) === dayIndex)
+    .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h))
+    .map((s) => Math.max(1, Number(s.dur) || 1));
+}
+
+/**
+ * المدة الرسمية لحصة القسم في تاريخ معين (مجموع مدد الحصص المبرمجة في جدول الحصص لذلك اليوم).
+ */
+export function getOfficialClassDateHours(
+  state: SemesterState,
+  classId: string,
+  dateStr?: string
+): number | null {
+  const durations = getOfficialClassDateSlotDurations(state, classId, dateStr);
+  if (!durations.length) return null;
+  return durations.reduce((acc, d) => acc + d, 0);
+}
+
+/**
+ * يجد أقرب تاريخ لحصة مبرمجة في يوم أسبوعي معين انطلاقاً من أسبوع التاريخ المرجعي.
+ */
+export function findDateForClassSlot(
+  state: SemesterState,
+  classId: string,
+  slotWeekday: number,
+  referenceDateStr: string
+): string {
+  const mon = mondayOf(referenceDateStr);
+  const targetOffset = (Number(slotWeekday) + 6) % 7;
+  const candidate = new Date(mon);
+  candidate.setDate(candidate.getDate() + targetOffset);
+  const candidateIso = isoDate(candidate);
+  const lostDates = new Set(
+    state.freeSessions
+      .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
+      .map((fs) => fs.date)
+  );
+  if (!isHoliday(state, candidateIso) && !lostDates.has(candidateIso)) {
+    return candidateIso;
+  }
+  for (let weekShift = 1; weekShift <= 4; weekShift++) {
+    const next = new Date(candidate);
+    next.setDate(next.getDate() + weekShift * 7);
+    const nextIso = isoDate(next);
+    if (!isHoliday(state, nextIso) && !lostDates.has(nextIso)) return nextIso;
+  }
+  return candidateIso;
+}
+
+/**
+ * المدة الرسمية الاعتيادية لحصة القسم انطلاقا من جدوله الأسبوعي (الأكثر تكرارا، وعند التساوي الأكبر مدة).
+ */
+export function getOfficialClassDefaultSessionHours(
+  state: SemesterState,
+  classId: string
+): number | null {
+  const cls = state.config.classes.find((c) => c.id === classId);
+  if (!cls || !cls.slots.length) return null;
+  const counts = new Map<number, number>();
+  cls.slots.forEach((s) => {
+    const dur = Math.max(1, Number(s.dur) || 1);
+    counts.set(dur, (counts.get(dur) || 0) + 1);
+  });
+  let bestDur = Math.max(1, Number(cls.slots[0].dur) || 1);
+  let bestCount = -1;
+  counts.forEach((cnt, dur) => {
+    if (cnt > bestCount || (cnt === bestCount && dur > bestDur)) {
+      bestCount = cnt;
+      bestDur = dur;
+    }
+  });
+  return bestDur;
+}
+
+/**
+ * صياغة مدة الحصة الرسمية باللغة العربية بدقة بدون فواصل عشرية (ساعة واحدة / ساعتان / 3 ساعات...).
+ */
+export function formatSessionDurationAR(hours: number): string {
+  if (!Number.isFinite(hours) || hours <= 0) return 'ساعة واحدة';
+  const whole =
+    Math.abs(hours - Math.round(hours)) < 0.05
+      ? Math.round(hours)
+      : Math.round(hours * 100) / 100;
+  if (whole === 1) return 'ساعة واحدة';
+  if (whole === 2) return 'ساعتان';
+  if (Number.isInteger(whole) && whole >= 3 && whole <= 10) return `${whole} ساعات`;
+  return `${whole} س`;
+}
+
+/**
+ * مدة الحصة الظاهرة تحت تاريخ الإنجاز في دفتر النصوص:
+ * تعكس المدة الفعلية/الرسمية الكاملة للحصة (مثلاً ساعتان أو ساعة واحدة) بدل تجزئتها بفواصل بين فقرات الحصة الواحدة.
+ */
+export function getSessionDisplayHours(
+  item: IndexedItem,
+  log: LessonLogEntry,
+  state?: SemesterState,
+  classId?: string,
+  siblingItems?: IndexedItem[]
+): number {
+  if (
+    typeof log.sessionHours === 'number' &&
+    Number.isFinite(log.sessionHours) &&
+    log.sessionHours > 0
+  ) {
+    return Math.abs(log.sessionHours - Math.round(log.sessionHours)) < 0.05
+      ? Math.round(log.sessionHours)
+      : Math.round(log.sessionHours * 100) / 100;
+  }
+
+  if (state && classId && log.date) {
+    const slotDurations = getOfficialClassDateSlotDurations(state, classId, log.date);
+    const sameDateItems =
+      siblingItems && siblingItems.length > 0
+        ? siblingItems.filter(
+            (other) => getLogEntry(state, classId, other.id).date === log.date
+          )
+        : [item];
+
+    if (slotDurations.length === 1) {
+      const officialDur = slotDurations[0];
+      if (
+        sameDateItems.length <= 1 &&
+        typeof log.actualHours === 'number' &&
+        Number.isInteger(log.actualHours) &&
+        log.actualHours >= 1
+      ) {
+        return log.actualHours;
+      }
+      return officialDur;
+    }
+
+    if (slotDurations.length > 1) {
+      if (
+        typeof log.actualHours === 'number' &&
+        Number.isInteger(log.actualHours) &&
+        slotDurations.includes(log.actualHours)
+      ) {
+        return log.actualHours;
+      }
+      const explicitSum = sameDateItems.reduce((acc, other) => {
+        const oLog = getLogEntry(state, classId, other.id);
+        return typeof oLog.actualHours === 'number' && oLog.actualHours > 0
+          ? acc + oLog.actualHours
+          : acc;
+      }, 0);
+      if (explicitSum > 0) {
+        const matchedSlot = slotDurations.find((d) => Math.abs(explicitSum - d) < 0.08);
+        if (matchedSlot) return matchedSlot;
+      }
+      return slotDurations.reduce((acc, d) => acc + d, 0);
+    }
+
+    // تاريخ غير مدرج في أيام الجدول الرسمي (حصة تعويض / استدراك)
+    if (
+      typeof log.actualHours === 'number' &&
+      Number.isInteger(log.actualHours) &&
+      log.actualHours >= 1
+    ) {
+      return log.actualHours;
+    }
+    const explicitSum = sameDateItems.reduce((acc, other) => {
+      const oLog = getLogEntry(state, classId, other.id);
+      return typeof oLog.actualHours === 'number' && oLog.actualHours > 0
+        ? acc + oLog.actualHours
+        : acc;
+    }, 0);
+    if (
+      explicitSum >= 1 &&
+      Math.abs(explicitSum - Math.round(explicitSum)) < 0.08
+    ) {
+      return Math.round(explicitSum);
+    }
+
+    const defHours = getOfficialClassDefaultSessionHours(state, classId);
+    if (defHours !== null && defHours > 0) return defHours;
+  }
+
+  if (
+    typeof log.actualHours === 'number' &&
+    Number.isInteger(log.actualHours) &&
+    log.actualHours >= 1
+  ) {
+    return log.actualHours;
+  }
+
+  return Math.max(1, Math.round(item.hours || 1));
+}
+
+export function getLoggedItemHours(
+  item: IndexedItem,
+  log: LessonLogEntry,
+  state?: SemesterState,
+  classId?: string,
+  siblingItems?: IndexedItem[]
+): number {
   if (
     typeof log.actualHours === 'number' &&
     Number.isFinite(log.actualHours) &&
@@ -243,9 +450,164 @@ export function getLoggedItemHours(item: IndexedItem, log: LessonLogEntry): numb
   ) {
     return log.actualHours;
   }
+
+  if (state && classId && log.date) {
+    const slotHours =
+      getOfficialClassDateHours(state, classId, log.date) ??
+      getOfficialClassDefaultSessionHours(state, classId);
+
+    if (slotHours !== null && slotHours > 0) {
+      if (siblingItems && siblingItems.length > 0) {
+        const sameDateItems = siblingItems.filter(
+          (other) => getLogEntry(state, classId, other.id).date === log.date
+        );
+        let explicitOnDate = 0;
+        const unexplicitItems: IndexedItem[] = [];
+        sameDateItems.forEach((other) => {
+          const oLog = getLogEntry(state, classId, other.id);
+          if (
+            typeof oLog.actualHours === 'number' &&
+            Number.isFinite(oLog.actualHours) &&
+            oLog.actualHours > 0
+          ) {
+            explicitOnDate += oLog.actualHours;
+          } else {
+            unexplicitItems.push(other);
+          }
+        });
+
+        const myIdx = unexplicitItems.findIndex((other) => other.id === item.id);
+        if (myIdx >= 0) {
+          const freeOnDate = state.freeSessions
+            .filter(
+              (fs) =>
+                fs.classId === classId &&
+                fs.date === log.date &&
+                fs.kind !== 'تغيب / تعليق'
+            )
+            .reduce((acc, fs) => acc + (Number(fs.duration) || 0), 0);
+          const available = slotHours - explicitOnDate - freeOnDate;
+          const targetPool = available > 0.24 ? available : slotHours;
+          const minShare = targetPool / unexplicitItems.length >= 0.25 ? 0.25 : 0.05;
+          const weights = unexplicitItems.map((other) => {
+            const oLog = getLogEntry(state, classId, other.id);
+            return oLog.status === 'in_progress'
+              ? Math.max(0.25, other.hours * 0.5)
+              : Math.max(0.25, other.hours);
+          });
+          const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
+          let allocatedBeforeMe = 0;
+          for (let k = 0; k < unexplicitItems.length - 1; k++) {
+            const share = Math.max(
+              minShare,
+              Math.round(((targetPool * weights[k]) / totalWeight) * 100) / 100
+            );
+            if (k === myIdx) return share;
+            allocatedBeforeMe += share;
+          }
+          return Math.max(
+            minShare,
+            Math.round((targetPool - allocatedBeforeMe) * 100) / 100
+          );
+        }
+      }
+      return slotHours;
+    }
+  }
+
   return log.status === 'in_progress'
     ? Math.max(0.25, Number((item.hours * 0.5).toFixed(2)))
     : item.hours;
+}
+
+/**
+ * يحصي مفاتيح العناصر المسجلة التي تحمل قيمة actualHours يدوية تخالف المدة الرسمية ليوم الحصة في جدول القسم.
+ */
+export function findMismatchedSessionHourKeys(
+  state: SemesterState,
+  curriculum: BuiltCurriculum
+): string[] {
+  const mismatchedKeys: string[] = [];
+
+  state.config.classes.forEach((cls) => {
+    const byDate = new Map<string, IndexedItem[]>();
+    curriculum.items.forEach((it) => {
+      const log = getLogEntry(state, cls.id, it.id);
+      if (log.date) {
+        const list = byDate.get(log.date) || [];
+        list.push(it);
+        byDate.set(log.date, list);
+      }
+    });
+
+    byDate.forEach((itemsOnDate, dateStr) => {
+      const officialHours =
+        getOfficialClassDateHours(state, cls.id, dateStr) ??
+        getOfficialClassDefaultSessionHours(state, cls.id);
+      if (officialHours === null || officialHours <= 0) return;
+
+      const explicitItems = itemsOnDate.filter((it) => {
+        const log = getLogEntry(state, cls.id, it.id);
+        return (
+          typeof log.actualHours === 'number' &&
+          Number.isFinite(log.actualHours) &&
+          log.actualHours > 0
+        );
+      });
+      if (!explicitItems.length) return;
+
+      const slotDurations = getOfficialClassDateSlotDurations(state, cls.id, dateStr);
+      const validSlotTargets = new Set<number>();
+      if (slotDurations.length > 0) {
+        let sums = [0];
+        slotDurations.forEach((d) => {
+          sums = [...sums, ...sums.map((x) => x + d)];
+        });
+        sums.filter((x) => x > 0).forEach((x) => validSlotTargets.add(x));
+      } else {
+        const defH = getOfficialClassDefaultSessionHours(state, cls.id);
+        if (defH !== null && defH > 0) validSlotTargets.add(defH);
+      }
+      if (!validSlotTargets.size) return;
+
+      const freeOnDate = state.freeSessions
+        .filter(
+          (fs) =>
+            fs.classId === cls.id &&
+            fs.date === dateStr &&
+            fs.kind !== 'تغيب / تعليق'
+        )
+        .reduce((acc, fs) => acc + (Number(fs.duration) || 0), 0);
+      const recordedTotal = itemsOnDate.reduce(
+        (acc, it) =>
+          acc +
+          getLoggedItemHours(
+            it,
+            getLogEntry(state, cls.id, it.id),
+            state,
+            cls.id,
+            curriculum.items
+          ),
+        0
+      );
+
+      const matchesAnyOfficialTarget = Array.from(validSlotTargets).some((target) => {
+        const expected = Math.max(0.25, target - freeOnDate);
+        return (
+          Math.abs(recordedTotal - expected) <= 0.05 ||
+          Math.abs(recordedTotal - target) <= 0.05
+        );
+      });
+
+      if (!matchesAnyOfficialTarget) {
+        explicitItems.forEach((it) => {
+          mismatchedKeys.push(`${cls.id}|${it.id}`);
+        });
+      }
+    });
+  });
+
+  return mismatchedKeys;
 }
 
 export interface ClassProgress {
@@ -273,11 +635,27 @@ export function computeProgress(
   );
   const hours =
     doneItems.reduce(
-      (acc, it) => acc + getLoggedItemHours(it, getLogEntry(state, classId, it.id)),
+      (acc, it) =>
+        acc +
+        getLoggedItemHours(
+          it,
+          getLogEntry(state, classId, it.id),
+          state,
+          classId,
+          curriculum.items
+        ),
       0
     ) +
     inProgressItems.reduce(
-      (acc, it) => acc + getLoggedItemHours(it, getLogEntry(state, classId, it.id)),
+      (acc, it) =>
+        acc +
+        getLoggedItemHours(
+          it,
+          getLogEntry(state, classId, it.id),
+          state,
+          classId,
+          curriculum.items
+        ),
       0
     );
 

@@ -12,8 +12,12 @@ import {
   DAYS_AR,
   formatDateFR,
   formatHoursLabel,
+  formatSessionDurationAR,
   getLogEntry,
   getLoggedItemHours,
+  getOfficialClassDateHours,
+  getOfficialClassDefaultSessionHours,
+  getSessionDisplayHours,
   isoDate,
   parseIsoDate,
 } from './schedule';
@@ -33,6 +37,7 @@ export interface WeeklyLessonActivity {
   item: IndexedItem;
   status: LogStatus;
   hours: number;
+  sessionHours: number;
   isActualHours: boolean;
   note: string;
   homework: string;
@@ -169,9 +174,11 @@ export function buildWeeklyReportSummary(
       const ch = curriculum.chapterMap[item.ch];
       const sec = ch?.sections[item.secIdx];
       const hasActual =
-        typeof log.actualHours === 'number' &&
-        Number.isFinite(log.actualHours) &&
-        log.actualHours > 0;
+        (typeof log.actualHours === 'number' &&
+          Number.isFinite(log.actualHours) &&
+          log.actualHours > 0) ||
+        getOfficialClassDateHours(state, cls.id, log.date) !== null ||
+        getOfficialClassDefaultSessionHours(state, cls.id) !== null;
       classEntries.push({
         kind: 'lesson',
         date: log.date!,
@@ -186,7 +193,8 @@ export function buildWeeklyReportSummary(
         sectionTitleFR: sec?.fr || '',
         item,
         status: log.status === 'in_progress' ? 'in_progress' : 'done',
-        hours: getLoggedItemHours(item, log),
+        hours: getLoggedItemHours(item, log, state, cls.id, curriculum.items),
+        sessionHours: getSessionDisplayHours(item, log, state, cls.id, curriculum.items),
         isActualHours: hasActual,
         note: log.note?.trim() || '',
         homework: log.homework?.trim() || '',
@@ -381,7 +389,7 @@ export function buildWeeklyReportPlainText(
                 : `${cleanMathForPlainText(e.item.ar)} (${cleanMathForPlainText(e.item.fr)})`;
           const statusTag = e.status === 'in_progress' ? ' [قيد الإنجاز]' : '';
           lines.push(
-            `   - [الدرس ${e.chapterNumber}: ${e.chapterTitleAR}] (${e.item.badge} · ${formatHoursLabel(e.hours)} س) ${itemTitle}${statusTag}`
+            `   - [الدرس ${e.chapterNumber}: ${e.chapterTitleAR}] (${e.item.badge} · ${formatSessionDurationAR(e.sessionHours)}) ${itemTitle}${statusTag}`
           );
           if (e.note) lines.push(`     تمارين القسم: ${e.note}`);
           if (e.homework) lines.push(`     الواجب المنزلي: ${e.homework}`);

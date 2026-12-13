@@ -141,6 +141,10 @@ function sanitizeLog(v: Record<string, unknown>): LessonLogEntry {
     const h = num(v.actualHours, NaN, 0, 12);
     if (Number.isFinite(h)) e.actualHours = h;
   }
+  if (v.sessionHours !== undefined) {
+    const sh = num(v.sessionHours, NaN, 0, 12);
+    if (Number.isFinite(sh) && sh > 0) e.sessionHours = sh;
+  }
   const note = optStr(v.note);
   if (note !== undefined) e.note = note;
   const hw = optStr(v.homework);

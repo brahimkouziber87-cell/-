@@ -153,7 +153,9 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
       state.config.classes.forEach((cls) => {
         const doneH = ch.items.reduce((a, it) => {
           const log = getLogEntry(state, cls.id, it.id);
-          return log.date || isItemCompleted(log) ? a + getLoggedItemHours(it, log) : a;
+          return log.date || isItemCompleted(log)
+            ? a + getLoggedItemHours(it, log, state, cls.id, curriculum.items)
+            : a;
         }, 0);
         row[cls.nom] = Number(doneH.toFixed(2));
       });

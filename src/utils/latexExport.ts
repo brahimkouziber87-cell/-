@@ -8,8 +8,10 @@ import {
   DAYS_AR,
   formatDateFR,
   formatHoursLabel,
+  formatSessionDurationAR,
   getLogEntry,
   getLoggedItemHours,
+  getSessionDisplayHours,
   getSharedEvalMeta,
   isItemCompleted,
   weekRangeLabel,
@@ -276,10 +278,12 @@ export function buildTexData(
     picked.forEach((cls, i) => {
       const log = getLogEntry(state, cls.id, it.id);
       if (log.date) {
-        const hrs = formatHoursLabel(getLoggedItemHours(it, log));
+        const hrsText = formatSessionDurationAR(
+          getSessionDisplayHours(it, log, state, cls.id, curriculum.items)
+        );
         const statusTag = log.status === 'in_progress' ? ' (ج)' : '';
         set(`${it.id}:${pos[i]}`, formatDateFR(log.date));
-        set(`${it.id}:${pos[i]}:s`, `${hrs} س${statusTag}`);
+        set(`${it.id}:${pos[i]}:s`, `${hrsText}${statusTag}`);
       }
     });
     const notes = picked
@@ -308,7 +312,9 @@ export function buildTexData(
       const totalChHours =
         ch.items.reduce((acc, it) => {
           const log = getLogEntry(state, cls.id, it.id);
-          return log.date ? acc + getLoggedItemHours(it, log) : acc;
+          return log.date
+            ? acc + getLoggedItemHours(it, log, state, cls.id, curriculum.items)
+            : acc;
         }, 0) +
         chFree
           .filter((fs) => fs.classId === cls.id && fs.kind !== 'تغيب / تعليق')
@@ -386,7 +392,9 @@ export function buildTexData(
     curriculum.chapters.forEach((ch) => {
       const h = ch.items.reduce((a, it) => {
         const log = getLogEntry(state, cls.id, it.id);
-        return log.date ? a + getLoggedItemHours(it, log) : a;
+        return log.date
+          ? a + getLoggedItemHours(it, log, state, cls.id, curriculum.items)
+          : a;
       }, 0);
       if (h > 0) {
         const chPct = ch.h > 0 ? Math.min(100, Math.round((100 * h) / ch.h)) : 0;
@@ -1618,12 +1626,93 @@ ${rows.join('\n')}
         const secs = ch.sections
           .map((s, sIdx) => {
             const secItems = ch.items.filter((it) => it.secIdx === sIdx);
+            const getClassTexKey = (
+              it: (typeof secItems)[number],
+              cls?: (typeof picked)[number]
+            ): string | null => {
+              if (!cls) return null;
+              const log = getLogEntry(state, cls.id, it.id);
+              if (!log.date) return null;
+              const dur = getSessionDisplayHours(
+                it,
+                log,
+                state,
+                cls.id,
+                curriculum.items
+              );
+              return `${log.date}|${dur}`;
+            };
+
+            const clsA = picked[0];
+            const clsB = !isSingleClass ? picked[1] : undefined;
+
             const itemsTex = secItems
-              .map((it) =>
-                isSingleClass
-                  ? `\t\\LigneCoursUn{${it.id}}{${tx(it.badge)}}{${texifyMath(it.ar)}}{${texifyMath(it.fr)}}`
-                  : `\t\\LigneCours{${it.id}}{${tx(it.badge)}}{${texifyMath(it.ar)}}{${texifyMath(it.fr)}}`
-              )
+              .map((it, itemIdx) => {
+                const keyA = getClassTexKey(it, clsA);
+                const keyB = getClassTexKey(it, clsB);
+                const nextKeyA =
+                  itemIdx < secItems.length - 1
+                    ? getClassTexKey(secItems[itemIdx + 1], clsA)
+                    : null;
+                const nextKeyB =
+                  itemIdx < secItems.length - 1
+                    ? getClassTexKey(secItems[itemIdx + 1], clsB)
+                    : null;
+
+                const mergeDownA = keyA !== null && nextKeyA === keyA;
+                const mergeDownB = keyB !== null && nextKeyB === keyB;
+
+                const formatDateCol = (
+                  colKey: string | null,
+                  colPos: 'A' | 'B',
+                  mergeDown: boolean
+                ): string => {
+                  if (!colKey) {
+                    return `\\LR{\\scriptsize\\CC{${it.id}:${colPos}}}\\ifcsname cc@\\CCPrefix ${it.id}:${colPos}:s\\endcsname\\\\{\\scriptsize\\textcolor{navy}{\\textbf{\\CC{${it.id}:${colPos}:s}}}}\\fi`;
+                  }
+                  if (mergeDown) {
+                    return ' ';
+                  }
+                  const targetCls = colPos === 'A' ? clsA : clsB;
+                  let runLen = 1;
+                  for (let p = itemIdx - 1; p >= 0; p--) {
+                    if (getClassTexKey(secItems[p], targetCls) !== colKey) break;
+                    runLen++;
+                  }
+                  const singleContent = `\\LR{\\scriptsize\\CC{${it.id}:${colPos}}}\\ifcsname cc@\\CCPrefix ${it.id}:${colPos}:s\\endcsname\\\\{\\scriptsize\\textcolor{navy}{\\textbf{\\CC{${it.id}:${colPos}:s}}}}\\fi`;
+                  if (runLen <= 1) return singleContent;
+                  return `\\multirow{-${runLen}}{*}{\\makecell[c]{\\LR{\\scriptsize\\CC{${it.id}:${colPos}}}\\\\{\\scriptsize\\textcolor{navy}{\\textbf{\\CC{${it.id}:${colPos}:s}}}}}}`;
+                };
+
+                const hasMergeOnSep = mergeDownA || mergeDownB;
+                if (!hasMergeOnSep && secItems.every((_, j) => {
+                  const ka = getClassTexKey(secItems[j], clsA);
+                  const nka = j < secItems.length - 1 ? getClassTexKey(secItems[j + 1], clsA) : null;
+                  const kb = getClassTexKey(secItems[j], clsB);
+                  const nkb = j < secItems.length - 1 ? getClassTexKey(secItems[j + 1], clsB) : null;
+                  return !(ka && nka === ka) && !(kb && nkb === kb);
+                })) {
+                  return isSingleClass
+                    ? `\t\\LigneCoursUn{${it.id}}{${tx(it.badge)}}{${texifyMath(it.ar)}}{${texifyMath(it.fr)}}`
+                    : `\t\\LigneCours{${it.id}}{${tx(it.badge)}}{${texifyMath(it.ar)}}{${texifyMath(it.fr)}}`;
+                }
+
+                const chkBox = isSingleClass
+                  ? `\\ifcsname cc@\\CCPrefix ${it.id}:A\\endcsname\\chkok\\else\\chk\\fi`
+                  : `\\ifcsname cc@\\CCPrefix ${it.id}:A\\endcsname\\chkok\\else\\ifcsname cc@\\CCPrefix ${it.id}:B\\endcsname\\chkok\\else\\chk\\fi\\fi`;
+                const notesCell = `\\ifcsname cc@\\CCPrefix ${it.id}:N\\endcsname{\\scriptsize\\csname cc@\\CCPrefix ${it.id}:N\\endcsname}\\else\\pointilles\\newline\\pointilles\\fi`;
+                const colACell = formatDateCol(keyA, 'A', mergeDownA);
+                const colBCell = !isSingleClass ? formatDateCol(keyB, 'B', mergeDownB) : '';
+
+                const sepCmd = hasMergeOnSep
+                  ? `${!cfg.isClassic ? '\\arrayrulecolor{linegray}' : ''}\\cline{1-2}${!mergeDownA ? '\\cline{3-3}' : ''}${!isSingleClass && !mergeDownB ? '\\cline{4-4}' : ''}${!cfg.isClassic ? '\\arrayrulecolor{black}' : ''}`
+                  : rowSep;
+                const rowBreak = hasMergeOnSep ? '\\\\*' : '\\\\';
+
+                return isSingleClass
+                  ? `\t\\rowcolor{white}${chkBox}\\ \\badgeType{${tx(it.badge)}}\\ {\\small\\color{black} ${texifyMath(it.ar)}}\\newline\\hspace*{5mm}\\LR{\\footnotesize\\color{black!75}${texifyMath(it.fr)}} & ${notesCell} & ${colACell} ${rowBreak} ${sepCmd}`
+                  : `\t\\rowcolor{white}${chkBox}\\ \\badgeType{${tx(it.badge)}}\\ {\\small\\color{black} ${texifyMath(it.ar)}}\\newline\\hspace*{5mm}\\LR{\\footnotesize\\color{black!75}${texifyMath(it.fr)}} & ${notesCell} & ${colACell} & ${colBCell} ${rowBreak} ${sepCmd}`;
+              })
               .join('\n');
             return isSingleClass
               ? `\t\\SousTitreCoursUn{${texifyMath(s.ar)}}{${texifyMath(s.fr)}}\n${itemsTex}`
@@ -1907,8 +1996,12 @@ ${chRows}
     const g = cls.g !== '' && cls.g !== undefined ? Number(cls.g) : null;
     const f = cls.f !== '' && cls.f !== undefined ? Number(cls.f) : null;
     const tot = g !== null || f !== null ? (g || 0) + (f || 0) : null;
-    const slotDesc = cls.slots
-      .map((s) => `${DAYS_AR[s.d]} \\LR{${s.h}} (${s.dur}س)`)
+    const slotDesc = [...cls.slots]
+      .sort((a, b) => Number(a.d) - Number(b.d) || (a.h || '').localeCompare(b.h || ''))
+      .map(
+        (s) =>
+          `${DAYS_AR[s.d]} \\LR{${s.h}} (${formatSessionDurationAR(Math.max(1, Number(s.dur) || 1))})`
+      )
       .join(' ، ');
     if (cfg.isTabularray) {
       return `\t\\LR{\\textbf{${tx(cls.nom)}}} & ${g !== null ? `\\LR{${g}}` : ''} & ${f !== null ? `\\LR{${f}}` : ''} & ${tot !== null ? `\\LR{\\textbf{${tot}}}` : ''} & {\\scriptsize ${slotDesc || '—'}} \\\\`;

@@ -18,7 +18,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getEventName, type BuiltCurriculum } from '../data/curricula';
 import type {
   FreeSessionEntry,
@@ -33,10 +33,16 @@ import {
   computeProgress,
   DAYS_AR,
   detectClassSessionsOnDate,
+  findDateForClassSlot,
   findNextScheduledClassSession,
   formatDateFR,
+  formatHoursLabel,
+  formatSessionDurationAR,
   getLogEntry,
+  getOfficialClassDateHours,
+  getOfficialClassDefaultSessionHours,
   getPendingHomeworkReminder,
+  getSessionDisplayHours,
   isHoliday,
   isItemCompleted,
   isoDate,
@@ -116,27 +122,107 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [state, activeClassId]
   );
 
+  const activeClassConfig = useMemo(
+    () => state.config.classes.find((c) => c.id === activeClassId) || state.config.classes[0],
+    [state.config.classes, activeClassId]
+  );
+
+  const sortedClassTimetableSlots = useMemo(() => {
+    if (!activeClassConfig?.slots?.length) return [];
+    const toMins = (h: string) => {
+      const [hh, mm] = (h || '').split(':').map(Number);
+      return (Number.isFinite(hh) ? hh : 0) * 60 + (Number.isFinite(mm) ? mm : 0);
+    };
+    const fmtEnd = (h: string, dur: number) => {
+      const m = toMins(h) + Math.max(1, Number(dur) || 1) * 60;
+      return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    };
+    return [...activeClassConfig.slots]
+      .sort((a, b) => Number(a.d) - Number(b.d) || toMins(a.h) - toMins(b.h))
+      .map((s) => {
+        const dur = Math.max(1, Number(s.dur) || 1);
+        return {
+          d: Number(s.d),
+          h: s.h,
+          dur,
+          dayName: DAYS_AR[Number(s.d)] || '',
+          rangeLabel: `${s.h}–${fmtEnd(s.h, dur)}`,
+        };
+      });
+  }, [activeClassConfig]);
+
   // Automatic session detection for active class and across all saved levels on activeDate
   const activeClassDaySessions = useMemo(
     () => detectClassSessionsOnDate(state, activeClassId, activeDate, nowDate, classSlots),
     [state, activeClassId, activeDate, nowDate, classSlots]
   );
 
-  const detectedSessionHours = useMemo(
+  const fullDayOfficialHours = useMemo(
     () => activeClassDaySessions.reduce((acc, s) => acc + s.durationHours, 0),
     [activeClassDaySessions]
   );
 
+  const autoActiveSlot = useMemo(
+    () => pickAutoActiveSession(activeClassDaySessions),
+    [activeClassDaySessions]
+  );
+
+  const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null);
+  const pendingSlotStartRef = useRef<string | null>(null);
+
+  const effectiveActiveSlot = useMemo(() => {
+    if (!activeClassDaySessions.length) return null;
+    if (selectedSlotKey && selectedSlotKey !== 'ALL') {
+      return (
+        activeClassDaySessions.find((s) => s.startH === selectedSlotKey) || autoActiveSlot
+      );
+    }
+    return autoActiveSlot;
+  }, [activeClassDaySessions, selectedSlotKey, autoActiveSlot]);
+
+  const detectedSessionHours = useMemo(() => {
+    if (!activeClassDaySessions.length) return 0;
+    if (selectedSlotKey === 'ALL') return fullDayOfficialHours;
+    return effectiveActiveSlot?.durationHours ?? fullDayOfficialHours;
+  }, [activeClassDaySessions.length, selectedSlotKey, fullDayOfficialHours, effectiveActiveSlot]);
+
+  const fallbackSessionHours = useMemo(
+    () => getOfficialClassDefaultSessionHours(state, activeClassId) ?? 1,
+    [state, activeClassId]
+  );
+
   const [sessionHours, setSessionHours] = useState<number>(() =>
-    detectedSessionHours > 0 ? detectedSessionHours : 1
+    detectedSessionHours > 0 ? detectedSessionHours : fallbackSessionHours
   );
 
   useEffect(() => {
-    const autoDur = detectedSessionHours > 0 ? detectedSessionHours : 1;
-    setSessionHours(autoDur);
-    setFreeDuration(Math.min(4, Math.max(1, autoDur)));
+    const pendingStart = pendingSlotStartRef.current;
+    if (pendingStart) {
+      pendingSlotStartRef.current = null;
+      const matched = activeClassDaySessions.find((s) => s.startH === pendingStart);
+      if (matched) {
+        setSelectedSlotKey(matched.startH);
+        setSessionHours(matched.durationHours);
+        setFreeDuration(Math.min(4, Math.max(1, matched.durationHours)));
+        setSelectedItems({});
+        return;
+      }
+    }
+    setSelectedSlotKey(null);
+    const autoSlotDur =
+      autoActiveSlot?.durationHours ??
+      (fullDayOfficialHours > 0 ? fullDayOfficialHours : fallbackSessionHours);
+    setSessionHours(autoSlotDur);
+    setFreeDuration(Math.min(4, Math.max(1, autoSlotDur)));
     setSelectedItems({});
-  }, [activeClassId, activeDate, detectedSessionHours]);
+  }, [
+    activeClassId,
+    activeDate,
+    autoActiveSlot,
+    fullDayOfficialHours,
+    fallbackSessionHours,
+    activeClassDaySessions,
+  ]);
 
   const allDaySessions = useMemo(
     () => detectAllSavedLevelsDaySessions(activeDate, state, nowDate),
@@ -284,7 +370,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
           m.session.className === best?.className
       ) || todayMatches[0];
 
-    if (onSwitchToLevelClass) {
+    pendingSlotStartRef.current = chosenMatch.session.startH;
+    if (
+      chosenMatch.levelKey === state.levelKey &&
+      chosenMatch.session.classId === activeClassId
+    ) {
+      setSelectedSlotKey(chosenMatch.session.startH);
+      setSessionHours(chosenMatch.session.durationHours);
+      setFreeDuration(Math.min(4, Math.max(1, chosenMatch.session.durationHours)));
+    } else if (onSwitchToLevelClass) {
       onSwitchToLevelClass(chosenMatch.levelKey, chosenMatch.session.classId);
     } else {
       setActiveClassId(chosenMatch.session.classId);
@@ -452,21 +546,33 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }
 
     const totalWeight = picked.reduce((acc, p) => acc + p.weightHours, 0) || 1;
+    const matchesOfficialSlot =
+      fullDayOfficialHours > 0 && Math.abs(sessionHours - fullDayOfficialHours) < 0.01;
 
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
+      let allocatedSoFar = 0;
       picked.forEach((p, idx) => {
         const key = `${activeClassId}|${p.id}`;
         const existing = nextReal[key] || {};
         const isLast = idx === picked.length - 1;
-        const proportionalHours = Number(
-          ((sessionHours * p.weightHours) / totalWeight).toFixed(2)
-        );
-        nextReal[key] = {
+        let proportionalHours: number;
+        if (isLast) {
+          proportionalHours = Math.max(
+            0.25,
+            Math.round((sessionHours - allocatedSoFar) * 100) / 100
+          );
+        } else {
+          proportionalHours = Math.max(
+            0.25,
+            Math.round(((sessionHours * p.weightHours) / totalWeight) * 100) / 100
+          );
+          allocatedSoFar += proportionalHours;
+        }
+        const updatedEntry = {
           ...existing,
           date: activeDate,
           status: p.status,
-          actualHours: proportionalHours,
           note:
             isLast && exerciseNote.trim()
               ? [existing.note, exerciseNote.trim()].filter(Boolean).join(' — ')
@@ -476,6 +582,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               ? [existing.homework, homeworkNote.trim()].filter(Boolean).join(' — ')
               : existing.homework,
         };
+        if (matchesOfficialSlot) {
+          delete updatedEntry.actualHours;
+          delete updatedEntry.sessionHours;
+        } else {
+          updatedEntry.actualHours = proportionalHours;
+          updatedEntry.sessionHours = sessionHours;
+        }
+        nextReal[key] = updatedEntry;
       });
 
       const nextEv = { ...prev.ev };
@@ -544,19 +658,38 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
+      const targetOfficialDateHours = getOfficialClassDateHours(
+        prev,
+        targetClassId,
+        activeDate
+      );
+      const targetDefaultHours = getOfficialClassDefaultSessionHours(prev, targetClassId);
+      const targetSlotHours = targetOfficialDateHours ?? targetDefaultHours;
+
       doneToday.forEach((it) => {
         const srcLog = prev.real[`${activeClassId}|${it.id}`];
         if (!srcLog) return;
-        nextReal[`${targetClassId}|${it.id}`] = {
+        const copied = {
           ...srcLog,
           date: activeDate,
         };
+        if (targetSlotHours !== null) {
+          delete copied.actualHours;
+          delete copied.sessionHours;
+        }
+        nextReal[`${targetClassId}|${it.id}`] = copied;
       });
 
       const copiedFree = freeSessionsToday.map((fs, idx) => ({
         ...fs,
         id: `FS_${Date.now().toString(36)}_${idx}`,
         classId: targetClassId,
+        duration:
+          targetOfficialDateHours !== null &&
+          detectedSessionHours > 0 &&
+          fs.duration === detectedSessionHours
+            ? targetOfficialDateHours
+            : fs.duration,
       }));
 
       return {
@@ -786,7 +919,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="flex flex-wrap gap-2">
             {allDaySessions.map((match, idx) => {
               const isCurrentSelection =
-                match.levelKey === state.levelKey && match.session.classId === activeClassId;
+                match.levelKey === state.levelKey &&
+                match.session.classId === activeClassId &&
+                (activeClassDaySessions.length <= 1 ||
+                  selectedSlotKey === 'ALL' ||
+                  effectiveActiveSlot?.startH === match.session.startH);
               const isLive = match.session.status === 'live';
               const isUpcoming = match.session.status === 'upcoming';
               return (
@@ -794,12 +931,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   key={`${match.levelKey}-${match.session.classId}-${match.session.startH}-${idx}`}
                   type="button"
                   onClick={() => {
-                    if (onSwitchToLevelClass) {
-                      onSwitchToLevelClass(match.levelKey, match.session.classId);
+                    if (
+                      match.levelKey === state.levelKey &&
+                      match.session.classId === activeClassId
+                    ) {
+                      setSelectedSlotKey(match.session.startH);
+                      setSessionHours(match.session.durationHours);
+                      setFreeDuration(Math.min(4, Math.max(1, match.session.durationHours)));
                     } else {
-                      setActiveClassId(match.session.classId);
+                      pendingSlotStartRef.current = match.session.startH;
+                      if (onSwitchToLevelClass) {
+                        onSwitchToLevelClass(match.levelKey, match.session.classId);
+                      } else {
+                        setActiveClassId(match.session.classId);
+                      }
                     }
-                    setSessionHours(match.session.durationHours);
                   }}
                   className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-colors whitespace-nowrap ${
                     isCurrentSelection
@@ -996,14 +1142,64 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <span className="font-semibold text-slate-800">{dayOfWeek}</span>
               <span aria-hidden="true">·</span>
               {activeClassDaySessions.length > 0 ? (
-                <span className="text-teal-800 font-semibold tabular-nums">
-                  حصة مكتشفة آلياً:{' '}
-                  <span className="ltr-inline font-mono-num">
-                    {activeClassDaySessions.map((s) => `${s.rangeLabel} (${s.durationHours}س)`).join(' + ')}
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-teal-900 font-semibold tabular-nums">
+                  <span>
+                    حصة مكتشفة من استعمال الزمن:{' '}
+                    <span className="ltr-inline font-mono-num">
+                      {selectedSlotKey === 'ALL'
+                        ? activeClassDaySessions
+                            .map((s) => `${s.rangeLabel} (${s.durationHours}س)`)
+                            .join(' + ')
+                        : effectiveActiveSlot
+                          ? `${effectiveActiveSlot.rangeLabel} (${effectiveActiveSlot.durationHours}س)`
+                          : ''}
+                    </span>
+                    {activeClassDaySessions[0].weekNumber
+                      ? ` — الأسبوع ${activeClassDaySessions[0].weekNumber}`
+                      : ''}
                   </span>
-                  {activeClassDaySessions[0].weekNumber
-                    ? ` — الأسبوع ${activeClassDaySessions[0].weekNumber}`
-                    : ''}
+                  {activeClassDaySessions.length > 1 && (
+                    <span className="inline-flex items-center gap-1">
+                      {activeClassDaySessions.map((s) => {
+                        const active =
+                          selectedSlotKey !== 'ALL' &&
+                          effectiveActiveSlot?.startH === s.startH;
+                        return (
+                          <button
+                            key={s.startH}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSlotKey(s.startH);
+                              setSessionHours(s.durationHours);
+                              setFreeDuration(Math.min(4, Math.max(1, s.durationHours)));
+                            }}
+                            className={`px-2 py-0.5 rounded border text-[11px] font-mono-num transition-colors ${
+                              active
+                                ? 'bg-teal-800 text-white border-teal-800'
+                                : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
+                            }`}
+                          >
+                            {s.startH} ({s.durationHours}س)
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSlotKey('ALL');
+                          setSessionHours(fullDayOfficialHours);
+                          setFreeDuration(Math.min(4, Math.max(1, fullDayOfficialHours)));
+                        }}
+                        className={`px-2 py-0.5 rounded border text-[11px] font-mono-num transition-colors ${
+                          selectedSlotKey === 'ALL'
+                            ? 'bg-teal-800 text-white border-teal-800'
+                            : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
+                        }`}
+                      >
+                        كامل اليوم ({fullDayOfficialHours}س)
+                      </button>
+                    </span>
+                  )}
                 </span>
               ) : holidayFlag ? (
                 <span className="text-amber-700 font-medium">يوم عطلة رسمية</span>
@@ -1027,7 +1223,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
 
             {/* Session Duration Selector (Auto-detected from timetable, manually overridable) */}
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <label htmlFor="session-hours-select" className="text-slate-600 font-semibold whitespace-nowrap">
                 مدة الحصة:
               </label>
@@ -1041,14 +1237,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 }}
                 className="font-mono-num font-semibold text-teal-950 border border-slate-300 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-teal-700"
               >
-                <option value={1}>1 ساعة</option>
-                <option value={2}>2 ساعتان</option>
+                <option value={1}>ساعة واحدة</option>
+                <option value={2}>ساعتان</option>
                 <option value={3}>3 ساعات</option>
                 <option value={4}>4 ساعات</option>
+                {![1, 2, 3, 4].includes(sessionHours) && (
+                  <option value={sessionHours}>{formatSessionDurationAR(sessionHours)}</option>
+                )}
               </select>
-              {detectedSessionHours > 0 && sessionHours === detectedSessionHours && (
-                <span className="text-[11px] text-teal-700 font-medium whitespace-nowrap">
-                  (آلي من الجدول)
+              {detectedSessionHours > 0 ? (
+                sessionHours === detectedSessionHours ? (
+                  <span className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5 font-semibold whitespace-nowrap">
+                    المدة الرسمية من استعمال الزمن ({formatHoursLabel(detectedSessionHours)} س)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSessionHours(detectedSessionHours);
+                      setFreeDuration(Math.min(4, Math.max(1, detectedSessionHours)));
+                    }}
+                    className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded px-2 py-0.5 font-semibold whitespace-nowrap"
+                  >
+                    استرجاع المدة الرسمية ({formatHoursLabel(detectedSessionHours)} س)
+                  </button>
+                )
+              ) : (
+                <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                  (افتراضي حسب استعمال زمن القسم: {formatHoursLabel(fallbackSessionHours)} س)
                 </span>
               )}
             </div>
@@ -1086,6 +1302,66 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Class Weekly Timetable Quick-Jump & Official Duration Strip */}
+        {sortedClassTimetableSlots.length > 0 && (
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+              استعمال الزمن الأسبوعي للقسم{' '}
+              <span className="ltr-inline text-slate-800">{activeClassConfig?.nom}</span>:
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {sortedClassTimetableSlots.map((slot) => {
+                const activeWeekday = parseIsoDate(activeDate).getDay();
+                const isSameDay = slot.d === activeWeekday;
+                const isActiveSlot =
+                  isSameDay &&
+                  activeClassDaySessions.length > 0 &&
+                  (selectedSlotKey === 'ALL' || effectiveActiveSlot?.startH === slot.h);
+                return (
+                  <button
+                    key={`${slot.d}-${slot.h}`}
+                    type="button"
+                    onClick={() => {
+                      const targetDate = findDateForClassSlot(
+                        state,
+                        activeClassId,
+                        slot.d,
+                        activeDate
+                      );
+                      if (targetDate && targetDate !== activeDate) {
+                        pendingSlotStartRef.current = slot.h;
+                        setActiveDate(targetDate);
+                      } else {
+                        setSelectedSlotKey(slot.h);
+                        setSessionHours(slot.dur);
+                        setFreeDuration(Math.min(4, Math.max(1, slot.dur)));
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
+                      isActiveSlot
+                        ? 'bg-teal-900 text-white border-teal-900 font-semibold'
+                        : isSameDay
+                          ? 'bg-teal-50 text-teal-900 border-teal-300 font-semibold hover:bg-teal-100'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                    title={`الانتقال إلى حصة ${slot.dayName} (${slot.rangeLabel})`}
+                  >
+                    <span>{slot.dayName}</span>
+                    <span className="ltr-inline font-mono-num opacity-90">{slot.rangeLabel}</span>
+                    <span
+                      className={`font-mono-num font-bold ${
+                        isActiveSlot ? 'text-amber-300' : 'text-teal-800'
+                      }`}
+                    >
+                      ({slot.dur}س)
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Free Session Creator Drawer */}
         {showFreeForm && (
@@ -1391,14 +1667,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <span>
                         {log.status === 'in_progress' ? 'قيد الإنجاز' : 'منجز بالكامل'}
                       </span>
-                      {log.actualHours !== undefined && (
-                        <>
-                          <span className="mx-1.5">·</span>
-                          <span className="font-mono-num text-teal-900 font-semibold">
-                            {log.actualHours} س
-                          </span>
-                        </>
-                      )}
+                      <span className="mx-1.5">·</span>
+                      <span className="text-teal-900 font-semibold">
+                        {formatSessionDurationAR(
+                          getSessionDisplayHours(
+                            it,
+                            log,
+                            state,
+                            activeClassId,
+                            curriculum.items
+                          )
+                        )}
+                      </span>
                     </div>
                     <div className="text-sm text-slate-900 font-medium">
                       <MathText text={langMode === 'biof' ? it.fr : it.ar} />

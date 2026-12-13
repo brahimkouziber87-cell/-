@@ -1,7 +1,7 @@
 import React from 'react';
 import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
-import { formatDateFR, formatHoursLabel } from '../utils/schedule';
+import { formatDateFR, formatHoursLabel, formatSessionDurationAR } from '../utils/schedule';
 import type { WeeklyReportSummary } from '../utils/weeklyReport';
 import { MathText } from './MathText';
 import { resolveInstitutionLogo } from './PrintDocument';
@@ -169,20 +169,51 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                     ) : (
                       cs.entries.map((entry, idx) => {
                         if (entry.kind === 'lesson') {
+                          const prevEntry = idx > 0 ? cs.entries[idx - 1] : null;
+                          const curKey = `${entry.date}|${entry.sessionHours}`;
+                          const prevKey =
+                            prevEntry && prevEntry.kind === 'lesson'
+                              ? `${prevEntry.date}|${prevEntry.sessionHours}`
+                              : null;
+                          const isContinuation = prevKey === curKey;
+                          let dateRowSpan = 1;
+                          if (!isContinuation) {
+                            for (let k = idx + 1; k < cs.entries.length; k++) {
+                              const nx = cs.entries[k];
+                              if (
+                                nx.kind !== 'lesson' ||
+                                `${nx.date}|${nx.sessionHours}` !== curKey
+                              ) {
+                                break;
+                              }
+                              dateRowSpan++;
+                            }
+                          }
+
                           return (
                             <tr key={`L-${entry.item.id}-${idx}`} className="align-top">
-                              <td className="border border-slate-400 p-1.5 text-center tabular-nums">
-                                <div className="font-semibold">{entry.dayName}</div>
-                                <div className="ltr-inline font-mono-num text-[9.5px]">
-                                  {formatDateFR(entry.date)}
-                                </div>
-                              </td>
+                              {!isContinuation && (
+                                <td
+                                  rowSpan={dateRowSpan > 1 ? dateRowSpan : undefined}
+                                  className={`border border-slate-400 p-1.5 text-center tabular-nums align-middle ${
+                                    dateRowSpan > 1 ? 'bg-teal-50/25 print-exact' : ''
+                                  }`}
+                                >
+                                  <div className="font-semibold">{entry.dayName}</div>
+                                  <div className="ltr-inline font-mono-num text-[9.5px]">
+                                    {formatDateFR(entry.date)}
+                                  </div>
+                                  <div className="text-[8.5px] font-semibold text-teal-900 mt-0.5">
+                                    {formatSessionDurationAR(entry.sessionHours)}
+                                  </div>
+                                </td>
+                              )}
                               <td className="border border-slate-400 p-1.5">
                                 <div className="font-semibold text-teal-950">
                                   الدرس {entry.chapterNumber}: {entry.chapterTitleAR}
                                 </div>
                                 <div className="text-[9.5px] text-slate-600 mt-0.5 tabular-nums">
-                                  [{entry.item.badge}] · {formatHoursLabel(entry.hours)} س
+                                  [{entry.item.badge}] · {formatSessionDurationAR(entry.sessionHours)}
                                   {entry.status === 'in_progress' ? ' · قيد الإنجاز' : ''}
                                 </div>
                               </td>

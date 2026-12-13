@@ -130,6 +130,7 @@ export interface LessonLogEntry {
   date?: string;
   status?: LogStatus;
   actualHours?: number;
+  sessionHours?: number;
   note?: string; // Exercises done in class
   homework?: string; // Homework for next session
 }

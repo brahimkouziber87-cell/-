@@ -25,10 +25,15 @@ import type {
 } from '../types';
 import {
   computeClassSlots,
+  DAYS_AR,
+  findMismatchedSessionHourKeys,
   formatDateFR,
   formatHoursLabel,
+  formatSessionDurationAR,
   getLogEntry,
   getLoggedItemHours,
+  getOfficialClassDateHours,
+  getSessionDisplayHours,
   isItemCompleted,
   suggestedItemDate,
 } from '../utils/schedule';
@@ -155,6 +160,28 @@ export const BookView: React.FC<BookViewProps> = ({
     [state]
   );
 
+  const mismatchedHourKeys = useMemo(
+    () => findMismatchedSessionHourKeys(state, curriculum),
+    [state, curriculum]
+  );
+
+  const handleSyncHoursToOfficial = () => {
+    if (!mismatchedHourKeys.length) return;
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      mismatchedHourKeys.forEach((key) => {
+        const cur = nextReal[key];
+        if (!cur) return;
+        const copy = { ...cur };
+        delete copy.actualHours;
+        delete copy.sessionHours;
+        nextReal[key] = copy;
+      });
+      return { ...prev, real: nextReal };
+    });
+    onToast?.(`تمت مطابقة مدد الحصص (${mismatchedHourKeys.length} سجل) مع الجدول الرسمي للأقسام`);
+  };
+
   const toggleChapter = (id: string) => {
     setOpenChapters((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -233,7 +260,7 @@ export const BookView: React.FC<BookViewProps> = ({
   const updateCell = (
     classId: string,
     itemId: string,
-    field: 'date' | 'note' | 'homework' | 'status' | 'actualHours',
+    field: 'date' | 'note' | 'homework' | 'status' | 'actualHours' | 'sessionHours',
     value: string
   ) => {
     onUpdateState((prev) => {
@@ -241,7 +268,32 @@ export const BookView: React.FC<BookViewProps> = ({
       const existing = prev.real[key] || {};
       const updated = { ...existing };
 
-      if (field === 'actualHours') {
+      if (field === 'sessionHours') {
+        const trimmed = value.trim();
+        if (!trimmed) {
+          delete updated.sessionHours;
+          delete updated.actualHours;
+        } else {
+          const parsed = Number(trimmed);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            const whole = Math.min(12, Math.max(1, Math.round(parsed)));
+            updated.sessionHours = whole;
+            const targetDate = updated.date;
+            const sameDateSiblings = targetDate
+              ? curriculum.items.filter(
+                  (other) =>
+                    other.id !== itemId &&
+                    prev.real[`${classId}|${other.id}`]?.date === targetDate
+                ).length
+              : 0;
+            if (sameDateSiblings === 0) {
+              updated.actualHours = whole;
+            } else {
+              delete updated.actualHours;
+            }
+          }
+        }
+      } else if (field === 'actualHours') {
         const trimmed = value.trim();
         if (!trimmed) {
           delete updated.actualHours;
@@ -263,7 +315,8 @@ export const BookView: React.FC<BookViewProps> = ({
         !updated.date &&
         !updated.note &&
         !updated.homework &&
-        updated.actualHours === undefined
+        updated.actualHours === undefined &&
+        updated.sessionHours === undefined
       ) {
         delete nextReal[key];
       } else {
@@ -392,6 +445,18 @@ export const BookView: React.FC<BookViewProps> = ({
               >
                 <Plus className="w-3.5 h-3.5" />
                 إضافة درس / محور جديد
+              </button>
+            )}
+
+            {mismatchedHourKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={handleSyncHoursToOfficial}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-300 text-teal-950 bg-teal-50 hover:bg-teal-100 font-semibold transition-colors"
+                title="تصحيح السجلات ذات المدة اليدوية المخالفة لتتطابق تلقائياً مع جدول الحصص الرسمي لكل قسم"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-teal-800" />
+                تصحيح ومطابقة مدد الحصص للجدول الرسمي ({mismatchedHourKeys.length})
               </button>
             )}
 
@@ -795,7 +860,9 @@ export const BookView: React.FC<BookViewProps> = ({
                         const loggedHours =
                           chapter.items.reduce((acc, it) => {
                             const log = getLogEntry(state, cls.id, it.id);
-                            return log.date ? acc + getLoggedItemHours(it, log) : acc;
+                            return log.date
+                              ? acc + getLoggedItemHours(it, log, state, cls.id, curriculum.items)
+                              : acc;
                           }, 0) +
                           chapterFreeSessions
                             .filter((fs) => fs.classId === cls.id && fs.kind !== 'تغيب / تعليق')
@@ -1041,14 +1108,34 @@ export const BookView: React.FC<BookViewProps> = ({
                           <th className="py-2.5 px-4 text-right font-semibold min-w-[300px]">
                             فقرات وعناصر الدرس
                           </th>
-                          {state.config.classes.map((cls) => (
-                            <th
-                              key={cls.id}
-                              className="py-2.5 px-3 text-right font-semibold min-w-[210px] border-r border-slate-200"
-                            >
-                              <span className="ltr-inline">{cls.nom}</span> · التاريخ والملاحظات
-                            </th>
-                          ))}
+                          {state.config.classes.map((cls) => {
+                            const slotSummary = [...(cls.slots || [])]
+                              .sort(
+                                (a, b) =>
+                                  Number(a.d) - Number(b.d) || (a.h || '').localeCompare(b.h || '')
+                              )
+                              .map(
+                                (s) =>
+                                  `${DAYS_AR[Number(s.d)] || ''} ${Math.max(1, Number(s.dur) || 1)}س`
+                              )
+                              .filter(Boolean)
+                              .join(' · ');
+                            return (
+                              <th
+                                key={cls.id}
+                                className="py-2.5 px-3 text-right font-semibold min-w-[210px] border-r border-slate-200"
+                              >
+                                <div>
+                                  <span className="ltr-inline">{cls.nom}</span> · التاريخ والملاحظات
+                                </div>
+                                {slotSummary && (
+                                  <div className="mt-0.5 text-[10.5px] font-normal text-slate-500 font-mono-num">
+                                    استعمال الزمن: {slotSummary}
+                                  </div>
+                                )}
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody>
@@ -1603,48 +1690,76 @@ export const BookView: React.FC<BookViewProps> = ({
                                             </div>
                                           )}
 
-                                          {v.date && (
-                                            <div className="flex items-center gap-1.5">
-                                              <select
-                                                value={v.status || 'done'}
-                                                onChange={(e) =>
-                                                  updateCell(cls.id, it.id, 'status', e.target.value)
-                                                }
-                                                className="flex-1 min-w-0 text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
-                                              >
-                                                <option value="done">منجز بالكامل</option>
-                                                <option value="in_progress">قيد الإنجاز</option>
-                                              </select>
-                                              <label
-                                                className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-white border border-slate-200 rounded px-1.5 py-0.5 shrink-0"
-                                                title="عدد ساعات الحصة الفعلية"
-                                              >
-                                                <input
-                                                  type="number"
-                                                  step={0.25}
-                                                  min={0.25}
-                                                  max={12}
-                                                  value={v.actualHours ?? ''}
-                                                  placeholder={formatHoursLabel(
-                                                    v.status === 'in_progress'
-                                                      ? Number((it.hours * 0.5).toFixed(2))
-                                                      : it.hours
-                                                  )}
+                                          {v.date && (() => {
+                                            const officialDayHours = getOfficialClassDateHours(
+                                              state,
+                                              cls.id,
+                                              v.date
+                                            );
+                                            const resolvedSessionHours = getSessionDisplayHours(
+                                              it,
+                                              v,
+                                              state,
+                                              cls.id,
+                                              curriculum.items
+                                            );
+                                            const isCustomOverride = v.sessionHours !== undefined;
+                                            return (
+                                              <div className="flex items-center gap-1.5">
+                                                <select
+                                                  value={v.status || 'done'}
+                                                  onChange={(e) =>
+                                                    updateCell(cls.id, it.id, 'status', e.target.value)
+                                                  }
+                                                  className="flex-1 min-w-0 text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
+                                                >
+                                                  <option value="done">منجز بالكامل</option>
+                                                  <option value="in_progress">قيد الإنجاز</option>
+                                                </select>
+                                                <select
+                                                  value={isCustomOverride ? v.sessionHours : ''}
                                                   onChange={(e) =>
                                                     updateCell(
                                                       cls.id,
                                                       it.id,
-                                                      'actualHours',
+                                                      'sessionHours',
                                                       e.target.value
                                                     )
                                                   }
-                                                  aria-label={`عدد ساعات الحصة — ${cls.nom}`}
-                                                  className="w-11 ltr-inline font-mono-num text-center bg-transparent focus:outline-none text-teal-950 font-semibold"
-                                                />
-                                                <span className="text-slate-500">س</span>
-                                              </label>
-                                            </div>
-                                          )}
+                                                  aria-label={`مدة الحصة — ${cls.nom}`}
+                                                  title={
+                                                    officialDayHours !== null
+                                                      ? `المدة الرسمية لحصة ${cls.nom} في هذا اليوم: ${formatSessionDurationAR(officialDayHours)}`
+                                                      : 'مدة الحصة الفعلية'
+                                                  }
+                                                  className="text-[11px] font-semibold text-teal-900 bg-teal-50/70 border border-teal-200 rounded px-1.5 py-0.5 shrink-0 focus:outline-none focus:border-teal-700"
+                                                >
+                                                  <option value="">
+                                                    {formatSessionDurationAR(resolvedSessionHours)}
+                                                    {officialDayHours !== null && !isCustomOverride
+                                                      ? ' (رسمي)'
+                                                      : ''}
+                                                  </option>
+                                                  <option value={1}>ساعة واحدة</option>
+                                                  <option value={2}>ساعتان</option>
+                                                  <option value={3}>3 ساعات</option>
+                                                  <option value={4}>4 ساعات</option>
+                                                </select>
+                                                {(isCustomOverride || v.actualHours !== undefined) && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      updateCell(cls.id, it.id, 'sessionHours', '')
+                                                    }
+                                                    title="الاعتماد التلقائي حسب جدول الحصص الرسمي للقسم"
+                                                    className="p-0.5 text-slate-400 hover:text-teal-800 rounded"
+                                                  >
+                                                    <RotateCcw className="w-3 h-3" />
+                                                  </button>
+                                                )}
+                                              </div>
+                                            );
+                                          })()}
 
                                           <input
                                             type="text"

@@ -11,8 +11,10 @@ import {
   DAYS_AR,
   formatDateFR,
   formatHoursLabel,
+  formatSessionDurationAR,
   getLogEntry,
   getLoggedItemHours,
+  getSessionDisplayHours,
   getSharedEvalMeta,
   isItemCompleted,
   weekRangeLabel,
@@ -571,7 +573,7 @@ function getPrintScheduleCols(
       })
     );
     const sorted = [...used].sort();
-    if (sorted.length > 0 && sorted.length <= 8) {
+    if (sorted.length > 0) {
       while (sorted.length < 8) sorted.push('--:--');
       return sorted;
     }
@@ -873,21 +875,27 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     </div>
   );
 
-  // Timetable cell lookup [dayIndex 1..6][colIndex 0..7] -> class name(s) across all included classes
+  // Timetable cell lookup [dayIndex 1..6][colIndex] -> class name(s) across all included classes
+  const toPrintMins = (hhmm: string) => {
+    const m = hhmm.match(/^(\d{1,2}):(\d{2})$/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  };
   const timetableGrid: Record<string, string[]> = {};
   mergedClassRows.forEach(({ cls }) => {
     cls.slots.forEach((s) => {
-      const m = s.h.match(/^(\d{1,2}):(\d{2})$/);
-      for (let offset = 0; offset < Math.max(1, s.dur); offset++) {
-        const slotStr = m
-          ? `${String(Number(m[1]) + offset).padStart(2, '0')}:${m[2]}`
-          : s.h;
-        const colIdx = scheduleCols.indexOf(slotStr);
-        if (colIdx < 0) continue;
+      const sMin = toPrintMins(s.h);
+      const sEnd = sMin >= 0 ? sMin + Math.max(1, Number(s.dur) || 1) * 60 : -1;
+      scheduleCols.forEach((colStart, colIdx) => {
+        const cMin = toPrintMins(colStart);
+        const matches =
+          sMin >= 0 && cMin >= 0
+            ? sMin < cMin + 60 && cMin < sEnd
+            : colStart === s.h;
+        if (!matches) return;
         const key = `${s.d}:${colIdx}`;
         if (!timetableGrid[key]) timetableGrid[key] = [];
         if (!timetableGrid[key].includes(cls.nom)) timetableGrid[key].push(cls.nom);
-      }
+      });
     });
   });
 
@@ -1316,8 +1324,12 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   {(Number(cls.g) || 0) + (Number(cls.f) || 0) || ''}
                 </td>
                 <td className="border border-slate-400 p-1">
-                  {cls.slots
-                    .map((s) => `${DAYS_AR[s.d]} ${s.h} (${s.dur}س)`)
+                  {[...cls.slots]
+                    .sort((a, b) => Number(a.d) - Number(b.d) || (a.h || '').localeCompare(b.h || ''))
+                    .map(
+                      (s) =>
+                        `${DAYS_AR[s.d]} ${s.h} (${formatSessionDurationAR(Math.max(1, Number(s.dur) || 1))})`
+                    )
                     .join(' ، ')}
                 </td>
               </tr>
@@ -1838,129 +1850,196 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           </tr>
                         </thead>
                         <tbody>
-                          {slice.rows.map((row, rowIdx) => {
-                            if (row.kind === 'section') {
-                              return (
-                                <tr
-                                  key={`sec-${row.secIdx}-${rowIdx}`}
-                                  className="bg-teal-50 font-bold text-teal-950 print-exact"
-                                >
-                                  <td colSpan={curCfg.classes.length + 2} className="border border-slate-400 p-1">
-                                    <div className="flex items-center justify-between gap-2">
-                                      {langMode !== 'biof' && <MathText text={row.ar} />}
+                          {(() => {
+                            const getClassRowSession = (
+                              r: (typeof slice.rows)[number],
+                              classId: string
+                            ) => {
+                              if (r.kind !== 'item') return null;
+                              const log = getLogEntry(curState, classId, r.item.id);
+                              if (!log.date) return null;
+                              const dur = getSessionDisplayHours(
+                                r.item,
+                                log,
+                                curState,
+                                classId,
+                                curCurriculum.items
+                              );
+                              return {
+                                key: `${log.date}|${dur}`,
+                                date: log.date,
+                                status: log.status,
+                                dur,
+                              };
+                            };
+
+                            return slice.rows.map((row, rowIdx) => {
+                              if (row.kind === 'section') {
+                                return (
+                                  <tr
+                                    key={`sec-${row.secIdx}-${rowIdx}`}
+                                    className="bg-teal-50 font-bold text-teal-950 print-exact"
+                                  >
+                                    <td
+                                      colSpan={curCfg.classes.length + 2}
+                                      className="border border-slate-400 p-1"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        {langMode !== 'biof' && <MathText text={row.ar} />}
+                                        {langMode === 'bilingual' && (
+                                          <span className="ltr-inline text-[9px] font-normal text-sky-900">
+                                            <MathText text={row.fr} />
+                                          </span>
+                                        )}
+                                        {langMode === 'biof' && (
+                                          <span className="ltr-inline">
+                                            <MathText text={row.fr} />
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              }
+
+                              if (row.kind === 'item') {
+                                const it = row.item;
+                                const anyDone = curCfg.classes.some((k) =>
+                                  Boolean(getLogEntry(curState, k.id, it.id).date)
+                                );
+                                return (
+                                  <tr key={it.id}>
+                                    <td className="border border-slate-400 p-1">
+                                      <span className="ml-1 font-mono">
+                                        {anyDone ? '☑' : '☐'}
+                                      </span>
+                                      <strong>[{it.badge}]</strong>{' '}
+                                      {langMode !== 'biof' && <MathText text={it.ar} />}
                                       {langMode === 'bilingual' && (
-                                        <span className="ltr-inline text-[9px] font-normal text-sky-900">
-                                          <MathText text={row.fr} />
-                                        </span>
+                                        <div className="ltr-inline text-[8.5px] text-slate-600 pr-4">
+                                          <MathText text={it.fr} />
+                                        </div>
                                       )}
                                       {langMode === 'biof' && (
                                         <span className="ltr-inline">
-                                          <MathText text={row.fr} />
+                                          <MathText text={it.fr} />
                                         </span>
                                       )}
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            }
+                                    </td>
+                                    <td className="border border-slate-400 p-1">
+                                      {curCfg.classes
+                                        .map((k) => {
+                                          const log = getLogEntry(curState, k.id, it.id);
+                                          const txt = [
+                                            log.note,
+                                            log.homework ? `واجب: ${log.homework}` : '',
+                                          ]
+                                            .filter(Boolean)
+                                            .join(' — ');
+                                          return txt
+                                            ? curCfg.classes.length > 1
+                                              ? `${k.nom}: ${txt}`
+                                              : txt
+                                            : '';
+                                        })
+                                        .filter(Boolean)
+                                        .join(' | ')}
+                                    </td>
+                                    {curCfg.classes.map((k) => {
+                                      const curInfo = getClassRowSession(row, k.id);
+                                      if (!curInfo) {
+                                        return (
+                                          <td
+                                            key={k.id}
+                                            className="border border-slate-400 p-1 text-center font-mono-num"
+                                          />
+                                        );
+                                      }
+                                      const prevInfo =
+                                        rowIdx > 0
+                                          ? getClassRowSession(slice.rows[rowIdx - 1], k.id)
+                                          : null;
+                                      if (prevInfo && prevInfo.key === curInfo.key) {
+                                        return null;
+                                      }
 
-                            if (row.kind === 'item') {
-                              const it = row.item;
-                              const anyDone = curCfg.classes.some(
-                                (k) => Boolean(getLogEntry(curState, k.id, it.id).date)
-                              );
-                              return (
-                                <tr key={it.id}>
-                                  <td className="border border-slate-400 p-1">
-                                    <span className="ml-1 font-mono">{anyDone ? '☑' : '☐'}</span>
-                                    <strong>[{it.badge}]</strong>{' '}
-                                    {langMode !== 'biof' && <MathText text={it.ar} />}
-                                    {langMode === 'bilingual' && (
-                                      <div className="ltr-inline text-[8.5px] text-slate-600 pr-4">
-                                        <MathText text={it.fr} />
-                                      </div>
-                                    )}
-                                    {langMode === 'biof' && (
-                                      <span className="ltr-inline">
-                                        <MathText text={it.fr} />
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="border border-slate-400 p-1">
-                                    {curCfg.classes
-                                      .map((k) => {
-                                        const log = getLogEntry(curState, k.id, it.id);
-                                        const txt = [
-                                          log.note,
-                                          log.homework ? `واجب: ${log.homework}` : '',
-                                        ]
-                                          .filter(Boolean)
-                                          .join(' — ');
-                                        return txt
-                                          ? curCfg.classes.length > 1
-                                            ? `${k.nom}: ${txt}`
-                                            : txt
-                                          : '';
-                                      })
-                                      .filter(Boolean)
-                                      .join(' | ')}
-                                  </td>
-                                  {curCfg.classes.map((k) => {
-                                    const log = getLogEntry(curState, k.id, it.id);
-                                    const sessionHrs = log.date
-                                      ? formatHoursLabel(getLoggedItemHours(it, log))
-                                      : null;
-                                    return (
-                                      <td
-                                        key={k.id}
-                                        className="border border-slate-400 p-1 text-center font-mono-num"
-                                      >
-                                        {log.date ? (
+                                      let spanCount = 1;
+                                      let hasInProgress = curInfo.status === 'in_progress';
+                                      for (
+                                        let nextIdx = rowIdx + 1;
+                                        nextIdx < slice.rows.length;
+                                        nextIdx++
+                                      ) {
+                                        const nextInfo = getClassRowSession(
+                                          slice.rows[nextIdx],
+                                          k.id
+                                        );
+                                        if (!nextInfo || nextInfo.key !== curInfo.key) break;
+                                        spanCount++;
+                                        if (nextInfo.status === 'in_progress') {
+                                          hasInProgress = true;
+                                        }
+                                      }
+
+                                      const sessionDurationText = formatSessionDurationAR(
+                                        curInfo.dur
+                                      );
+                                      return (
+                                        <td
+                                          key={k.id}
+                                          rowSpan={spanCount > 1 ? spanCount : undefined}
+                                          className={`border border-slate-400 p-1 text-center font-mono-num align-middle ${
+                                            spanCount > 1 ? 'bg-teal-50/25 print-exact' : ''
+                                          }`}
+                                        >
                                           <div className="leading-tight space-y-0.5">
                                             <div className="ltr-inline">
-                                              {formatDateFR(log.date)}
-                                              {log.status === 'in_progress' ? ' (ج)' : ''}
+                                              {formatDateFR(curInfo.date)}
+                                              {hasInProgress ? ' (ج)' : ''}
                                             </div>
                                             <div className="text-[8.5px] font-semibold text-teal-900">
-                                              {sessionHrs} س
+                                              {sessionDurationText}
                                             </div>
                                           </div>
-                                        ) : null}
-                                      </td>
-                                    );
-                                  })}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              }
+
+                              const fs = row.fs;
+                              return (
+                                <tr key={fs.id} className="bg-amber-50/40 print-exact">
+                                  <td className="border border-slate-400 p-1">
+                                    <span className="ml-1 font-mono">☑</span>
+                                    <strong>[{fs.kind}]</strong> {fs.title} (
+                                    {formatSessionDurationAR(Number(fs.duration) || 1)})
+                                  </td>
+                                  <td className="border border-slate-400 p-1">
+                                    {fs.homework || ''}
+                                  </td>
+                                  {curCfg.classes.map((k) => (
+                                    <td
+                                      key={k.id}
+                                      className="border border-slate-400 p-1 text-center font-mono-num"
+                                    >
+                                      {k.id === fs.classId ? (
+                                        <div className="leading-tight space-y-0.5">
+                                          <div className="ltr-inline">{formatDateFR(fs.date)}</div>
+                                          <div className="text-[8.5px] font-semibold text-teal-900">
+                                            {formatSessionDurationAR(Number(fs.duration) || 1)}
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        ''
+                                      )}
+                                    </td>
+                                  ))}
                                 </tr>
                               );
-                            }
-
-                            const fs = row.fs;
-                            return (
-                              <tr key={fs.id} className="bg-amber-50/40 print-exact">
-                                <td className="border border-slate-400 p-1">
-                                  <span className="ml-1 font-mono">☑</span>
-                                  <strong>[{fs.kind}]</strong> {fs.title} ({formatHoursLabel(fs.duration)} س)
-                                </td>
-                                <td className="border border-slate-400 p-1">{fs.homework || ''}</td>
-                                {curCfg.classes.map((k) => (
-                                  <td
-                                    key={k.id}
-                                    className="border border-slate-400 p-1 text-center font-mono-num"
-                                  >
-                                    {k.id === fs.classId ? (
-                                      <div className="leading-tight space-y-0.5">
-                                        <div className="ltr-inline">{formatDateFR(fs.date)}</div>
-                                        <div className="text-[8.5px] font-semibold text-teal-900">
-                                          {formatHoursLabel(fs.duration)} س
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      ''
-                                    )}
-                                  </td>
-                                ))}
-                              </tr>
-                            );
-                          })}
+                            });
+                          })()}
 
                           {slice.isLast && (
                             <tr className="bg-teal-50/80 font-bold text-teal-950 print-exact">
@@ -1977,7 +2056,16 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                 const totalChHours =
                                   ch.items.reduce((acc, it) => {
                                     const log = getLogEntry(curState, k.id, it.id);
-                                    return log.date ? acc + getLoggedItemHours(it, log) : acc;
+                                    return log.date
+                                      ? acc +
+                                          getLoggedItemHours(
+                                            it,
+                                            log,
+                                            curState,
+                                            k.id,
+                                            curCurriculum.items
+                                          )
+                                      : acc;
                                   }, 0) +
                                   chFree
                                     .filter(
@@ -2477,7 +2565,16 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         {curCfg.classes.map((k) => {
                           const doneH = ch.items.reduce((a, it) => {
                             const log = getLogEntry(curState, k.id, it.id);
-                            return log.date ? a + getLoggedItemHours(it, log) : a;
+                            return log.date
+                              ? a +
+                                  getLoggedItemHours(
+                                    it,
+                                    log,
+                                    curState,
+                                    k.id,
+                                    curCurriculum.items
+                                  )
+                              : a;
                           }, 0);
                           return (
                             <td key={k.id} className="border border-slate-400 p-1 text-center font-mono-num">
