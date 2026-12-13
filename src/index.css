@@ -1280,3 +1280,21 @@ table.print-layout-frame > tfoot > tr > td {
   color: #0f172a !important;
   border: 1.2pt solid #0f172a;
 }
+
+/* الفهرس: بلا شبكة، خط فاصل عند بداية كل محور، ونقاط موصلة بين العنوان ورقم الصفحة */
+:is(.a4-preview-sheet, #print-area) table.print-toc {
+  border-bottom: 0.8pt solid #134e4a;
+}
+:is(.a4-preview-sheet, #print-area) table.print-toc th,
+:is(.a4-preview-sheet, #print-area) table.print-toc td {
+  border: 0 !important;
+}
+:is(.a4-preview-sheet, #print-area) table.print-toc tbody tr.print-toc-group-start td {
+  border-top: 0.6pt solid #94a3b8 !important;
+}
+:is(.a4-preview-sheet, #print-area) .print-toc-leader {
+  flex: 1 1 auto;
+  min-width: 1.5rem;
+  border-bottom: 2px dotted #475569;
+  transform: translateY(-0.25em);
+}

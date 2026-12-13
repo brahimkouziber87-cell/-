@@ -92,7 +92,7 @@ const PRINT_SECTION_LABELS: Array<{ key: keyof PrintSectionsConfig; label: strin
   { key: 'cover', label: 'صفحة الغلاف الرسمية' },
   { key: 'toc', label: 'صفحة الفهرس المطبوعة' },
   { key: 'profile', label: 'البطاقة المهنية وجدول الحصص' },
-  { key: 'dividers', label: 'فواصل المستويات' },
+  { key: 'dividers', label: 'فواصل المستويات والأسدس الثاني' },
   { key: 'studentDirectory', label: 'اللائحة الاسمية للتلاميذ (ر.ت · رقم مسار · الاسم)' },
   { key: 'pacing', label: 'التوزيع الدوري والعطل' },
   { key: 'diagnostic', label: 'بطاقة التقويم التشخيصي' },

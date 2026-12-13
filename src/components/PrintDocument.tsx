@@ -188,6 +188,24 @@ interface ChapterPageSlice {
   rows: LessonTableRowEntry[];
 }
 
+/** أسماء المستويات بالفرنسية مكتوبة لقالب LaTeX (2\textsuperscript{ème})؛ تُعرض هنا بأس علوي حقيقي. */
+function renderLatexFR(text: string): React.ReactNode[] {
+  return text
+    .split(/\\textsuperscript\{([^}]*)\}/g)
+    .map((part, i) => (i % 2 === 1 ? <sup key={i}>{part}</sup> : part));
+}
+
+/** الدفتر السنوي: موضع أول درس أو فرض من الأسدس الثاني في الترتيب الزمني (-1 إن لم يكن الدفتر سنويا). */
+function findS2StartOrderIdx(cur: BuiltCurriculum): number {
+  if (!cur.level.annual) return -1;
+  const idx = cur.order.findIndex(([kind, ref]) =>
+    kind === 'L'
+      ? cur.chapters.find((c) => c.n === ref)?.semester === 2
+      : cur.level.evals.find((e) => e.id === ref)?.semester === 2
+  );
+  return idx > 0 ? idx : -1;
+}
+
 function paginateChapterForA4(
   ch: BuiltCurriculum['chapters'][number],
   chFree: FreeSessionEntry[],
@@ -419,7 +437,15 @@ export function buildPrintPageIndex(
         group: groupLabel,
       });
     }
+    const s2StartIdx = sec.dividers && (sec.lessons || sec.evals) ? findS2StartOrderIdx(cur) : -1;
     cur.order.forEach(([kind, ref], idx) => {
+      if (idx === s2StartIdx) {
+        pages.push({
+          anchorId: `print-sec-${prefix}-s2-divider`,
+          title: 'فاصل: الأسدس الثاني',
+          group: groupLabel,
+        });
+      }
       if (kind === 'L' && sec.lessons) {
         const ch = cur.chapters.find((cItem) => cItem.n === ref);
         if (ch) {
@@ -1254,29 +1280,37 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 </span>
                 <span>{renderProfYear()}</span>
               </div>
-              <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-3">
+              {/* فهرس على طريقة الوثائق الرسمية: بلا شبكة، والعنوان موصول برقم الصفحة بنقاط */}
+              <table className="print-toc w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-3">
                 <thead>
                   <tr className="bg-teal-900 text-white print-exact">
-                    <th className="border border-slate-400 p-1 w-10 text-center">رقم</th>
-                    <th className="border border-slate-400 p-1 w-1/4 text-right">المحور / المستوى</th>
-                    <th className="border border-slate-400 p-1 text-right">عنوان الوثيقة أو الدرس</th>
-                    <th className="border border-slate-400 p-1 w-16 text-center">مرجع</th>
+                    <th className="p-1 w-10 text-center">رقم</th>
+                    <th className="p-1 w-1/4 text-right">المحور / المستوى</th>
+                    <th className="p-1 text-right">عنوان الوثيقة أو الدرس</th>
+                    <th className="p-1 w-14 text-center">الصفحة</th>
                   </tr>
                 </thead>
                 <tbody>
                   {chunk.map((entry, localIdx) => {
                     const globalIdx = startIdx + localIdx;
+                    // اسم المحور يُكتب مرة واحدة في بداية مجموعته (وفي أول كل صفحة من الفهرس)
+                    const groupStart = localIdx === 0 || chunk[localIdx - 1].group !== entry.group;
                     return (
-                      <tr key={entry.anchorId}>
-                        <td className="border border-slate-400 p-1 text-center font-mono-num font-bold">
+                      <tr key={entry.anchorId} className={groupStart ? 'print-toc-group-start' : undefined}>
+                        <td className="p-1 text-center font-mono-num text-slate-500">
                           {String(globalIdx + 1).padStart(2, '0')}
                         </td>
-                        <td className="border border-slate-400 p-1 font-semibold text-teal-950">
-                          {entry.group}
+                        <td className="p-1 font-semibold text-teal-950 print-head-font">
+                          {groupStart ? entry.group : ''}
                         </td>
-                        <td className="border border-slate-400 p-1">{entry.title}</td>
-                        <td className="border border-slate-400 p-1 text-center font-mono-num text-slate-600">
-                          ص {pageNumByAnchor.get(entry.anchorId) ?? globalIdx + 1}
+                        <td className="p-1">
+                          <div className="flex items-baseline gap-1">
+                            <span>{entry.title}</span>
+                            <span className="print-toc-leader" aria-hidden="true" />
+                          </div>
+                        </td>
+                        <td className="p-1 text-center font-mono-num font-bold text-teal-950">
+                          {pageNumByAnchor.get(entry.anchorId) ?? globalIdx + 1}
                         </td>
                       </tr>
                     );
@@ -1460,7 +1494,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </h2>
                   <div className="text-xl font-bold text-slate-800">{curSemAR}</div>
                   <div className="text-sm text-slate-600 ltr-inline font-semibold">
-                    {curLv.coverFR} — {curSemFR}
+                    {renderLatexFR(curLv.coverFR)} — {curSemFR}
                   </div>
                   <div className="mt-4 w-4/5 border-2 border-teal-900/40 bg-teal-50/70 rounded-xl p-4 text-xs space-y-2 print-exact">
                     <div>
@@ -1853,7 +1887,45 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               )}
 
             {/* 5. CHAPTERS & EVALUATIONS IN CHRONOLOGICAL ORDER */}
-            {curCurriculum.order.map(([kind, ref], idx) => {
+            {curCurriculum.order.map(([kind, ref], idx) => [
+              // فاصل بداية الأسدس الثاني (الدفتر السنوي)
+              sec.dividers &&
+              (sec.lessons || sec.evals) &&
+              idx === findS2StartOrderIdx(curCurriculum) ? (
+                <React.Fragment key={`${prefix}-s2-divider`}>
+                  {renderBlankSheet(`print-sec-${prefix}-s2-divider-blank`)}
+                  {renderSheet(
+                    `${prefix}-s2-divider`,
+                    `print-sec-${prefix}-s2-divider`,
+                    <div className="print-divider-frame border-4 border-double border-teal-900 min-h-[250mm] p-8 flex flex-col items-center justify-center text-center gap-6">
+                      <div className="text-xs font-bold tracking-wider text-slate-600 uppercase ltr-inline">
+                        {curLv.short} · Semestre II
+                      </div>
+                      <div className="w-24 border-b-[3px] border-amber-500" />
+                      <h2 className="print-title-font text-5xl font-bold text-teal-950 leading-snug">الأسدس الثاني</h2>
+                      <div className="text-xl font-bold text-slate-800">{curLv.cover}</div>
+                      <div className="text-sm text-slate-600 ltr-inline font-semibold">
+                        {renderLatexFR(curLv.coverFR)} — Semestre II
+                      </div>
+                      <div className="mt-4 w-4/5 border-2 border-teal-900/40 bg-teal-50/70 rounded-xl p-4 text-xs space-y-2 print-exact">
+                        <div>
+                          <strong className="text-teal-950">الأقسام المعنية: </strong>
+                          <span className="ltr-inline font-bold text-teal-950">
+                            {curCfg.classes.map((k) => k.nom).join('  —  ')}
+                          </span>
+                        </div>
+                        {typeof curLv.s2StartWeek === 'number' && (
+                          <div className="text-slate-700 tabular-nums">
+                            بداية الأسدس الثاني: <strong>الأسبوع {curLv.s2StartWeek}</strong> من التوزيع السنوي
+                          </div>
+                        )}
+                      </div>
+                    </div>,
+                    { extraClassName: 'print-divider-page', dir: 'rtl', omitFooter: true }
+                  )}
+                </React.Fragment>
+              ) : null,
+              (() => {
               if (kind === 'L') {
                 if (!sec.lessons) return null;
                 const ch = curCurriculum.chapters.find((cItem) => cItem.n === ref);
@@ -2477,7 +2549,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   )}
                 </React.Fragment>
               );
-            })}
+              })(),
+            ])}
 
             {/* 6. STUDENT ROSTERS (POPULATED OR BLANK PRINTABLE TEMPLATE — PAGINATED) */}
             {sec.rosters &&
