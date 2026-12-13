@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import type { BuiltCurriculum } from '../data/curricula';
+import { resolveLevelKey, type BuiltCurriculum } from '../data/curricula';
 import {
   type CycleKey,
   getTrackNorm,
@@ -228,13 +228,8 @@ export const NormsView: React.FC<NormsViewProps> = ({
             <tbody className="divide-y divide-slate-200">
               {visibleRows.map((row) => {
                 const isActive = row.trackCode === activeTrackCode;
-                const semesterSuffix = curriculum.level.annual
-                  ? '_Y'
-                  : curriculum.level.semester === 2
-                    ? '_S2'
-                    : '_S1';
                 const targetLevelKey = row.defaultLevelKey
-                  ? `${row.trackCode}${semesterSuffix}`
+                  ? (resolveLevelKey(row.defaultLevelKey) ?? undefined)
                   : undefined;
 
                 return (

@@ -17,7 +17,8 @@ import {
 } from '../utils/schedule';
 import { MathText } from './MathText';
 
-export type PrintScope = 'semester' | 'full_year' | 'all_classes';
+/** semester: المستوى الحالي (الدفتر السنوي)؛ all_classes: كل المستويات المختارة */
+export type PrintScope = 'semester' | 'all_classes';
 
 export type PrintBindingMode = 'rtl_single' | 'rtl_duplex' | 'ltr_single' | 'standard';
 
@@ -134,7 +135,6 @@ export interface PrintPageIndexEntry {
 export function buildPrintPageIndex(
   primary: SemesterBundle,
   options: PrintOptions = DEFAULT_PRINT_OPTIONS,
-  secondary?: SemesterBundle | null,
   allBundles?: SemesterBundle[]
 ): PrintPageIndexEntry[] {
   const sec = options.sections;
@@ -150,17 +150,7 @@ export function buildPrintPageIndex(
             groupLabel: `${b.curriculum.level.short} — ${levelPeriodLabel(b.curriculum.level)}`,
           };
         })
-      : options.scope === 'full_year' && secondary
-        ? primary.curriculum.level.semester === 1
-          ? [
-              { bundle: primary, prefix: 's1', tag: 'الأسدس 1', groupLabel: 'الأسدس 1' },
-              { bundle: secondary, prefix: 's2', tag: 'الأسدس 2', groupLabel: 'الأسدس 2' },
-            ]
-          : [
-              { bundle: secondary, prefix: 's1', tag: 'الأسدس 1', groupLabel: 'الأسدس 1' },
-              { bundle: primary, prefix: 's2', tag: 'الأسدس 2', groupLabel: 'الأسدس 2' },
-            ]
-        : [
+      : [
             {
               bundle: primary,
               prefix: 's',
@@ -334,7 +324,6 @@ interface PrintDocumentProps {
   langMode?: LangMode;
   isPreview?: boolean;
   options?: PrintOptions;
-  secondaryBundle?: SemesterBundle | null;
   allBundles?: SemesterBundle[];
 }
 
@@ -535,7 +524,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   langMode = 'bilingual',
   isPreview = false,
   options = DEFAULT_PRINT_OPTIONS,
-  secondaryBundle = null,
   allBundles,
 }) => {
   const sec = options.sections;
@@ -569,21 +557,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   });
   const isAllClasses =
     options.scope === 'all_classes' && Boolean(allBundles && allBundles.length > 0);
-  const isAnnual = !isAllClasses && options.scope === 'full_year' && Boolean(secondaryBundle);
 
   const semesterBundles: Array<{ bundle: SemesterBundle; prefix: string }> = isAllClasses && allBundles
     ? allBundles.map((b) => ({ bundle: b, prefix: b.curriculum.level.key }))
-    : isAnnual && secondaryBundle
-      ? curriculum.level.semester === 1
-        ? [
-            { bundle: primaryBundle, prefix: 's1' },
-            { bundle: secondaryBundle, prefix: 's2' },
-          ]
-        : [
-            { bundle: secondaryBundle, prefix: 's1' },
-            { bundle: primaryBundle, prefix: 's2' },
-          ]
-      : [{ bundle: primaryBundle, prefix: 's' }];
+    : [{ bundle: primaryBundle, prefix: 's' }];
 
   const c = state.config;
   const lv = curriculum.level;
@@ -617,22 +594,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   });
 
   const isMultiTrack = uniqueTracks.length > 1;
-  const semestersIncluded = new Set(semesterBundles.map(({ bundle }) => bundle.curriculum.level.semester));
-  const allAnnual = semesterBundles.every(({ bundle }) => bundle.curriculum.level.annual);
-  const semAR = allAnnual
-    ? 'السنة الدراسية'
-    : semestersIncluded.size > 1
-      ? 'الأسدس الأول والثاني'
-      : semestersIncluded.has(2)
-        ? 'الأسدس الثاني'
-        : 'الأسدس الأول';
-  const semFR = allAnnual
-    ? 'Année scolaire'
-    : semestersIncluded.size > 1
-      ? 'Semestres I & II'
-      : semestersIncluded.has(2)
-        ? 'Semestre II'
-        : 'Semestre I';
+  const semAR = levelPeriodLabel(lv);
+  const semFR = levelPeriodLabel(lv, 'fr');
   const scheduleCols = getPrintScheduleCols(
     c.scheduleSystem,
     mergedClassRows.map((row) => row.cls)
@@ -737,7 +700,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const logoSrc = resolveInstitutionLogo(c.customLogo);
   const isBiof = langMode === 'biof';
   const showPageNumbers = options.showPageNumbers !== false;
-  const fullPageIndex = buildPrintPageIndex(primaryBundle, options, secondaryBundle, allBundles);
+  const fullPageIndex = buildPrintPageIndex(primaryBundle, options, allBundles);
   const totalPages = fullPageIndex.length;
   const pageNumByAnchor = new Map<string, number>();
   fullPageIndex.forEach((entry, idx) => pageNumByAnchor.set(entry.anchorId, idx + 1));
@@ -1161,7 +1124,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         const curEvalIds = curLv.evals.map((e) => e.id);
         const curShowAct =
           curState.students.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
-        const curRosterKeys = curShowAct ? [...curEvalIds, 'ACT'] : curEvalIds;
         const curSemAR = levelPeriodLabel(curLv);
         const curSemFR = levelPeriodLabel(curLv, 'fr');
 

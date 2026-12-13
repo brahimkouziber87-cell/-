@@ -766,7 +766,6 @@ export const SetupView: React.FC<SetupViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {trackGroups.map((grp) => {
             const groupKeys = grp.levels.map((l) => l.key);
-            const canHideWholeGroup = visibleLevels.length > groupKeys.length;
             const hasCurrent = groupKeys.includes(state.levelKey);
             return (
               <div
@@ -786,21 +785,6 @@ export const SetupView: React.FC<SetupViewProps> = ({
                       {grp.short}
                     </div>
                   </div>
-                  {grp.levels.length > 1 && canHideWholeGroup && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPendingDeleteTarget({
-                          keys: groupKeys,
-                          label: `${grp.short} (الأسدس 1 + 2)`,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-red-700 border border-red-200 bg-white rounded hover:bg-red-50 whitespace-nowrap shrink-0"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      حذف المسلك
-                    </button>
-                  )}
                 </div>
 
                 <div className="space-y-1.5">

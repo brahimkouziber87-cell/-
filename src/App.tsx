@@ -296,7 +296,11 @@ export default function App() {
   const levelKey = CURRICULA[state.levelKey] ? state.levelKey : DEFAULT_LEVEL_KEY;
   const [tab, setTab] = useState<TabKey>('today');
   const [printOptions, setPrintOptionsState] = useState<PrintOptions>(() =>
-    loadSavedPrintOptions(DEFAULT_PRINT_OPTIONS)
+    (() => {
+      const saved = loadSavedPrintOptions(DEFAULT_PRINT_OPTIONS);
+      // النطاق القديم «السنة الكاملة (س1 + س2)» لم يعد له معنى في الدفتر السنوي
+      return (saved.scope as string) === 'full_year' ? { ...saved, scope: 'semester' as const } : saved;
+    })()
   );
   const setPrintOptions = useCallback((next: PrintOptions) => {
     setPrintOptionsState(next);
@@ -334,26 +338,6 @@ export default function App() {
     () => getBuiltCurriculum(levelKey, state.customChapters),
     [levelKey, state.customChapters]
   );
-
-  const siblingLevelKey = useMemo(() => {
-    if (curriculum.level.annual) return null;
-    const match = Object.values(CURRICULA).find(
-      (lv) =>
-        lv.trackCode === curriculum.level.trackCode &&
-        lv.semester !== curriculum.level.semester
-    );
-    return match?.key || null;
-  }, [curriculum.level.trackCode, curriculum.level.semester, curriculum.level.annual]);
-
-  const secondaryBundle = useMemo<SemesterBundle | null>(() => {
-    if (printOptions.scope !== 'full_year' || !siblingLevelKey) return null;
-    const siblingState = loadSemesterState(siblingLevelKey);
-    const siblingCurriculum = getBuiltCurriculum(
-      siblingLevelKey,
-      siblingState.customChapters
-    );
-    return { state: siblingState, curriculum: siblingCurriculum };
-  }, [printOptions.scope, siblingLevelKey, state]);
 
   const allBundles = useMemo<SemesterBundle[]>(() => {
     if (printOptions.scope !== 'all_classes') return [];
@@ -998,13 +982,11 @@ export default function App() {
                   onViewModeChange={(mode) => setTab(mode === 'preview' ? 'preview' : 'data')}
                   printOptions={printOptions}
                   onChangePrintOptions={setPrintOptions}
-                  secondaryBundle={secondaryBundle}
                   allBundles={allBundles}
                   selectedAllLevelKeys={selectedAllLevelKeys}
                   onChangeSelectedAllLevelKeys={setSelectedAllLevelKeys}
                   hiddenLevelKeys={hiddenLevelKeys}
                   onDeleteLevels={handleDeleteLevels}
-                  hasSiblingSemester={Boolean(siblingLevelKey)}
                   onUpdateState={handleUpdateState}
                   onReplaceState={handleReplaceState}
                   onToast={showToast}
@@ -1119,7 +1101,6 @@ export default function App() {
           curriculum={curriculum}
           langMode={langMode}
           options={printOptions}
-          secondaryBundle={secondaryBundle}
           allBundles={allBundles}
         />
       )}

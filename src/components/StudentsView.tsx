@@ -12,7 +12,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { CURRICULA, type BuiltCurriculum } from '../data/curricula';
+import type { BuiltCurriculum } from '../data/curricula';
 import type { SemesterState, StudentRecord } from '../types';
 import {
   analyzeMassarFile,
@@ -26,7 +26,7 @@ import {
   type MassarWorkbookAnalysis,
 } from '../utils/massar';
 import { computeClassCCAverage, computeStudentCCAverage } from '../utils/schedule';
-import { createSafetySnapshot, syncClassStudentsToLevel } from '../utils/storage';
+import { createSafetySnapshot } from '../utils/storage';
 
 interface StudentsViewProps {
   state: SemesterState;
@@ -48,7 +48,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   // الدفتر السنوي: النقط والمعدل لكل أسدس على حدة (المذكرة 142-08)
   const isAnnual = Boolean(curriculum.level.annual);
   const [gradeSemester, setGradeSemester] = useState<1 | 2>(() => {
-    if (!curriculum.level.annual) return curriculum.level.semester;
     const s2 = curriculum.level.s2StartWeek;
     const w1 = state.config.week1 ? new Date(state.config.week1) : null;
     if (!s2 || !w1 || Number.isNaN(w1.getTime())) return 1;
@@ -80,17 +79,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     syncGenderStats: boolean;
     showColumnMapper: boolean;
   } | null>(null);
-
-  const siblingLevelKey = useMemo(() => {
-    const cur = curriculum.level;
-    if (cur.annual) return null;
-    return (
-      Object.keys(CURRICULA).find((k) => {
-        const other = CURRICULA[k];
-        return other.trackCode === cur.trackCode && other.semester !== cur.semester;
-      }) || null
-    );
-  }, [curriculum.level]);
 
   const activeClass =
     state.config.classes.find((c) => c.id === activeClassId) ||
@@ -608,29 +596,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     );
   };
 
-  const handleCopyRosterToSibling = () => {
-    if (!siblingLevelKey) return;
-    if (!classStudents.length) {
-      onToast('لائحة التلاميذ الحالية فارغة');
-      return;
-    }
-    const res = syncClassStudentsToLevel(
-      siblingLevelKey,
-      activeClassId,
-      activeClass?.nom || activeClassId,
-      classStudents
-    );
-    const targetSemLabel =
-      CURRICULA[siblingLevelKey]?.semester === 2 ? 'الأسدس الثاني' : 'الأسدس الأول';
-    if (res.added === 0 && res.updatedCodes === 0) {
-      onToast(`جميع تلاميذ القسم موجودون مسبقاً في ${targetSemLabel}`);
-    } else {
-      onToast(
-        `تمت مزامنة لائحة ${activeClass?.nom || activeClassId} إلى ${targetSemLabel}: إضافة ${res.added} تلميذا وتحديث ${res.updatedCodes} رمز مسار`
-      );
-    }
-  };
-
   return (
     <div className="space-y-5">
       {/* Header Controls: Class Switcher + Massar Import/Export */}
@@ -726,19 +691,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               لصق نقط فرض دفعة واحدة
             </button>
 
-            {siblingLevelKey && (
-              <button
-                type="button"
-                onClick={handleCopyRosterToSibling}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 whitespace-nowrap"
-                title="نسخ أسماء وأرقام مسار هذا القسم إلى الأسدس المقابل دون مسح النقط"
-              >
-                <Copy className="w-3.5 h-3.5 text-teal-800" />
-                {curriculum.level.semester === 1
-                  ? 'نسخ اللائحة إلى الأسدس الثاني'
-                  : 'نسخ اللائحة إلى الأسدس الأول'}
-              </button>
-            )}
           </div>
         </div>
 

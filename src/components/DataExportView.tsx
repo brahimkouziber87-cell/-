@@ -52,7 +52,6 @@ import {
   loadSemesterState as loadLevelState,
   normalizeState,
   restoreSafetySnapshot,
-  saveSemesterState,
   syncInstitutionProfileAcrossSavedLevels,
 } from '../utils/storage';
 
@@ -64,13 +63,11 @@ interface DataExportViewProps {
   onViewModeChange?: (mode: 'controls' | 'preview') => void;
   printOptions?: PrintOptions;
   onChangePrintOptions?: (next: PrintOptions) => void;
-  secondaryBundle?: SemesterBundle | null;
   allBundles?: SemesterBundle[];
   selectedAllLevelKeys?: string[];
   onChangeSelectedAllLevelKeys?: (keys: string[]) => void;
   hiddenLevelKeys?: string[];
   onDeleteLevels?: (targetKeys: string[], hideFromList?: boolean) => void;
-  hasSiblingSemester?: boolean;
   onUpdateState?: (updater: (prev: SemesterState) => SemesterState) => void;
   onReplaceState: (next: SemesterState, switchLevelKey?: string) => void;
   onToast: (msg: string) => void;
@@ -112,13 +109,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   onViewModeChange,
   printOptions: controlledPrintOptions,
   onChangePrintOptions,
-  secondaryBundle = null,
   allBundles = [],
   selectedAllLevelKeys = [],
   onChangeSelectedAllLevelKeys,
   hiddenLevelKeys = [],
   onDeleteLevels,
-  hasSiblingSemester = false,
   onUpdateState,
   onReplaceState,
   onToast,
@@ -263,8 +258,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   }, [state.config.classes, latexClassA, latexClassB]);
 
   const pageIndex = useMemo(
-    () => buildPrintPageIndex({ state, curriculum }, printOptions, secondaryBundle, allBundles),
-    [state, curriculum, printOptions, secondaryBundle, allBundles]
+    () => buildPrintPageIndex({ state, curriculum }, printOptions, allBundles),
+    [state, curriculum, printOptions, allBundles]
   );
 
   const toggleAllLevelKey = (k: string) => {
@@ -562,25 +557,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    {curriculum.level.annual
-                      ? 'الدفتر السنوي كاملا'
-                      : `الأسدس الحالي (${curriculum.level.semester === 1 ? 'س1' : 'س2'})`}
+                    المستوى الحالي (الدفتر السنوي)
                   </button>
-                  {hasSiblingSemester && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updatePrintOptions({ ...printOptions, scope: 'full_year' })
-                      }
-                      className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
-                        printOptions.scope === 'full_year'
-                          ? 'bg-white text-teal-950 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      السنة الكاملة للمستوى (س1 + س2)
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() =>
@@ -739,20 +717,13 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       type="button"
                       onClick={() => {
                         const hiddenSet = new Set(hiddenLevelKeys);
-                        const sameSem = Object.values(CURRICULA)
-                          .filter(
-                            (lv) =>
-                              lv.semester === curriculum.level.semester &&
-                              (!hiddenSet.has(lv.key) || lv.key === state.levelKey)
-                          )
-                          .map((lv) => lv.key);
-                        onChangeSelectedAllLevelKeys(sameSem);
+                        onChangeSelectedAllLevelKeys(
+                          Object.keys(CURRICULA).filter((k) => !hiddenSet.has(k) || k === state.levelKey)
+                        );
                       }}
                       className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
                     >
-                      {curriculum.level.annual
-                        ? 'كل المستويات'
-                        : `كل مستويات الأسدس ${curriculum.level.semester === 1 ? 'الأول' : 'الثاني'}`}
+                      كل المستويات
                     </button>
                     <button
                       type="button"
@@ -876,9 +847,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 <strong>المعاينة المطابقة للطباعة:</strong>{' '}
                 {printOptions.scope === 'all_classes' && allBundles.length > 0
                   ? `الدفتر الشامل لجميع الأقسام (${totalAllModeClasses} أقسام عبر ${allBundles.length} برامج)`
-                  : printOptions.scope === 'full_year' && secondaryBundle
-                    ? `${curriculum.level.cover} — السنة الدراسية الكاملة (الأسدس 1 + الأسدس 2)`
-                    : curriculum.level.name}{' '}
+                  : curriculum.level.name}{' '}
                 · اللغة:{' '}
                 {langMode === 'biof'
                   ? 'خيار فرنسية BIOF'
@@ -980,7 +949,6 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                     langMode={langMode}
                     isPreview={true}
                     options={printOptions}
-                    secondaryBundle={secondaryBundle}
                     allBundles={allBundles}
                   />
                 </div>
@@ -1271,15 +1239,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             const visibleCount = Object.keys(CURRICULA).filter(
               (k) => !hiddenLevelKeys.includes(k) || k === state.levelKey
             ).length;
-            const trackKeys = Object.values(CURRICULA)
-              .filter(
-                (lv) =>
-                  lv.trackCode === curriculum.level.trackCode &&
-                  (!hiddenLevelKeys.includes(lv.key) || lv.key === state.levelKey)
-              )
-              .map((lv) => lv.key);
             const canHideCurrent = visibleCount > 1;
-            const canHideTrack = trackKeys.length > 1 && visibleCount > trackKeys.length;
             return (
               <div className="flex flex-wrap items-center gap-2.5 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
                 <span className="text-red-900 font-semibold">
@@ -1294,25 +1254,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }}
                   className="px-3 py-1 bg-red-700 text-white rounded font-semibold hover:bg-red-800"
                 >
-                  {canHideCurrent
-                    ? curriculum.level.annual
-                      ? 'حذف هذا المستوى'
-                      : 'حذف الأسدس الحالي فقط'
-                    : 'مسح بيانات المستوى الحالي'}
+                  {canHideCurrent ? 'حذف هذا المستوى' : 'مسح بيانات المستوى الحالي'}
                 </button>
-                {canHideTrack && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDeleteLevels(trackKeys, true);
-                      setSnapshotInfo(getSafetySnapshotInfo());
-                      setConfirmDeleteLevel(false);
-                    }}
-                    className="px-3 py-1 border border-red-300 bg-white text-red-800 rounded font-semibold hover:bg-red-100/60"
-                  >
-                    حذف المسلك كاملاً (الأسدس 1 + 2)
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteLevel(false)}
