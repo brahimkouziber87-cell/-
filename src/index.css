@@ -418,8 +418,8 @@
 .a4-preview-sheet .print-sheet-roster table:not(.print-layout-frame) td,
 #print-area .print-sheet-roster table:not(.print-layout-frame) th,
 #print-area .print-sheet-roster table:not(.print-layout-frame) td {
-  font-size: min(calc(var(--print-cell-size) * 0.875), 11px) !important;
-  line-height: 1.2 !important;
+  font-size: min(calc(var(--print-cell-size) * 0.95), 11.5px) !important;
+  line-height: 1.3 !important;
   padding-top: 1px !important;
   padding-bottom: 1px !important;
   height: auto !important;
@@ -935,7 +935,7 @@
 
 .a4-preview-sheet.print-density-compact .print-sig-cell,
 #print-area.print-density-compact .print-sig-cell {
-  height: 44px !important;
+  height: 88px !important;
 }
 
 /* ==========================================================================

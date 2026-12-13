@@ -239,7 +239,8 @@ function paginateChapterForA4(
   const pageCapacity = Math.max(11, densityBase * orientMult * fontScaleMult);
   const capCount = (langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities).length;
   const firstPageOverhead = capCount > 0 ? Math.min(4.2, 1.4 + capCount * 0.55) : 0.4;
-  const tailSignatureOverhead = 4.2;
+  // خانة التوقيعات بارتفاع 112px (توقيع الأستاذ والمفتش والإدارة مع الخاتم)
+  const tailSignatureOverhead = 6;
 
   if (flatRows.length === 0) {
     return [{ partIdx: 0, isFirst: true, isLast: true, rows: [] }];
@@ -610,13 +611,13 @@ const SignatureBlock: React.FC<{ isBiof?: boolean }> = ({ isBiof = false }) => (
     </thead>
     <tbody>
       <tr>
-        <td className="print-sig-cell border border-slate-400 h-14 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
+        <td className="print-sig-cell border border-slate-400 h-28 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
           {isBiof ? 'Date et signature : .......................' : 'التاريخ والتوقيع: ..........................'}
         </td>
-        <td className="print-sig-cell border border-slate-400 h-14 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
+        <td className="print-sig-cell border border-slate-400 h-28 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
           {isBiof ? 'Le : ............. Cachet et signature :' : 'بتاريخ: ............... الخاتم والتوقيع:'}
         </td>
-        <td className="print-sig-cell border border-slate-400 h-14 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
+        <td className="print-sig-cell border border-slate-400 h-28 p-1.5 align-bottom text-[length:calc(var(--print-base-size)*0.818)] text-slate-500">
           {isBiof ? 'Date et visa : ............................' : 'التاريخ والتأشيرة: ........................'}
         </td>
       </tr>
@@ -948,6 +949,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
       )
     : [];
   const rosterPageSize = getRosterRowsPerPage(options.density);
+  // بالخطين الكبيرين: بطاقة تتبع الفرض والحصيلة الإجمالية تأخذان كثافة الجداول المرجعية حتى تبقى خانة التوقيعات العالية داخل الورقة
+  const largeTextDenseSheet =
+    options.fontScale === 'lg' || options.fontScale === 'xl' ? { extraClassName: 'print-sheet-dense' } : undefined;
 
   const renderPageFooter = (anchorId: string) => {
     if (!showPageNumbers) return null;
@@ -1546,7 +1550,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           })}
                         </tbody>
                       </table>
-                      {isLastChunk && <SignatureBlock isBiof={isBiof} />}
+                      {/* لا خانة توقيعات في لوائح التلاميذ: الورقة كاملة للائحة */}
                     </>,
                     { extraClassName: 'print-sheet-roster' }
                   );
@@ -2366,12 +2370,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       {attachedPaper.pages.length > 0 && `(${attachedPaper.pages.length} صفحة)`}
                     </div>
                   ) : (
-                    <div className="border border-dashed border-slate-400 h-20 flex items-center justify-center text-slate-400 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
+                    <div className="border border-dashed border-slate-400 h-14 flex items-center justify-center text-slate-400 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
                       يُلصق هنا نص موضوع الفرض وعناصر الإجابة وسلم التنقيط
                     </div>
                   )}
                   <SignatureBlock isBiof={isBiof} />
-                  </>
+                  </>,
+                  largeTextDenseSheet
                 )}
 
                 {/* Embedded Exam Paper Pages (PDF/Image Scans) */}
@@ -2534,7 +2539,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           )}
                         </tbody>
                       </table>
-                      {isLastChunk && <SignatureBlock isBiof={isBiof} />}
+                      {/* لا خانة توقيعات في لوائح التلاميذ: الورقة كاملة للائحة */}
                     </>,
                     { extraClassName: 'print-sheet-roster' }
                   );
@@ -2681,7 +2686,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 </div>
 
                 <SignatureBlock isBiof={isBiof} />
-                </>
+                </>,
+                largeTextDenseSheet
               )}
           </React.Fragment>
         );
