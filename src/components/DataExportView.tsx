@@ -30,6 +30,7 @@ import {
   type PrintBindingMode,
   type PrintColorTheme,
   type PrintDensity,
+  type PrintPageFrame,
   type PrintOptions,
   type PrintOrientation,
   type PrintPageIndexEntry,
@@ -135,6 +136,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   };
 
   const [zoom, setZoom] = useState<75 | 90 | 100>(90);
+  // معاينة الصفحات المتقابلة (كتاب مفتوح) — مفيدة للطباعة على الوجهين
+  const [spreadView, setSpreadView] = useState(false);
+  const isDuplex = printOptions.bindingMode === 'rtl_duplex';
+  const showSpread = isDuplex && spreadView;
   const [showSectionFilter, setShowSectionFilter] = useState(false);
   const [showAllLevelsPicker, setShowAllLevelsPicker] = useState(false);
   const [showQuickSetupModal, setShowQuickSetupModal] = useState(false);
@@ -296,6 +301,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     }> = [];
     const map = new Map<string, Array<PrintPageIndexEntry & { pageNumber: number }>>();
     pageIndex.forEach((entry, idx) => {
+      if (entry.blank) return; // الصفحات البيضاء (الطباعة على الوجهين) لا تظهر في قائمة التنقل
       const list = map.get(entry.group) || [];
       if (!map.has(entry.group)) {
         map.set(entry.group, list);
@@ -355,8 +361,9 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     () => ({
       bindingMode: printOptions.bindingMode,
       colorTheme: printOptions.colorTheme,
+      pageFrame: printOptions.pageFrame,
     }),
-    [printOptions.bindingMode, printOptions.colorTheme]
+    [printOptions.bindingMode, printOptions.colorTheme, printOptions.pageFrame]
   );
 
   const handleExportAllLatexPairs = () => {
@@ -604,6 +611,23 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   ))}
                 </div>
 
+                {isDuplex && (
+                  <button
+                    type="button"
+                    aria-pressed={spreadView}
+                    onClick={() => setSpreadView((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                      spreadView
+                        ? 'border-teal-800 bg-teal-50 text-teal-950'
+                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                    }`}
+                    title="عرض كل صفحتين متقابلتين كما في الدفتر المسلَّك المفتوح"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-teal-800" />
+                    صفحات متقابلة
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setShowSectionFilter((v) => !v)}
@@ -687,10 +711,35 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   <option value="normal">كثافة عادية</option>
                   <option value="compact">مضغوط (للوائح 35–42 تلميذ)</option>
                 </select>
+
+                <select
+                  aria-label="إطار الصفحات"
+                  value={printOptions.pageFrame ?? 'double'}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      pageFrame: e.target.value as PrintPageFrame,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="double">إطار مزدوج</option>
+                  <option value="single">إطار بسيط</option>
+                  <option value="none">بدون إطار</option>
+                </select>
               </div>
               <span className="text-[11px] text-slate-500">
                 تُحفظ إعدادات الطباعة والتسليك تلقائياً وتُطبّق أيضاً على LaTeX والتقارير.
               </span>
+              {isDuplex && (
+                <div className="w-full rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-sky-950">
+                  <strong>الطباعة على الوجهين:</strong> هامش التسليك (22 مم) يمين الصفحات الفردية ويسار الزوجية، ورقم الصفحة
+                  في الحافة الخارجية، والغلاف وحده على ورقته وكل فاصل يبدأ على وجه. في نافذة الطباعة اختر:{' '}
+                  <strong>الطباعة على الوجهين ← القلب على الحافة الطويلة</strong> · المقياس <strong>100%</strong> · الهوامش{' '}
+                  <strong>افتراضية</strong> · تفعيل <strong>رسومات الخلفية</strong>. الأوراق المؤطرة بالبرتقالي تتجاوز صفحة
+                  A4 فتُخل بتناوب الوجهين: عالجها قبل الطباعة.
+                </div>
+              )}
             </div>
 
             {/* All-Classes / Multi-Level Selector Bar */}
@@ -940,8 +989,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               ) : (
                 <div
                   className={`${
-                    printOptions.orientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[215mm]'
-                  } mx-auto ${zoomClass}`}
+                    showSpread ? 'a4-spread-scroll' : printOptions.orientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[215mm]'
+                  } mx-auto ${showSpread ? 'a4-spread a4-zoom-spread' : zoomClass}`}
                 >
                   <PrintDocument
                     state={state}

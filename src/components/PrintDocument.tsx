@@ -28,6 +28,9 @@ export type PrintColorTheme = 'official' | 'ink_saver';
 
 export type PrintDensity = 'normal' | 'compact';
 
+/** إطار الصفحة المطبوعة (يطابق إطار تصدير LaTeX) */
+export type PrintPageFrame = 'none' | 'single' | 'double';
+
 export const DEFAULT_APP_LOGO: string = appIcon;
 
 export function resolveInstitutionLogo(customLogo?: string): string | null {
@@ -60,6 +63,8 @@ export interface PrintOptions {
   sections: PrintSectionsConfig;
   includeBlankRosters: boolean;
   showPageNumbers?: boolean;
+  /** إطار الصفحات (الافتراضي: مزدوج) */
+  pageFrame?: PrintPageFrame;
 }
 
 export const DEFAULT_PRINT_SECTIONS: PrintSectionsConfig = {
@@ -86,6 +91,7 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   sections: DEFAULT_PRINT_SECTIONS,
   includeBlankRosters: false,
   showPageNumbers: true,
+  pageFrame: 'double',
 };
 
 const TOC_ROWS_PER_PAGE = 28;
@@ -118,7 +124,8 @@ export function getPrintRootClasses(options: PrintOptions): string {
     options.colorTheme === 'ink_saver' ? 'print-theme-ink-saver' : 'print-theme-official';
   const densityClass =
     options.density === 'compact' ? 'print-density-compact' : 'print-density-normal';
-  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass}`;
+  const frameClass = `print-frame-${options.pageFrame ?? 'double'}`;
+  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass}`;
 }
 
 export interface SemesterBundle {
@@ -130,7 +137,11 @@ export interface PrintPageIndexEntry {
   anchorId: string;
   title: string;
   group: string;
+  /** صفحة بيضاء مقصودة (ظهر الغلاف، أو قبل فاصل) حتى يبدأ القسم الموالي على وجه في الطباعة على الوجهين */
+  blank?: boolean;
 }
+
+export const isDuplexBinding = (options: PrintOptions) => options.bindingMode === 'rtl_duplex';
 
 export function buildPrintPageIndex(
   primary: SemesterBundle,
@@ -313,6 +324,22 @@ export function buildPrintPageIndex(
       })
     );
     pages.splice(tocInsertIdx, 0, ...tocEntriesToInsert);
+  }
+
+  // الطباعة على الوجهين (Recto-Verso): الغلاف وحده على ورقته، وكل فاصل يبدأ على وجه (صفحة فردية)
+  if (isDuplexBinding(options)) {
+    const out: PrintPageIndexEntry[] = [];
+    pages.forEach((p) => {
+      const startsOnRecto = p.anchorId.endsWith('-divider');
+      if (startsOnRecto && out.length % 2 === 1) {
+        out.push({ anchorId: `${p.anchorId}-blank`, title: 'صفحة بيضاء (ظهر الورقة)', group: p.group, blank: true });
+      }
+      out.push(p);
+      if (p.anchorId === 'print-sec-cover') {
+        out.push({ anchorId: 'print-sec-cover-blank', title: 'ظهر الغلاف (صفحة بيضاء)', group: p.group, blank: true });
+      }
+    });
+    return out;
   }
 
   return pages;
@@ -705,26 +732,48 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const pageNumByAnchor = new Map<string, number>();
   fullPageIndex.forEach((entry, idx) => pageNumByAnchor.set(entry.anchorId, idx + 1));
 
-  const tocChunks = sec.toc ? chunkArray(fullPageIndex, TOC_ROWS_PER_PAGE) : [];
+  const isDuplex = isDuplexBinding(options);
+  const tocChunks = sec.toc
+    ? chunkArray(
+        fullPageIndex.filter((e) => !e.blank),
+        TOC_ROWS_PER_PAGE
+      )
+    : [];
   const rosterPageSize = getRosterRowsPerPage(options.density);
 
   const renderPageFooter = (anchorId: string) => {
     if (!showPageNumbers) return null;
     const pNum = pageNumByAnchor.get(anchorId);
+    const pageNumberLabel = pNum ? (
+      <>
+        صفحة <span className="font-mono-num">{pNum}</span> / <span className="font-mono-num">{totalPages}</span>
+      </>
+    ) : null;
     return (
       <div className="print-page-footer pt-1.5 border-t border-slate-300 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-[8.5px] text-slate-600 avoid-break">
-        <span className="truncate">{institutionLine.join(' · ')}</span>
-        <span className="font-bold text-teal-950 shrink-0">
-          {pNum ? (
+        {isDuplex && pNum ? (
+          // على الوجهين: رقم الصفحة في الحافة الخارجية (بعيدا عن التسليك)
+          // الصفحة الفردية تُسلَّك من اليمين فرقمها يسارا، والزوجية بالعكس
+          pNum % 2 === 1 ? (
             <>
-              صفحة <span className="font-mono-num">{pNum}</span> /{' '}
-              <span className="font-mono-num">{totalPages}</span>
+              <span className="truncate">{institutionLine.join(' · ')}</span>
+              <span className="shrink-0">{renderProfYear()}</span>
+              <span className="justify-self-end font-bold text-teal-950">{pageNumberLabel}</span>
             </>
           ) : (
-            ''
-          )}
-        </span>
-        <span className="justify-self-end">{renderProfYear()}</span>
+            <>
+              <span className="font-bold text-teal-950">{pageNumberLabel}</span>
+              <span className="shrink-0">{renderProfYear()}</span>
+              <span className="justify-self-end truncate">{institutionLine.join(' · ')}</span>
+            </>
+          )
+        ) : (
+          <>
+            <span className="truncate">{institutionLine.join(' · ')}</span>
+            <span className="font-bold text-teal-950 shrink-0">{pNum ? pageNumberLabel : ''}</span>
+            <span className="justify-self-end">{renderProfYear()}</span>
+          </>
+        )}
       </div>
     );
   };
@@ -782,6 +831,15 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
       </div>
     );
   };
+
+  /** صفحة بيضاء مقصودة في الطباعة على الوجهين (بلا إطار ولا ترقيم) */
+  const renderBlankSheet = (anchorId: string) =>
+    pageNumByAnchor.has(anchorId)
+      ? renderSheet(anchorId, anchorId, <div className="print-blank-note">صفحة بيضاء — ظهر الورقة</div>, {
+          extraClassName: 'print-blank-page',
+          omitFooter: true,
+        })
+      : null;
 
   return (
     <div
@@ -920,6 +978,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         </div>,
           { extraClassName: 'print-cover-page', dir: 'rtl', omitFooter: true }
         )}
+      {sec.cover && renderBlankSheet('print-sec-cover-blank')}
 
       {/* 1.5 PRINTED OFFICIAL TABLE OF CONTENTS (PAGINATED) */}
       {sec.toc &&
@@ -966,7 +1025,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         </td>
                         <td className="border border-slate-400 p-1">{entry.title}</td>
                         <td className="border border-slate-400 p-1 text-center font-mono-num text-slate-600">
-                          ص {globalIdx + 1}
+                          ص {pageNumByAnchor.get(entry.anchorId) ?? globalIdx + 1}
                         </td>
                       </tr>
                     );
@@ -1130,6 +1189,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         return (
           <React.Fragment key={prefix}>
             {/* OPTIONAL LEVEL / SEMESTER BOOK DIVIDER PAGE (Multi-Bundle Mode) */}
+            {semesterBundles.length > 1 && sec.dividers && renderBlankSheet(`print-sec-${prefix}-divider-blank`)}
             {semesterBundles.length > 1 &&
               sec.dividers &&
               renderSheet(
@@ -1162,7 +1222,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     </div>
                   </div>
                 </div>,
-                { dir: 'rtl', omitFooter: true }
+                { extraClassName: 'print-divider-page', dir: 'rtl', omitFooter: true }
               )}
 
             {/* 3. WEEKLY PACING & HOLIDAYS CALENDAR */}

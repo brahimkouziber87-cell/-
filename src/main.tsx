@@ -11,6 +11,8 @@ import '@fontsource/amiri/arabic-400.css';
 import '@fontsource/amiri/latin-400.css';
 import '@fontsource/amiri/arabic-700.css';
 import '@fontsource/amiri/latin-700.css';
+import '@fontsource/amiri/arabic-700.css';
+import '@fontsource/amiri/latin-700.css';
 import App from './App.tsx';
 import './index.css';
 import { initPaperStore } from './utils/paperStore';
