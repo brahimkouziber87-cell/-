@@ -347,9 +347,11 @@
 .a4-preview-sheet,
 #print-area {
   --print-font: "Amiri", "IBM Plex Sans Arabic", serif;
-  --print-base-size: 11px;
-  --print-cell-size: 10px;
-  --print-lh: 1.48;
+  /* سلم أحجام الطباعة (المرحلة أ): الحجم القياسي 13px ≈ 10 نقاط على الورق، والجداول 12px ≈ 9 نقاط.
+     كل الأحجام الصغرى في PrintDocument محسوبة نسبةً إلى --print-base-size فتتبع خيار «حجم الكتابة». */
+  --print-base-size: 13px;
+  --print-cell-size: 12px;
+  --print-lh: 1.5;
   font-family: var(--print-font);
   font-size: var(--print-base-size);
   line-height: var(--print-lh);
@@ -377,38 +379,61 @@
 
 .a4-preview-sheet.print-size-sm,
 #print-area.print-size-sm {
-  --print-base-size: 10px;
-  --print-cell-size: 9.2px;
-  --print-lh: 1.4;
+  --print-base-size: 11px;
+  --print-cell-size: 10px;
+  --print-lh: 1.45;
 }
 
 .a4-preview-sheet.print-size-md,
 #print-area.print-size-md {
-  --print-base-size: 11px;
-  --print-cell-size: 10px;
-  --print-lh: 1.48;
+  --print-base-size: 13px;
+  --print-cell-size: 12px;
+  --print-lh: 1.5;
 }
 
 .a4-preview-sheet.print-size-lg,
 #print-area.print-size-lg {
-  --print-base-size: 12.2px;
-  --print-cell-size: 11.2px;
-  --print-lh: 1.54;
+  --print-base-size: 14px;
+  --print-cell-size: 13px;
+  --print-lh: 1.55;
 }
 
 .a4-preview-sheet.print-size-xl,
 #print-area.print-size-xl {
-  --print-base-size: 13.4px;
-  --print-cell-size: 12.2px;
-  --print-lh: 1.6;
+  --print-base-size: 14.5px;
+  --print-cell-size: 13px;
+  --print-lh: 1.55;
 }
 
-.a4-preview-sheet:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) th,
-.a4-preview-sheet:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) td,
-#print-area:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) th,
-#print-area:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) td {
+.a4-preview-sheet table:not(.print-layout-frame) th,
+.a4-preview-sheet table:not(.print-layout-frame) td,
+#print-area table:not(.print-layout-frame) th,
+#print-area table:not(.print-layout-frame) td {
   font-size: var(--print-cell-size) !important;
   line-height: var(--print-lh);
+}
+
+/* لوائح التلاميذ: قسم كامل (حتى 48 تلميذا) في ورقة A4 واحدة مهما كان حجم الخط المختار */
+.a4-preview-sheet .print-sheet-roster table:not(.print-layout-frame) th,
+.a4-preview-sheet .print-sheet-roster table:not(.print-layout-frame) td,
+#print-area .print-sheet-roster table:not(.print-layout-frame) th,
+#print-area .print-sheet-roster table:not(.print-layout-frame) td {
+  font-size: min(calc(var(--print-cell-size) * 0.875), 11px) !important;
+  line-height: 1.2 !important;
+  padding-top: 1px !important;
+  padding-bottom: 1px !important;
+  height: auto !important;
+}
+
+/* أوراق الجداول المرجعية الكثيفة (التوزيع الدوري والعطل): خط أصغر قليلا وحشو أضيق */
+.a4-preview-sheet .print-sheet-dense table:not(.print-layout-frame) th,
+.a4-preview-sheet .print-sheet-dense table:not(.print-layout-frame) td,
+#print-area .print-sheet-dense table:not(.print-layout-frame) th,
+#print-area .print-sheet-dense table:not(.print-layout-frame) td {
+  font-size: calc(var(--print-cell-size) * 0.875) !important;
+  line-height: 1.32 !important;
+  padding-top: 1.5px !important;
+  padding-bottom: 1.5px !important;
 }
 
 .a4-preview-sheet {
@@ -899,8 +924,8 @@
 #print-area.print-density-compact table:not(.print-layout-frame) th,
 #print-area.print-density-compact table:not(.print-layout-frame) td {
   padding: 2.5px 4.5px !important;
-  line-height: 1.32 !important;
-  font-size: 9px;
+  line-height: 1.36 !important;
+  font-size: calc(var(--print-cell-size) * 0.9) !important;
 }
 
 .a4-preview-sheet.print-density-compact table:not(.print-layout-frame) thead th,
