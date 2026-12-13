@@ -1,7 +1,7 @@
 import React from 'react';
 import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
-import { formatDateFR } from '../utils/schedule';
+import { formatDateFR, formatHoursLabel } from '../utils/schedule';
 import type { WeeklyReportSummary } from '../utils/weeklyReport';
 import { MathText } from './MathText';
 import { resolveInstitutionLogo } from './PrintDocument';
@@ -181,8 +181,8 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                 <div className="font-semibold text-teal-950">
                                   الدرس {entry.chapterNumber}: {entry.chapterTitleAR}
                                 </div>
-                                <div className="text-[9.5px] text-slate-600 mt-0.5">
-                                  [{entry.item.badge}] · {entry.item.hours.toFixed(1)} س
+                                <div className="text-[9.5px] text-slate-600 mt-0.5 tabular-nums">
+                                  [{entry.item.badge}] · {formatHoursLabel(entry.hours)} س
                                   {entry.status === 'in_progress' ? ' · قيد الإنجاز' : ''}
                                 </div>
                               </td>

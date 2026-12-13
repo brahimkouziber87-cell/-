@@ -40,13 +40,56 @@
    أوراق المعاينة A4 تحتفظ بالمقاس الأصلي حتى تطابق الطباعة وكشفَ تجاوز الصفحة.
    ========================================================================== */
 #app-shell {
+  font-family: var(--ui-font, var(--font-sans));
   --text-xs: 0.8125rem;
   --text-xs--line-height: calc(1.15 / 0.8125);
+}
+
+#app-shell[data-ui-font="ibm_plex"] {
+  --ui-font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+
+#app-shell[data-ui-font="cairo"] {
+  --ui-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+}
+
+#app-shell[data-ui-font="noto_naskh"] {
+  --ui-font: "Noto Naskh Arabic", "IBM Plex Sans Arabic", Georgia, serif;
+}
+
+#app-shell[data-ui-font="amiri"] {
+  --ui-font: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+}
+
+#app-shell[data-ui-size="sm"] {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1.05 / 0.75);
+  --text-sm: 0.84rem;
+  --text-sm--line-height: calc(1.2 / 0.84);
+  --text-base: 0.94rem;
+  --text-base--line-height: calc(1.38 / 0.94);
+}
+
+#app-shell[data-ui-size="lg"] {
+  --text-xs: 0.9rem;
+  --text-xs--line-height: calc(1.3 / 0.9);
+  --text-sm: 0.98rem;
+  --text-sm--line-height: calc(1.42 / 0.98);
+  --text-base: 1.09rem;
+  --text-base--line-height: calc(1.58 / 1.09);
+  --text-lg: 1.24rem;
+  --text-lg--line-height: calc(1.75 / 1.24);
 }
 
 #app-shell .a4-preview-sheet {
   --text-xs: 0.75rem;
   --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
 }
 
 /* إطار تركيز واضح عند التنقل بلوحة المفاتيح */
@@ -57,15 +100,320 @@
 }
 
 /* ==========================================================================
-   On-Screen Official A4 Book Preview Paper Frame
+   تخصيص ألوان ومظهر القائمة الجانبية للتطبيق (6 أنساق لونية متباينة ومقروءة)
    ========================================================================== */
+#app-shell {
+  --sb-bg: #ffffff;
+  --sb-border: #e2e8f0;
+  --sb-brand-bg: linear-gradient(to left, rgba(240, 253, 250, 0.7), #ffffff);
+  --sb-brand-title: #042f2e;
+  --sb-brand-sub: #475569;
+  --sb-text: #334155;
+  --sb-muted: #64748b;
+  --sb-group-title: #64748b;
+  --sb-hover-bg: #f1f5f9;
+  --sb-hover-text: #0f172a;
+  --sb-icon-idle: #94a3b8;
+  --sb-active-bg: #134e4a;
+  --sb-active-text: #ffffff;
+  --sb-icon-active: #fcd34d;
+  --sb-panel-bg: #f8fafc;
+  --sb-input-bg: #ffffff;
+  --sb-input-border: #cbd5e1;
+  --sb-input-text: #042f2e;
+  --sb-accent: #115e59;
+  --sb-accent-text: #ffffff;
+}
+
+#app-shell[data-sidebar-theme="royal_navy"] {
+  --sb-bg: #ffffff;
+  --sb-border: #dbeafe;
+  --sb-brand-bg: linear-gradient(to left, rgba(239, 246, 255, 0.9), #ffffff);
+  --sb-brand-title: #172554;
+  --sb-brand-sub: #475569;
+  --sb-text: #334155;
+  --sb-muted: #64748b;
+  --sb-group-title: #475569;
+  --sb-hover-bg: #eff6ff;
+  --sb-hover-text: #172554;
+  --sb-icon-idle: #94a3b8;
+  --sb-active-bg: #1e3a8a;
+  --sb-active-text: #ffffff;
+  --sb-icon-active: #93c5fd;
+  --sb-panel-bg: #f8fafc;
+  --sb-input-bg: #ffffff;
+  --sb-input-border: #bfdbfe;
+  --sb-input-text: #172554;
+  --sb-accent: #1d4ed8;
+  --sb-accent-text: #ffffff;
+}
+
+#app-shell[data-sidebar-theme="warm_sand"] {
+  --sb-bg: #faf7f2;
+  --sb-border: #e7dfd3;
+  --sb-brand-bg: linear-gradient(to left, #f3ebde, #faf7f2);
+  --sb-brand-title: #431407;
+  --sb-brand-sub: #78716c;
+  --sb-text: #44403c;
+  --sb-muted: #78716c;
+  --sb-group-title: #78716c;
+  --sb-hover-bg: #efe7da;
+  --sb-hover-text: #292524;
+  --sb-icon-idle: #a8a29e;
+  --sb-active-bg: #7c2d12;
+  --sb-active-text: #fffbeb;
+  --sb-icon-active: #fcd34d;
+  --sb-panel-bg: #f4ede2;
+  --sb-input-bg: #ffffff;
+  --sb-input-border: #d6cbb9;
+  --sb-input-text: #431407;
+  --sb-accent: #9a3412;
+  --sb-accent-text: #ffffff;
+}
+
+#app-shell[data-sidebar-theme="emerald_dark"] {
+  --sb-bg: #0b2e2b;
+  --sb-border: #134e4a;
+  --sb-brand-bg: linear-gradient(to left, #11423e, #0b2e2b);
+  --sb-brand-title: #f0fdfa;
+  --sb-brand-sub: #99f6e4;
+  --sb-text: #e2e8f0;
+  --sb-muted: #99f6e4;
+  --sb-group-title: #5eead4;
+  --sb-hover-bg: #134e4a;
+  --sb-hover-text: #ffffff;
+  --sb-icon-idle: #99f6e4;
+  --sb-active-bg: #f59e0b;
+  --sb-active-text: #042f2e;
+  --sb-icon-active: #042f2e;
+  --sb-panel-bg: #082422;
+  --sb-input-bg: #0f3a36;
+  --sb-input-border: #115e59;
+  --sb-input-text: #f0fdfa;
+  --sb-accent: #fbbf24;
+  --sb-accent-text: #042f2e;
+}
+
+#app-shell[data-sidebar-theme="slate_dark"] {
+  --sb-bg: #0f172a;
+  --sb-border: #1e293b;
+  --sb-brand-bg: linear-gradient(to left, #1e293b, #0f172a);
+  --sb-brand-title: #f8fafc;
+  --sb-brand-sub: #94a3b8;
+  --sb-text: #cbd5e1;
+  --sb-muted: #94a3b8;
+  --sb-group-title: #94a3b8;
+  --sb-hover-bg: #1e293b;
+  --sb-hover-text: #ffffff;
+  --sb-icon-idle: #94a3b8;
+  --sb-active-bg: #0f766e;
+  --sb-active-text: #ffffff;
+  --sb-icon-active: #fcd34d;
+  --sb-panel-bg: #090e1a;
+  --sb-input-bg: #1e293b;
+  --sb-input-border: #334155;
+  --sb-input-text: #f8fafc;
+  --sb-accent: #2dd4bf;
+  --sb-accent-text: #0f172a;
+}
+
+#app-shell[data-sidebar-theme="indigo_dusk"] {
+  --sb-bg: #1e1b4b;
+  --sb-border: #312e81;
+  --sb-brand-bg: linear-gradient(to left, #312e81, #1e1b4b);
+  --sb-brand-title: #eef2ff;
+  --sb-brand-sub: #c7d2fe;
+  --sb-text: #e0e7ff;
+  --sb-muted: #a5b4fc;
+  --sb-group-title: #a5b4fc;
+  --sb-hover-bg: #312e81;
+  --sb-hover-text: #ffffff;
+  --sb-icon-idle: #a5b4fc;
+  --sb-active-bg: #4f46e5;
+  --sb-active-text: #ffffff;
+  --sb-icon-active: #fde047;
+  --sb-panel-bg: #17143d;
+  --sb-input-bg: #272361;
+  --sb-input-border: #4338ca;
+  --sb-input-text: #eef2ff;
+  --sb-accent: #c7d2fe;
+  --sb-accent-text: #1e1b4b;
+}
+
+.app-sidebar-shell {
+  background-color: var(--sb-bg);
+  border-color: var(--sb-border);
+  color: var(--sb-text);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.app-sidebar-shell .sb-divider {
+  border-color: var(--sb-border);
+}
+
+.app-sidebar-shell .sb-brand {
+  background: var(--sb-brand-bg);
+  border-color: var(--sb-border);
+}
+
+.app-sidebar-shell .sb-brand-title {
+  color: var(--sb-brand-title);
+}
+
+.app-sidebar-shell .sb-brand-sub {
+  color: var(--sb-brand-sub);
+}
+
+.app-sidebar-shell .sb-muted {
+  color: var(--sb-muted);
+}
+
+.app-sidebar-shell .sb-group-title {
+  color: var(--sb-group-title);
+}
+
+.app-sidebar-shell .sb-accent-link {
+  color: var(--sb-accent);
+}
+
+.app-sidebar-shell .sb-panel {
+  background-color: var(--sb-panel-bg);
+  border-color: var(--sb-border);
+}
+
+.app-sidebar-shell .sb-input {
+  background-color: var(--sb-input-bg);
+  border-color: var(--sb-input-border);
+  color: var(--sb-input-text);
+}
+
+.app-sidebar-shell .sb-input:focus {
+  border-color: var(--sb-accent);
+}
+
+.app-sidebar-shell select option,
+.app-sidebar-shell select optgroup {
+  background-color: var(--sb-input-bg);
+  color: var(--sb-input-text);
+}
+
+.app-sidebar-shell .sb-nav-item {
+  color: var(--sb-text);
+}
+
+.app-sidebar-shell .sb-nav-item:hover {
+  background-color: var(--sb-hover-bg);
+  color: var(--sb-hover-text);
+}
+
+.app-sidebar-shell .sb-nav-item .sb-nav-icon {
+  color: var(--sb-icon-idle);
+}
+
+.app-sidebar-shell .sb-nav-item[data-active="true"] {
+  background-color: var(--sb-active-bg);
+  color: var(--sb-active-text);
+  font-weight: 600;
+}
+
+.app-sidebar-shell .sb-nav-item[data-active="true"] .sb-nav-icon {
+  color: var(--sb-icon-active);
+}
+
+.app-sidebar-shell .sb-size-btn {
+  color: var(--sb-text);
+}
+
+.app-sidebar-shell .sb-size-btn:hover {
+  background-color: var(--sb-hover-bg);
+}
+
+.app-sidebar-shell .sb-size-btn[data-active="true"] {
+  background-color: var(--sb-active-bg);
+  color: var(--sb-active-text);
+}
+
+.app-sidebar-shell .sb-footer-name {
+  color: var(--sb-brand-title);
+}
+
+.app-sidebar-shell :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--sb-accent);
+}
+
+/* ==========================================================================
+   On-Screen Official A4 Book Preview Paper Frame & Print Typography Scales
+   ========================================================================== */
+.a4-preview-sheet,
+#print-area {
+  --print-font: "Amiri", "IBM Plex Sans Arabic", serif;
+  --print-base-size: 11px;
+  --print-cell-size: 10px;
+  --print-lh: 1.48;
+  font-family: var(--print-font);
+  font-size: var(--print-base-size);
+  line-height: var(--print-lh);
+}
+
+.a4-preview-sheet.print-font-amiri,
+#print-area.print-font-amiri {
+  --print-font: "Amiri", "Traditional Arabic", "IBM Plex Sans Arabic", serif;
+}
+
+.a4-preview-sheet.print-font-ibm_plex,
+#print-area.print-font-ibm_plex {
+  --print-font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+
+.a4-preview-sheet.print-font-noto_naskh,
+#print-area.print-font-noto_naskh {
+  --print-font: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
+}
+
+.a4-preview-sheet.print-font-cairo,
+#print-area.print-font-cairo {
+  --print-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+}
+
+.a4-preview-sheet.print-size-sm,
+#print-area.print-size-sm {
+  --print-base-size: 10px;
+  --print-cell-size: 9.2px;
+  --print-lh: 1.4;
+}
+
+.a4-preview-sheet.print-size-md,
+#print-area.print-size-md {
+  --print-base-size: 11px;
+  --print-cell-size: 10px;
+  --print-lh: 1.48;
+}
+
+.a4-preview-sheet.print-size-lg,
+#print-area.print-size-lg {
+  --print-base-size: 12.2px;
+  --print-cell-size: 11.2px;
+  --print-lh: 1.54;
+}
+
+.a4-preview-sheet.print-size-xl,
+#print-area.print-size-xl {
+  --print-base-size: 13.4px;
+  --print-cell-size: 12.2px;
+  --print-lh: 1.6;
+}
+
+.a4-preview-sheet:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) th,
+.a4-preview-sheet:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) td,
+#print-area:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) th,
+#print-area:is(.print-size-sm, .print-size-lg, .print-size-xl) table:not(.print-layout-frame) td {
+  font-size: var(--print-cell-size) !important;
+  line-height: var(--print-lh);
+}
+
 .a4-preview-sheet {
   background: transparent;
   color: #0f172a;
-  font-family: "Amiri", "IBM Plex Sans Arabic", serif;
-  /* نفس مقاس الخط وتباعد الأسطر في الطباعة: المعاينة تطابق الورق (وكشف تجاوز الصفحة يصبح دقيقا) */
-  font-size: 11px;
-  line-height: 1.48;
 }
 
 /* ورقة A4 حقيقية على الشاشة: 210×297 مم بالهوامش نفسها المستعملة في الطباعة
@@ -207,54 +555,164 @@
 }
 
 /* ==========================================================================
-   إطار الصفحة (بسيط / مزدوج) — نفس إطار تصدير LaTeX: خط خارجي أخضر داكن وخط داخلي ذهبي.
-   لا يُرسم على الغلاف والفواصل (لها إطارها) ولا على الصفحات البيضاء.
+   إطار الصفحة المطور (بسيط / مزدوج / أكاديمي ثلاثي / مغربي مزخرف بالزوايا)
+   نفس إطارات تصدير XeLaTeX مع تكيّف تلقائي مع النمط الاقتصادي للحبر (أبيض وأسود).
+   لا يُرسم على الغلاف والفواصل (لها إطارها الخاص) ولا على الصفحات البيضاء.
    ========================================================================== */
-/* يُرسم بـ outline و border (لا بعناصر مطلقة الموضع) لأن جسم الورقة داخل خلية جدول عند الطباعة،
-   والعناصر المطلقة داخلها لا تُطبع في Chrome. الهامش السالب يُبقي المحتوى في مكانه. */
+/* يُرسم بـ outline و box-shadow و خلفيات SVG متجهية (لا بعناصر مطلقة الموضع) لأن جسم الورقة
+   داخل خلية جدول عند الطباعة، والعناصر المطلقة داخلها لا تُطبع في Chrome. */
 .print-frame-single
   .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
   .print-sheet-body {
   outline: 0.9pt solid #134e4a;
-  outline-offset: 3.2mm;
+  outline-offset: 3.0mm;
   border-radius: 0.5mm;
 }
 
-/* المزدوج: خط ذهبي داخلي (box-shadow) وخط خارجي أخضر داكن (outline)؛ لا يأخذ أي مساحة من الصفحة */
+/* المزدوج الرسمي: خط ذهبي داخلي (box-shadow) وخط خارجي أخضر داكن (outline)؛ لا يأخذ أي مساحة من الصفحة */
 .print-frame-double
   .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
   .print-sheet-body {
   outline: 1.3pt solid #134e4a;
-  outline-offset: 3.2mm;
+  outline-offset: 3.0mm;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
   box-shadow:
-    0 0 0 2mm #ffffff,
-    0 0 0 calc(2mm + 0.6pt) #d97706;
+    0 0 0 1.85mm #ffffff,
+    0 0 0 calc(1.85mm + 0.6pt) #d97706;
 }
 
-.print-theme-ink-saver.print-frame-double .print-sheet-body {
+/* الأكاديمي الثلاثي: إطار دبلوماسي بثلاثة خطوط متناسقة (خارجي أخضر عريض + وسط ذهبي + داخلي دقيق) */
+.print-frame-academic
+  .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
+  .print-sheet-body {
+  outline: 1.5pt solid #134e4a;
+  outline-offset: 3.1mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
   box-shadow:
-    0 0 0 2mm #ffffff,
-    0 0 0 calc(2mm + 0.6pt) #475569 !important;
+    0 0 0 1.15mm #ffffff,
+    0 0 0 calc(1.15mm + 0.45pt) #134e4a,
+    0 0 0 2.05mm #ffffff,
+    0 0 0 calc(2.05mm + 0.6pt) #d97706;
+}
+
+/* المغربي المزخرف: إطار مزدوج رسمي مع أركان هندسية مغربية دقيقة في الزوايا الأربع */
+.print-frame-moroccan
+  .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
+  .print-sheet-body {
+  padding: 2mm;
+  outline: 1.35pt solid #134e4a;
+  outline-offset: 3.0mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  box-shadow:
+    0 0 0 1.75mm #ffffff,
+    0 0 0 calc(1.75mm + 0.65pt) #d97706;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23d97706'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23d97706'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23d97706'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23d97706'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 6mm 6mm;
+  background-position:
+    top 0mm left 0mm,
+    top 0mm right 0mm,
+    bottom 0mm left 0mm,
+    bottom 0mm right 0mm;
+}
+
+.print-theme-ink-saver.print-frame-double .print-sheet-body,
+.print-theme-ink-saver.print-frame-moroccan .print-sheet-body {
+  box-shadow:
+    0 0 0 1.85mm #ffffff,
+    0 0 0 calc(1.85mm + 0.6pt) #475569 !important;
+}
+
+.print-theme-ink-saver.print-frame-academic .print-sheet-body {
+  box-shadow:
+    0 0 0 1.15mm #ffffff,
+    0 0 0 calc(1.15mm + 0.45pt) #0f172a,
+    0 0 0 2.05mm #ffffff,
+    0 0 0 calc(2.05mm + 0.6pt) #475569 !important;
+}
+
+.print-theme-ink-saver.print-frame-moroccan
+  .print-page:not(.print-cover-page, .print-divider-page, .print-blank-page)
+  .print-sheet-body {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23475569'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23475569'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23475569'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23475569'/%3E%3C/svg%3E");
 }
 
 .print-theme-ink-saver .print-sheet-body {
   outline-color: #0f172a !important;
 }
 
-/* الغلاف والفواصل: الإطار المزدوج نفسه (أخضر داكن + ذهبي) */
+/* الغلاف والفواصل: تتكيف مع نمط الإطار المختار (مزدوج / أكاديمي / مغربي بزخارف نجمية ثمانية) */
 .print-cover-frame,
 .print-divider-frame {
   border: 1.3pt solid #134e4a !important;
   border-radius: 1.5mm;
   outline: 0.5pt solid #d97706;
   outline-offset: -1.6mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-frame-single :is(.print-cover-frame, .print-divider-frame) {
+  border: 1pt solid #134e4a !important;
+  outline: none;
+}
+
+.print-frame-none :is(.print-cover-frame, .print-divider-frame) {
+  border: 0.6pt solid #cbd5e1 !important;
+  outline: none;
+}
+
+.print-frame-academic :is(.print-cover-frame, .print-divider-frame) {
+  border: 1.6pt solid #134e4a !important;
+  outline: 0.6pt solid #d97706;
+  outline-offset: -1.8mm;
+  box-shadow: inset 0 0 0 2.9mm #ffffff, inset 0 0 0 calc(2.9mm + 0.45pt) #134e4a;
+}
+
+.print-frame-moroccan :is(.print-cover-frame, .print-divider-frame) {
+  border: 1.5pt solid #134e4a !important;
+  outline: 0.65pt solid #d97706;
+  outline-offset: -1.8mm;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23d97706' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%23134e4a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23d97706'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23d97706' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%23134e4a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23d97706'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23d97706' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%23134e4a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23d97706'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23d97706' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%23134e4a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23d97706'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 9mm 9mm;
+  background-position:
+    top 3mm left 3mm,
+    top 3mm right 3mm,
+    bottom 3mm left 3mm,
+    bottom 3mm right 3mm;
 }
 
 .print-theme-ink-saver :is(.print-cover-frame, .print-divider-frame) {
   border-color: #0f172a !important;
   outline-color: #475569;
+}
+
+.print-theme-ink-saver.print-frame-academic :is(.print-cover-frame, .print-divider-frame) {
+  box-shadow: inset 0 0 0 2.9mm #ffffff, inset 0 0 0 calc(2.9mm + 0.45pt) #0f172a;
+}
+
+.print-theme-ink-saver.print-frame-moroccan :is(.print-cover-frame, .print-divider-frame) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23475569' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%230f172a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23475569'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23475569' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%230f172a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23475569'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23475569' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%230f172a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23475569'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23475569' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%230f172a' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23475569'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* صفحة بيضاء مقصودة (ظهر الغلاف أو قبل فاصل): تُطبع بيضاء، وتُوسَم في المعاينة فقط */
@@ -390,6 +848,47 @@
   background-color: #f8fafc;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+
+/* قوالب الجداول المطبوعة: تحريري احترافي / Booktabs أكاديمي / شبكة إدارية */
+.a4-preview-sheet.print-table-booktabs table:not(.print-layout-frame),
+#print-area.print-table-booktabs table:not(.print-layout-frame) {
+  border: none !important;
+  border-top: 1.5pt solid #0f172a !important;
+  border-bottom: 1.5pt solid #0f172a !important;
+}
+
+.a4-preview-sheet.print-table-booktabs table:not(.print-layout-frame) th,
+.a4-preview-sheet.print-table-booktabs table:not(.print-layout-frame) td,
+#print-area.print-table-booktabs table:not(.print-layout-frame) th,
+#print-area.print-table-booktabs table:not(.print-layout-frame) td {
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 0.4pt solid #cbd5e1 !important;
+  border-bottom: 0.4pt solid #cbd5e1 !important;
+}
+
+.a4-preview-sheet.print-table-booktabs table:not(.print-layout-frame) thead th,
+#print-area.print-table-booktabs table:not(.print-layout-frame) thead th {
+  border-top: none !important;
+  border-bottom: 1.25pt solid #0f172a !important;
+}
+
+.a4-preview-sheet.print-table-classic table:not(.print-layout-frame),
+#print-area.print-table-classic table:not(.print-layout-frame) {
+  border: 1.3pt solid #0f172a !important;
+}
+
+.a4-preview-sheet.print-table-classic table:not(.print-layout-frame) th,
+.a4-preview-sheet.print-table-classic table:not(.print-layout-frame) td,
+#print-area.print-table-classic table:not(.print-layout-frame) th,
+#print-area.print-table-classic table:not(.print-layout-frame) td {
+  border: 0.85pt solid #1e293b !important;
+}
+
+.a4-preview-sheet.print-table-classic table:not(.print-layout-frame) tbody tr:nth-child(even):not([class*="bg-"]),
+#print-area.print-table-classic table:not(.print-layout-frame) tbody tr:nth-child(even):not([class*="bg-"]) {
+  background-color: #ffffff;
 }
 
 /* ==========================================================================
@@ -607,9 +1106,9 @@ table.print-layout-frame > tfoot > tr > td {
     padding: 0 !important;
     background: #ffffff !important;
     color: #0f172a !important;
-    font-family: "Amiri", "IBM Plex Sans Arabic", serif !important;
-    font-size: 11px !important;
-    line-height: 1.48 !important;
+    font-family: "Amiri", "IBM Plex Sans Arabic", serif;
+    font-size: 11px;
+    line-height: 1.48;
   }
 
   #app-shell {
@@ -618,6 +1117,9 @@ table.print-layout-frame > tfoot > tr > td {
 
   #print-area {
     display: block !important;
+    font-family: var(--print-font) !important;
+    font-size: var(--print-base-size) !important;
+    line-height: var(--print-lh) !important;
   }
 
   /* Portrait Binding Named Pages */

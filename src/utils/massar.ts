@@ -878,12 +878,15 @@ export function downloadMassarTemplate(
     'الأنشطة المندمجة',
     'ملاحظات',
   ];
+  const blankCols = Array<string>(evalIds.length + 2).fill('');
   const sampleRows = [
-    ['D134567890', 'نموذج: أمين العلمي', 'ذكر', '', '', '', '', '', ''],
-    ['D134567891', 'نموذج: سلمى بنعلي', 'أنثى', '', '', '', '', '', ''],
+    ['D134567890', 'نموذج: أمين العلمي', 'ذكر', ...blankCols],
+    ['D134567891', 'نموذج: سلمى بنعلي', 'أنثى', ...blankCols],
   ];
   const ws = XLSX.utils.aoa_to_sheet([header, ...sampleRows]);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, (className || 'Massar').slice(0, 31));
-  XLSX.writeFile(wb, `modele_massar_${(className || 'classe').replace(/\s+/g, '_')}.xlsx`);
+  const sheetName = (className || 'Massar').replace(/[\\/?*[\]:]/g, '-').trim().slice(0, 31) || 'Massar';
+  const fileSafe = (className || 'classe').replace(/[\\/?*[\]:"<>|]/g, '-').replace(/\s+/g, '_');
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, `modele_massar_${fileSafe}.xlsx`);
 }

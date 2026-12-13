@@ -1,7 +1,7 @@
 import appIcon from '../assets/app-icon.png';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { getEventName, type BuiltCurriculum, levelPeriodLabel, semesterLabel } from '../data/curricula';
-import type { LangMode, SemesterState, StudentRecord } from '../types';
+import type { FreeSessionEntry, IndexedItem, LangMode, SemesterState, StudentRecord } from '../types';
 import {
   BIN_LABELS,
   computeClassCCAverage,
@@ -10,7 +10,9 @@ import {
   computeStudentCCAverage,
   DAYS_AR,
   formatDateFR,
+  formatHoursLabel,
   getLogEntry,
+  getLoggedItemHours,
   getSharedEvalMeta,
   isItemCompleted,
   weekRangeLabel,
@@ -30,7 +32,16 @@ export type PrintColorTheme = 'official' | 'ink_saver';
 export type PrintDensity = 'normal' | 'compact';
 
 /** إطار الصفحة المطبوعة (يطابق إطار تصدير LaTeX) */
-export type PrintPageFrame = 'none' | 'single' | 'double';
+export type PrintPageFrame = 'none' | 'single' | 'double' | 'academic' | 'moroccan';
+
+/** عائلة الخط للمطبوع والمعاينة A4 */
+export type PrintFontFamily = 'amiri' | 'ibm_plex' | 'noto_naskh' | 'cairo';
+
+/** حجم الكتابة في المطبوع والمعاينة A4 */
+export type PrintFontScale = 'sm' | 'md' | 'lg' | 'xl';
+
+/** قالب تنسيق الجداول المطبوعة A4 */
+export type PrintTableStyle = 'editorial' | 'booktabs' | 'classic_grid';
 
 const DEFAULT_APP_LOGO: string = appIcon;
 
@@ -46,6 +57,7 @@ export interface PrintSectionsConfig {
   toc: boolean;
   profile: boolean;
   dividers: boolean;
+  studentDirectory: boolean;
   pacing: boolean;
   diagnostic: boolean;
   lessons: boolean;
@@ -67,6 +79,12 @@ export interface PrintOptions {
   showPageNumbers?: boolean;
   /** إطار الصفحات (الافتراضي: مزدوج) */
   pageFrame?: PrintPageFrame;
+  /** عائلة الخط للمطبوع (الافتراضي: أميري) */
+  fontFamily?: PrintFontFamily;
+  /** حجم الكتابة في المطبوع (الافتراضي: متوسط) */
+  fontScale?: PrintFontScale;
+  /** قالب تنسيق الجداول في المطبوع A4 */
+  tableStyle?: PrintTableStyle;
 }
 
 export const DEFAULT_PRINT_SECTIONS: PrintSectionsConfig = {
@@ -74,6 +92,7 @@ export const DEFAULT_PRINT_SECTIONS: PrintSectionsConfig = {
   toc: true,
   profile: true,
   dividers: true,
+  studentDirectory: true,
   pacing: true,
   diagnostic: true,
   lessons: true,
@@ -94,6 +113,9 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   includeBlankRosters: false,
   showPageNumbers: true,
   pageFrame: 'double',
+  fontFamily: 'amiri',
+  fontScale: 'md',
+  tableStyle: 'editorial',
 };
 
 const TOC_ROWS_PER_PAGE = 28;
@@ -127,7 +149,15 @@ export function getPrintRootClasses(options: PrintOptions): string {
   const densityClass =
     options.density === 'compact' ? 'print-density-compact' : 'print-density-normal';
   const frameClass = `print-frame-${options.pageFrame ?? 'double'}`;
-  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass}`;
+  const fontClass = `print-font-${options.fontFamily ?? 'amiri'}`;
+  const sizeClass = `print-size-${options.fontScale ?? 'md'}`;
+  const tableStyleClass =
+    options.tableStyle === 'booktabs'
+      ? 'print-table-booktabs'
+      : options.tableStyle === 'classic_grid'
+        ? 'print-table-classic'
+        : 'print-table-editorial';
+  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}`;
 }
 
 export interface SemesterBundle {
@@ -143,12 +173,124 @@ export interface PrintPageIndexEntry {
   blank?: boolean;
 }
 
+type LessonTableRowEntry =
+  | { kind: 'section'; secIdx: number; ar: string; fr: string }
+  | { kind: 'item'; item: IndexedItem }
+  | { kind: 'free'; fs: FreeSessionEntry };
+
+interface ChapterPageSlice {
+  partIdx: number;
+  isFirst: boolean;
+  isLast: boolean;
+  rows: LessonTableRowEntry[];
+}
+
+function paginateChapterForA4(
+  ch: BuiltCurriculum['chapters'][number],
+  chFree: FreeSessionEntry[],
+  state: SemesterState,
+  options: PrintOptions,
+  langMode: LangMode
+): ChapterPageSlice[] {
+  const flatRows: Array<{ row: LessonTableRowEntry; weight: number }> = [];
+  const baseItemW = langMode === 'bilingual' ? 1.75 : 1.1;
+
+  ch.sections.forEach((sec, sIdx) => {
+    const secItems = ch.items.filter((it) => it.secIdx === sIdx);
+    flatRows.push({
+      row: { kind: 'section', secIdx: sIdx, ar: sec.ar, fr: sec.fr },
+      weight: 1.15,
+    });
+    secItems.forEach((it) => {
+      const hasNotes = state.config.classes.some((k) => {
+        const l = getLogEntry(state, k.id, it.id);
+        return Boolean(l.note || l.homework);
+      });
+      const longText = (it.ar?.length || 0) > 75 || (langMode !== 'ar' && (it.fr?.length || 0) > 85);
+      const w = baseItemW + (hasNotes ? 0.45 : 0) + (longText ? 0.35 : 0);
+      flatRows.push({ row: { kind: 'item', item: it }, weight: w });
+    });
+  });
+
+  chFree.forEach((fs) => {
+    flatRows.push({
+      row: { kind: 'free', fs },
+      weight: fs.homework ? 1.45 : 1.15,
+    });
+  });
+
+  const densityBase = options.density === 'compact' ? 30.5 : 22.5;
+  const orientMult = options.orientation === 'landscape' ? 0.63 : 1;
+  const fontScaleMult =
+    options.fontScale === 'sm'
+      ? 1.12
+      : options.fontScale === 'lg'
+        ? 0.86
+        : options.fontScale === 'xl'
+          ? 0.74
+          : 1;
+  const pageCapacity = Math.max(11, densityBase * orientMult * fontScaleMult);
+  const capCount = (langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities).length;
+  const firstPageOverhead = capCount > 0 ? Math.min(4.2, 1.4 + capCount * 0.55) : 0.4;
+  const tailSignatureOverhead = 4.2;
+
+  if (flatRows.length === 0) {
+    return [{ partIdx: 0, isFirst: true, isLast: true, rows: [] }];
+  }
+
+  const rawChunks: LessonTableRowEntry[][] = [];
+  let current: LessonTableRowEntry[] = [];
+  let used = firstPageOverhead;
+
+  for (let i = 0; i < flatRows.length; i++) {
+    const entry = flatRows[i];
+    const nextEntry = flatRows[i + 1];
+    const effectiveNeeded =
+      entry.row.kind === 'section' && nextEntry && nextEntry.row.kind === 'item'
+        ? entry.weight + nextEntry.weight
+        : entry.weight;
+
+    if (current.length > 0 && used + effectiveNeeded > pageCapacity) {
+      rawChunks.push(current);
+      current = [entry.row];
+      used = entry.weight;
+    } else {
+      current.push(entry.row);
+      used += entry.weight;
+    }
+  }
+  if (current.length > 0) {
+    rawChunks.push(current);
+  }
+
+  // إذا امتلأت الصفحة الأخيرة تقريباً، نُبقي جزءاً بسيطاً ينتقل لصفحة التوقيعات حتى لا يندفع التذييل لخارج الورقة
+  if (used + tailSignatureOverhead > pageCapacity + 1.1 && rawChunks[rawChunks.length - 1].length > 2) {
+    const lastChunk = rawChunks[rawChunks.length - 1];
+    let cutCount = Math.min(2, Math.floor(lastChunk.length / 2));
+    if (cutCount > 0 && lastChunk[lastChunk.length - cutCount]?.kind === 'section') {
+      cutCount = Math.max(1, cutCount - 1);
+    }
+    if (cutCount > 0 && cutCount < lastChunk.length) {
+      const moved = lastChunk.splice(lastChunk.length - cutCount, cutCount);
+      rawChunks.push(moved);
+    }
+  }
+
+  return rawChunks.map((rows, partIdx) => ({
+    partIdx,
+    isFirst: partIdx === 0,
+    isLast: partIdx === rawChunks.length - 1,
+    rows,
+  }));
+}
+
 const isDuplexBinding = (options: PrintOptions) => options.bindingMode === 'rtl_duplex';
 
 export function buildPrintPageIndex(
   primary: SemesterBundle,
   options: PrintOptions = DEFAULT_PRINT_OPTIONS,
-  allBundles?: SemesterBundle[]
+  allBundles?: SemesterBundle[],
+  langMode: LangMode = 'bilingual'
 ): PrintPageIndexEntry[] {
   const sec = options.sections;
   const pages: PrintPageIndexEntry[] = [];
@@ -205,12 +347,58 @@ export function buildPrintPageIndex(
         group: groupLabel,
       });
     }
-    if (sec.pacing) {
-      pages.push({
-        anchorId: `print-sec-${prefix}-pacing`,
-        title: isMultiBundle ? `التوزيع الدوري والعطل (${tag})` : 'التوزيع الدوري والعطل',
-        group: groupLabel,
+    if (sec.studentDirectory) {
+      st.config.classes.forEach((cls) => {
+        const list = st.students.filter((stu) => stu.classId === cls.id);
+        const totalRows =
+          list.length > 0
+            ? list.length
+            : options.includeBlankRosters
+              ? Math.max(20, Math.min(42, (Number(cls.g) || 0) + (Number(cls.f) || 0) || 25))
+              : 0;
+        if (totalRows > 0) {
+          const partCount = Math.ceil(totalRows / rosterPageSize);
+          for (let partIdx = 0; partIdx < partCount; partIdx++) {
+            const suffix = partCount > 1 ? ` — جزء ${partIdx + 1}/${partCount}` : '';
+            pages.push({
+              anchorId: `print-sec-${prefix}-DIR-${cls.id}${partIdx > 0 ? `-p${partIdx}` : ''}`,
+              title: isMultiBundle
+                ? `اللائحة الاسمية للتلاميذ — ${cls.nom} (${tag})${suffix}`
+                : `اللائحة الاسمية للتلاميذ — ${cls.nom}${suffix}`,
+              group: groupLabel,
+            });
+          }
+        }
       });
+    }
+    if (sec.pacing) {
+      const splitAnnualPacing =
+        Boolean(cur.level.annual) &&
+        typeof cur.level.s2StartWeek === 'number' &&
+        cur.level.s2StartWeek > 1 &&
+        cur.level.s2StartWeek <= cur.level.weeks.length;
+      if (splitAnnualPacing) {
+        pages.push({
+          anchorId: `print-sec-${prefix}-pacing`,
+          title: isMultiBundle
+            ? `التوزيع الدوري — الأسدس الأول (${tag})`
+            : 'التوزيع الدوري الأسبوعي — الأسدس الأول',
+          group: groupLabel,
+        });
+        pages.push({
+          anchorId: `print-sec-${prefix}-pacing-s2`,
+          title: isMultiBundle
+            ? `التوزيع الدوري والعطل — الأسدس الثاني (${tag})`
+            : 'التوزيع الدوري والعطل — الأسدس الثاني',
+          group: groupLabel,
+        });
+      } else {
+        pages.push({
+          anchorId: `print-sec-${prefix}-pacing`,
+          title: isMultiBundle ? `التوزيع الدوري والعطل (${tag})` : 'التوزيع الدوري والعطل',
+          group: groupLabel,
+        });
+      }
     }
     if (sec.diagnostic) {
       pages.push({
@@ -223,10 +411,15 @@ export function buildPrintPageIndex(
       if (kind === 'L' && sec.lessons) {
         const ch = cur.chapters.find((cItem) => cItem.n === ref);
         if (ch) {
-          pages.push({
-            anchorId: `print-sec-${prefix}-L-${ch.id}-${idx}`,
-            title: `الدرس ${ch.n}: ${ch.ar}`,
-            group: groupLabel,
+          const chFree = st.freeSessions.filter((fs) => fs.chapterId === ch.id);
+          const slices = paginateChapterForA4(ch, chFree, st, options, langMode);
+          slices.forEach((slice) => {
+            const suffix = slices.length > 1 ? ` (${slice.partIdx + 1}/${slices.length})` : '';
+            pages.push({
+              anchorId: `print-sec-${prefix}-L-${ch.id}-${idx}${slice.partIdx > 0 ? `-p${slice.partIdx}` : ''}`,
+              title: `الدرس ${ch.n}: ${ch.ar}${suffix}`,
+              group: groupLabel,
+            });
           });
         }
       } else if (kind === 'E') {
@@ -729,7 +922,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const logoSrc = resolveInstitutionLogo(c.customLogo);
   const isBiof = langMode === 'biof';
   const showPageNumbers = options.showPageNumbers !== false;
-  const fullPageIndex = buildPrintPageIndex(primaryBundle, options, allBundles);
+  const fullPageIndex = buildPrintPageIndex(primaryBundle, options, allBundles, langMode);
   const totalPages = fullPageIndex.length;
   const pageNumByAnchor = new Map<string, number>();
   fullPageIndex.forEach((entry, idx) => pageNumByAnchor.set(entry.anchorId, idx + 1));
@@ -968,7 +1161,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             <div className="flex justify-between gap-2 pt-2 border-t border-amber-200 text-xs text-slate-700">
               <span className="font-bold text-teal-900">نطاق الدفتر :</span>
               <span className="tabular-nums">
-                {uniqueTracks.length} مستويات · {mergedClassRows.length} أقسام · {semesterBundles.length} برامج أسدس ({semAR})
+                {uniqueTracks.length} مستويات · {mergedClassRows.length} أقسام · {semesterBundles.length} برامج دراسية ({semAR})
               </span>
             </div>
           )}
@@ -1001,9 +1194,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   إجمالي الأقسام والصفحات المبرمجة في هذا الدفتر:{' '}
                   <strong className="text-teal-950 font-mono-num">{fullPageIndex.length}</strong> صفحة/قسم
                 </span>
-                <span className="ltr-inline font-mono-num">
-                  {c.annee} · {c.prof}
-                </span>
+                <span>{renderProfYear()}</span>
               </div>
               <table className="w-full border-collapse text-[9.5px] mb-3">
                 <thead>
@@ -1227,80 +1418,266 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 { extraClassName: 'print-divider-page', dir: 'rtl', omitFooter: true }
               )}
 
+            {/* 2.5 OFFICIAL NOMINAL STUDENT DIRECTORY (ORDER NO., MASSAR CODE, FULL NAME) */}
+            {sec.studentDirectory &&
+              curCfg.classes.flatMap((cls) => {
+                const list = curState.students.filter((st) => st.classId === cls.id);
+                if (!list.length && !options.includeBlankRosters) return [];
+                const hasBirthDates = list.some((st) => Boolean(st.birthDate?.trim()));
+                const blankCount = Math.max(
+                  20,
+                  Math.min(42, (Number(cls.g) || 0) + (Number(cls.f) || 0) || 25)
+                );
+
+                const rowItems: Array<
+                  | { kind: 'student'; st: StudentRecord; num: number }
+                  | { kind: 'blank'; num: number }
+                > =
+                  list.length > 0
+                    ? list.map((st, idx) => ({ kind: 'student' as const, st, num: idx + 1 }))
+                    : Array.from({ length: blankCount }, (_, idx) => ({
+                        kind: 'blank' as const,
+                        num: idx + 1,
+                      }));
+
+                const chunks = chunkArray(rowItems, rosterPageSize);
+                return chunks.map((chunk, partIdx) => {
+                  const anchorId = `print-sec-${prefix}-DIR-${cls.id}${partIdx > 0 ? `-p${partIdx}` : ''}`;
+                  const isLastChunk = partIdx === chunks.length - 1;
+                  const partLabel = chunks.length > 1 ? ` (${partIdx + 1}/${chunks.length})` : '';
+                  return renderSheet(
+                    `${prefix}-DIR-${cls.id}-p${partIdx}`,
+                    anchorId,
+                    <>
+                      {renderPageHeader(curLv)}
+                      <SectionBand
+                        ar={`اللائحة الاسمية للتلاميذ (الرقم الترتيبي ورقم مسار) — ${cls.nom}${partLabel}`}
+                        fr={`Liste nominative des élèves — ${cls.nom}${partLabel}`}
+                      />
+                      <div className="text-[9.5px] text-slate-700 mb-2 flex flex-wrap items-center justify-between gap-2 border border-slate-300 bg-teal-50/50 rounded px-2.5 py-1.5 print-exact">
+                        <span>
+                          <strong>القسم :</strong>{' '}
+                          <span className="ltr-inline font-bold text-teal-950">{cls.nom}</span>
+                          {' · '}
+                          <strong>المستوى :</strong> {curLv.short}
+                          {' · '}
+                          <strong>العدد الإجمالي :</strong>{' '}
+                          <span className="font-mono-num font-bold text-teal-950">
+                            {list.length > 0 ? list.length : blankCount}
+                          </span>{' '}
+                          تلميذ
+                        </span>
+                        <span>{renderProfYear()}</span>
+                      </div>
+                      <table className="w-full border-collapse text-[9.5px]">
+                        <thead>
+                          <tr className="bg-teal-900 text-white print-exact">
+                            <th className="border border-slate-400 p-1 w-14 text-center">
+                              الرقم الترتيبي
+                            </th>
+                            <th className="border border-slate-400 p-1 w-28 text-center">
+                              رقم مسار
+                            </th>
+                            <th className="border border-slate-400 p-1 text-right">
+                              الاسم الكامل
+                            </th>
+                            {hasBirthDates && (
+                              <th className="border border-slate-400 p-1 w-24 text-center">
+                                تاريخ الازدياد
+                              </th>
+                            )}
+                            <th className="border border-slate-400 p-1 w-32 text-right">
+                              ملاحظات إدارية
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {chunk.map((row) => {
+                            if (row.kind === 'student') {
+                              const st = row.st;
+                              return (
+                                <tr key={st.id}>
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num font-bold">
+                                    {row.num}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num">
+                                    {st.massarCode}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 font-medium">
+                                    {st.fullName}
+                                  </td>
+                                  {hasBirthDates && (
+                                    <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num">
+                                      {st.birthDate || ''}
+                                    </td>
+                                  )}
+                                  <td className="border border-slate-400 p-1">{st.note || ''}</td>
+                                </tr>
+                              );
+                            }
+                            return (
+                              <tr key={`blank-${row.num}`}>
+                                <td className="border border-slate-400 p-1 text-center font-mono-num h-5">
+                                  {row.num}
+                                </td>
+                                <td className="border border-slate-400 p-1" />
+                                <td className="border border-slate-400 p-1" />
+                                {hasBirthDates && <td className="border border-slate-400 p-1" />}
+                                <td className="border border-slate-400 p-1" />
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {isLastChunk && <SignatureBlock isBiof={isBiof} />}
+                    </>
+                  );
+                });
+              })}
+
             {/* 3. WEEKLY PACING & HOLIDAYS CALENDAR */}
             {sec.pacing &&
-              renderSheet(
-                `${prefix}-pacing`,
-                `print-sec-${prefix}-pacing`,
-                <>
-                {renderPageHeader(curLv)}
-                <SectionBand
-                  ar={`التوزيع الدوري الأسبوعي الرسمي${isMultiTrack ? ` — ${curLv.short}` : ''} (${curSemAR})`}
-                  fr={`Répartition hebdomadaire${isMultiTrack ? ` — ${curLv.short}` : ''} (${curSemFR})`}
-                />
-                <table className="w-full border-collapse text-[10px] mb-3">
-                  <thead>
-                    <tr className="bg-teal-900 text-white print-exact">
-                      <th className="border border-slate-400 p-1 w-9">ش</th>
-                      <th className="border border-slate-400 p-1">المضمون العلمي</th>
-                      <th className="border border-slate-400 p-1 w-12">س</th>
-                      <th className="border border-slate-400 p-1">محطات التقويم</th>
-                      {curCfg.classes.map((k) => (
-                        <th key={k.id} className="border border-slate-400 p-1 ltr-inline">
-                          {k.nom}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {curLv.weeks.map((wk, wi) => (
-                      <tr key={wi}>
-                        <td className="border border-slate-400 p-1 text-center font-bold">{wi + 1}</td>
-                        <td className="border border-slate-400 p-1">
-                          {wk
-                            .filter(([k]) => k.startsWith('L') || k === 'RV')
-                            .map(([k]) =>
-                              k === 'RV'
-                                ? 'مراجعة ودعم'
-                                : langMode === 'biof'
-                                  ? curCurriculum.chapterMap[k]?.fr
-                                  : curCurriculum.chapterMap[k]?.ar
-                            )
-                            .join(' + ')}
-                        </td>
-                        <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
-                          {wk
-                            .filter(([k]) => k.startsWith('L') || k === 'RV')
-                            .map(([, h]) => h)
-                            .join('+')}
-                        </td>
-                        <td className="border border-slate-400 p-1">
-                          {wk
-                            .filter(([k]) => !k.startsWith('L') && k !== 'RV')
-                            .map(([k]) => getEventName(curLv, k, langMode === 'biof' ? 'fr' : 'ar'))
-                            .join(' · ')}
-                        </td>
-                        {curCfg.classes.map((k) => (
-                          <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
-                            {weekRangeLabel(curState, k.id, wi + 1)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              (() => {
+                const splitAnnualPacing =
+                  Boolean(curLv.annual) &&
+                  typeof curLv.s2StartWeek === 'number' &&
+                  curLv.s2StartWeek > 1 &&
+                  curLv.s2StartWeek <= curLv.weeks.length;
+                const pacingSlices = splitAnnualPacing
+                  ? [
+                      {
+                        sheetKey: `${prefix}-pacing`,
+                        anchorId: `print-sec-${prefix}-pacing`,
+                        startIdx: 0,
+                        weeks: curLv.weeks.slice(0, curLv.s2StartWeek! - 1),
+                        semLabelAR: 'الأسدس الأول',
+                        semLabelFR: 'Semestre 1',
+                        showHolidays: false,
+                      },
+                      {
+                        sheetKey: `${prefix}-pacing-s2`,
+                        anchorId: `print-sec-${prefix}-pacing-s2`,
+                        startIdx: curLv.s2StartWeek! - 1,
+                        weeks: curLv.weeks.slice(curLv.s2StartWeek! - 1),
+                        semLabelAR: 'الأسدس الثاني',
+                        semLabelFR: 'Semestre 2',
+                        showHolidays: true,
+                      },
+                    ]
+                  : [
+                      {
+                        sheetKey: `${prefix}-pacing`,
+                        anchorId: `print-sec-${prefix}-pacing`,
+                        startIdx: 0,
+                        weeks: curLv.weeks,
+                        semLabelAR: curSemAR,
+                        semLabelFR: curSemFR,
+                        showHolidays: true,
+                      },
+                    ];
 
-                {curCfg.holidays.length > 0 && (
-                  <div className="border border-slate-300 rounded p-2 text-[9.5px] bg-slate-50/70 mb-2 avoid-break print-exact">
-                    <strong className="text-teal-950">العطل وأيام التوقف المعتمدة في برمجة الحصص ({curCfg.holidays.length}): </strong>
-                    {curCfg.holidays
-                      .map((h) => `${h.label} (${formatDateFR(h.from)}${h.to !== h.from ? ` → ${formatDateFR(h.to)}` : ''})`)
-                      .join(' · ')}
-                  </div>
-                )}
-                <SignatureBlock isBiof={isBiof} />
-                </>
-              )}
+                return pacingSlices.map((slice) =>
+                  renderSheet(
+                    slice.sheetKey,
+                    slice.anchorId,
+                    <>
+                      {renderPageHeader(curLv)}
+                      <SectionBand
+                        ar={`التوزيع الدوري الأسبوعي الرسمي${isMultiTrack ? ` — ${curLv.short}` : ''} (${slice.semLabelAR})`}
+                        fr={`Répartition hebdomadaire${isMultiTrack ? ` — ${curLv.short}` : ''} (${slice.semLabelFR})`}
+                      />
+                      <table className="w-full border-collapse text-[10px] mb-3">
+                        <thead>
+                          <tr className="bg-teal-900 text-white print-exact">
+                            <th className="border border-slate-400 p-1 w-9">ش</th>
+                            <th className="border border-slate-400 p-1">المضمون العلمي</th>
+                            <th className="border border-slate-400 p-1 w-12">س</th>
+                            <th className="border border-slate-400 p-1">محطات التقويم</th>
+                            {curCfg.classes.map((k) => (
+                              <th key={k.id} className="border border-slate-400 p-1 ltr-inline">
+                                {k.nom}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {slice.weeks.map((wk, localIdx) => {
+                            const wi = slice.startIdx + localIdx;
+                            return (
+                              <tr key={wi}>
+                                <td className="border border-slate-400 p-1 text-center font-bold">{wi + 1}</td>
+                                <td className="border border-slate-400 p-1">
+                                  {wk
+                                    .filter(([k]) => k.startsWith('L') || k === 'RV')
+                                    .map(([k]) =>
+                                      k === 'RV'
+                                        ? langMode === 'biof'
+                                          ? 'Révision et soutien'
+                                          : 'مراجعة ودعم'
+                                        : langMode === 'biof'
+                                          ? curCurriculum.chapterMap[k]?.fr
+                                          : curCurriculum.chapterMap[k]?.ar
+                                    )
+                                    .join(' + ')}
+                                </td>
+                                <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                  {wk
+                                    .filter(([k]) => k.startsWith('L') || k === 'RV')
+                                    .map(([, h]) => h)
+                                    .join('+')}
+                                </td>
+                                <td className="border border-slate-400 p-1">
+                                  {wk
+                                    .filter(([k]) => !k.startsWith('L') && k !== 'RV')
+                                    .map(([k]) => getEventName(curLv, k, langMode === 'biof' ? 'fr' : 'ar'))
+                                    .join(' · ')}
+                                </td>
+                                {curCfg.classes.map((k) => (
+                                  <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                    {weekRangeLabel(curState, k.id, wi + 1)}
+                                  </td>
+                                ))}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+
+                      {slice.showHolidays && curCfg.holidays.length > 0 && (
+                        <div className="mb-2 avoid-break">
+                          <div className="font-bold text-teal-900 text-[10px] mb-1">
+                            العطل وأيام التوقف المعتمدة في برمجة الحصص ({curCfg.holidays.length}) :
+                          </div>
+                          <table className="w-full border-collapse text-[9.5px]">
+                            <thead>
+                              <tr className="bg-teal-50 text-teal-950 print-exact">
+                                <th className="border border-slate-400 p-1 w-9 text-center">ر.ت</th>
+                                <th className="border border-slate-400 p-1 text-right">العطلة أو التوقف المعتمد</th>
+                                <th className="border border-slate-400 p-1 w-44 text-center">الفترة الزمنية</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {curCfg.holidays.map((h, hIdx) => (
+                                <tr key={`${h.from}-${hIdx}`}>
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num">
+                                    {hIdx + 1}
+                                  </td>
+                                  <td className="border border-slate-400 p-1">{h.label}</td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                    {formatDateFR(h.from)}
+                                    {h.to && h.to !== h.from ? ` → ${formatDateFR(h.to)}` : ''}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <SignatureBlock isBiof={isBiof} />
+                    </>
+                  )
+                );
+              })()}
 
             {/* 4. DIAGNOSTIC EVALUATION */}
             {sec.diagnostic &&
@@ -1361,22 +1738,51 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </tbody>
                 </table>
 
-                <div className="border border-slate-400 rounded p-2 text-[10px] bg-teal-50/40 print-exact avoid-break">
-                  <strong>تفييء المتعلمين وخطة التدخل الوقائي :</strong>
-                  <div className="mt-1 space-y-1">
+                <div className="font-bold text-teal-900 text-[10.5px] mb-1">
+                  تفييء المتعلمين وخطة التدخل والدعم الوقائي :
+                </div>
+                <table className="w-full border-collapse text-[9.5px] mb-2 avoid-break">
+                  <thead>
+                    <tr className="bg-teal-50 text-teal-950 print-exact">
+                      <th className="border border-slate-400 p-1 w-24 text-center">القسم</th>
+                      <th className="border border-slate-400 p-1 w-16 text-center">التحكم</th>
+                      <th className="border border-slate-400 p-1 w-20 text-center">طور التحكم</th>
+                      <th className="border border-slate-400 p-1 w-16 text-center">التعثر</th>
+                      <th className="border border-slate-400 p-1 w-20 text-center">مؤشر التحكم</th>
+                      <th className="border border-slate-400 p-1 text-right">خطة التدخل والدعم الوقائي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {curCfg.classes.map((k) => {
                       const t = curState.diagnostic.tiers[k.id];
+                      const m = Number(t?.mastered) || 0;
+                      const d = Number(t?.developing) || 0;
+                      const s = Number(t?.struggling) || 0;
+                      const tot = m + d + s;
+                      const pct = tot > 0 ? Math.round((100 * m) / tot) : null;
                       return (
-                        <div key={k.id}>
-                          <strong className="ltr-inline">{k.nom}</strong>:{' '}
-                          {t
-                            ? `تحكم (${t.mastered || 0}) · طور التحكم (${t.developing || 0}) · تعثر (${t.struggling || 0}) — ${t.plan || '—'}`
-                            : '—'}
-                        </div>
+                        <tr key={k.id}>
+                          <td className="border border-slate-400 p-1 text-center font-bold ltr-inline">
+                            {k.nom}
+                          </td>
+                          <td className="border border-slate-400 p-1 text-center font-mono-num">
+                            {t && t.mastered !== '' ? t.mastered : '—'}
+                          </td>
+                          <td className="border border-slate-400 p-1 text-center font-mono-num">
+                            {t && t.developing !== '' ? t.developing : '—'}
+                          </td>
+                          <td className="border border-slate-400 p-1 text-center font-mono-num">
+                            {t && t.struggling !== '' ? t.struggling : '—'}
+                          </td>
+                          <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
+                            {pct !== null ? `${pct}%` : '—'}
+                          </td>
+                          <td className="border border-slate-400 p-1">{t?.plan || '—'}</td>
+                        </tr>
                       );
                     })}
-                  </div>
-                </div>
+                  </tbody>
+                </table>
                 <SignatureBlock isBiof={isBiof} />
                 </>
               )}
@@ -1390,141 +1796,213 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 const chFree = curState.freeSessions.filter((fs) => fs.chapterId === ch.id);
                 const capList =
                   langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities;
-                return renderSheet(
-                  `${prefix}-L-${ch.id}-${idx}`,
-                  `print-sec-${prefix}-L-${ch.id}-${idx}`,
-                  <>
-                    {renderPageHeader(curLv)}
-                    <SectionBand
-                      ar={`الدرس ${ch.n} : ${langMode === 'biof' ? ch.fr : ch.ar} · الأسابيع ${ch.w} · الغلاف الرسمي: ${ch.h} س`}
-                      fr={`Chapitre ${ch.n} : ${ch.fr}`}
-                    />
-                    {capList.length > 0 && (
-                      <div className="text-[10px] border border-slate-300 bg-slate-50 p-1.5 mb-2 print-exact avoid-break">
-                        <strong>
-                          {langMode === 'biof' ? 'Capacités attendues : ' : 'القدرات المنتظرة (التوجيهات التربوية): '}
-                        </strong>
-                        {capList.map((cap, ci) => (
-                          <span key={ci} className={langMode === 'biof' ? 'ltr-inline' : ''}>
-                            {ci > 0 ? ' · ' : ''}
-                            <MathText text={cap} />
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <table className="w-full border-collapse text-[9.5px]">
-                      <thead>
-                        <tr className="bg-teal-900 text-white print-exact">
-                          <th className="border border-slate-400 p-1">فقرات وعناصر الدرس المنجزة</th>
-                          <th className="border border-slate-400 p-1 w-1/4">التمارين والواجبات</th>
-                          {curCfg.classes.map((k) => (
-                            <th key={k.id} className="border border-slate-400 p-1 ltr-inline w-20">
-                              {k.nom}
-                            </th>
+                const slices = paginateChapterForA4(ch, chFree, curState, options, langMode);
+
+                return slices.map((slice) => {
+                  const partLabel = slices.length > 1 ? ` (${slice.partIdx + 1}/${slices.length})` : '';
+                  const anchorId = `print-sec-${prefix}-L-${ch.id}-${idx}${slice.partIdx > 0 ? `-p${slice.partIdx}` : ''}`;
+                  const sheetKey = `${prefix}-L-${ch.id}-${idx}-p${slice.partIdx}`;
+
+                  return renderSheet(
+                    sheetKey,
+                    anchorId,
+                    <>
+                      {renderPageHeader(curLv)}
+                      <SectionBand
+                        ar={`الدرس ${ch.n} : ${langMode === 'biof' ? ch.fr : ch.ar} · الأسابيع ${ch.w} · الغلاف الرسمي: ${ch.h} س${partLabel}`}
+                        fr={`Chapitre ${ch.n} : ${ch.fr}${partLabel}`}
+                      />
+                      {slice.isFirst && capList.length > 0 && (
+                        <div className="text-[10px] border border-slate-300 bg-slate-50 p-1.5 mb-2 print-exact avoid-break">
+                          <strong>
+                            {langMode === 'biof' ? 'Capacités attendues : ' : 'القدرات المنتظرة (التوجيهات التربوية): '}
+                          </strong>
+                          {capList.map((cap, ci) => (
+                            <span key={ci} className={langMode === 'biof' ? 'ltr-inline' : ''}>
+                              {ci > 0 ? ' · ' : ''}
+                              <MathText text={cap} />
+                            </span>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ch.sections.map((section, sIdx) => (
-                          <React.Fragment key={sIdx}>
-                            <tr className="bg-teal-50 font-bold text-teal-950 print-exact">
-                              <td colSpan={curCfg.classes.length + 2} className="border border-slate-400 p-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  {langMode !== 'biof' && <MathText text={section.ar} />}
-                                  {langMode === 'bilingual' && (
-                                    <span className="ltr-inline text-[9px] font-normal text-sky-900">
-                                      <MathText text={section.fr} />
-                                    </span>
-                                  )}
-                                  {langMode === 'biof' && (
-                                    <span className="ltr-inline">
-                                      <MathText text={section.fr} />
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                            {ch.items
-                              .filter((it) => it.secIdx === sIdx)
-                              .map((it) => {
-                                const anyDone = curCfg.classes.some(
-                                  (k) => Boolean(getLogEntry(curState, k.id, it.id).date)
-                                );
-                                return (
-                                  <tr key={it.id}>
-                                    <td className="border border-slate-400 p-1">
-                                      <span className="ml-1 font-mono">{anyDone ? '☑' : '☐'}</span>
-                                      <strong>[{it.badge}]</strong>{' '}
-                                      {langMode !== 'biof' && <MathText text={it.ar} />}
+                        </div>
+                      )}
+                      <table className="w-full border-collapse text-[9.5px]">
+                        <thead>
+                          <tr className="bg-teal-900 text-white print-exact">
+                            <th className="border border-slate-400 p-1">فقرات وعناصر الدرس المنجزة</th>
+                            <th className="border border-slate-400 p-1 w-1/4">التمارين والواجبات</th>
+                            {curCfg.classes.map((k) => (
+                              <th key={k.id} className="border border-slate-400 p-1 ltr-inline w-24">
+                                {k.nom}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {slice.rows.map((row, rowIdx) => {
+                            if (row.kind === 'section') {
+                              return (
+                                <tr
+                                  key={`sec-${row.secIdx}-${rowIdx}`}
+                                  className="bg-teal-50 font-bold text-teal-950 print-exact"
+                                >
+                                  <td colSpan={curCfg.classes.length + 2} className="border border-slate-400 p-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      {langMode !== 'biof' && <MathText text={row.ar} />}
                                       {langMode === 'bilingual' && (
-                                        <div className="ltr-inline text-[8.5px] text-slate-600 pr-4">
-                                          <MathText text={it.fr} />
-                                        </div>
+                                        <span className="ltr-inline text-[9px] font-normal text-sky-900">
+                                          <MathText text={row.fr} />
+                                        </span>
                                       )}
                                       {langMode === 'biof' && (
                                         <span className="ltr-inline">
-                                          <MathText text={it.fr} />
+                                          <MathText text={row.fr} />
                                         </span>
                                       )}
-                                    </td>
-                                    <td className="border border-slate-400 p-1">
-                                      {curCfg.classes
-                                        .map((k) => {
-                                          const log = getLogEntry(curState, k.id, it.id);
-                                          const txt = [
-                                            log.note,
-                                            log.homework ? `واجب: ${log.homework}` : '',
-                                          ]
-                                            .filter(Boolean)
-                                            .join(' — ');
-                                          return txt
-                                            ? curCfg.classes.length > 1
-                                              ? `${k.nom}: ${txt}`
-                                              : txt
-                                            : '';
-                                        })
-                                        .filter(Boolean)
-                                        .join(' | ')}
-                                    </td>
-                                    {curCfg.classes.map((k) => {
-                                      const log = getLogEntry(curState, k.id, it.id);
-                                      return (
-                                        <td
-                                          key={k.id}
-                                          className="border border-slate-400 p-1 text-center ltr-inline font-mono-num"
-                                        >
-                                          {formatDateFR(log.date)}
-                                          {log.status === 'in_progress' ? ' (ج)' : ''}
-                                        </td>
-                                      );
-                                    })}
-                                  </tr>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            }
+
+                            if (row.kind === 'item') {
+                              const it = row.item;
+                              const anyDone = curCfg.classes.some(
+                                (k) => Boolean(getLogEntry(curState, k.id, it.id).date)
+                              );
+                              return (
+                                <tr key={it.id}>
+                                  <td className="border border-slate-400 p-1">
+                                    <span className="ml-1 font-mono">{anyDone ? '☑' : '☐'}</span>
+                                    <strong>[{it.badge}]</strong>{' '}
+                                    {langMode !== 'biof' && <MathText text={it.ar} />}
+                                    {langMode === 'bilingual' && (
+                                      <div className="ltr-inline text-[8.5px] text-slate-600 pr-4">
+                                        <MathText text={it.fr} />
+                                      </div>
+                                    )}
+                                    {langMode === 'biof' && (
+                                      <span className="ltr-inline">
+                                        <MathText text={it.fr} />
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="border border-slate-400 p-1">
+                                    {curCfg.classes
+                                      .map((k) => {
+                                        const log = getLogEntry(curState, k.id, it.id);
+                                        const txt = [
+                                          log.note,
+                                          log.homework ? `واجب: ${log.homework}` : '',
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' — ');
+                                        return txt
+                                          ? curCfg.classes.length > 1
+                                            ? `${k.nom}: ${txt}`
+                                            : txt
+                                          : '';
+                                      })
+                                      .filter(Boolean)
+                                      .join(' | ')}
+                                  </td>
+                                  {curCfg.classes.map((k) => {
+                                    const log = getLogEntry(curState, k.id, it.id);
+                                    const sessionHrs = log.date
+                                      ? formatHoursLabel(getLoggedItemHours(it, log))
+                                      : null;
+                                    return (
+                                      <td
+                                        key={k.id}
+                                        className="border border-slate-400 p-1 text-center font-mono-num"
+                                      >
+                                        {log.date ? (
+                                          <div className="leading-tight space-y-0.5">
+                                            <div className="ltr-inline">
+                                              {formatDateFR(log.date)}
+                                              {log.status === 'in_progress' ? ' (ج)' : ''}
+                                            </div>
+                                            <div className="text-[8.5px] font-semibold text-teal-900">
+                                              {sessionHrs} س
+                                            </div>
+                                          </div>
+                                        ) : null}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              );
+                            }
+
+                            const fs = row.fs;
+                            return (
+                              <tr key={fs.id} className="bg-amber-50/40 print-exact">
+                                <td className="border border-slate-400 p-1">
+                                  <span className="ml-1 font-mono">☑</span>
+                                  <strong>[{fs.kind}]</strong> {fs.title} ({formatHoursLabel(fs.duration)} س)
+                                </td>
+                                <td className="border border-slate-400 p-1">{fs.homework || ''}</td>
+                                {curCfg.classes.map((k) => (
+                                  <td
+                                    key={k.id}
+                                    className="border border-slate-400 p-1 text-center font-mono-num"
+                                  >
+                                    {k.id === fs.classId ? (
+                                      <div className="leading-tight space-y-0.5">
+                                        <div className="ltr-inline">{formatDateFR(fs.date)}</div>
+                                        <div className="text-[8.5px] font-semibold text-teal-900">
+                                          {formatHoursLabel(fs.duration)} س
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      ''
+                                    )}
+                                  </td>
+                                ))}
+                              </tr>
+                            );
+                          })}
+
+                          {slice.isLast && (
+                            <tr className="bg-teal-50/80 font-bold text-teal-950 print-exact">
+                              <td className="border border-slate-400 p-1">
+                                المجموع المنجز بالدرس (الغلاف الرسمي: {formatHoursLabel(ch.h)} س)
+                              </td>
+                              <td className="border border-slate-400 p-1 text-center text-[8.5px]">
+                                {chFree.length > 0 ? `${chFree.length} حصة دعم/إضافية` : '—'}
+                              </td>
+                              {curCfg.classes.map((k) => {
+                                const doneCnt = ch.items.filter((it) =>
+                                  isItemCompleted(getLogEntry(curState, k.id, it.id))
+                                ).length;
+                                const totalChHours =
+                                  ch.items.reduce((acc, it) => {
+                                    const log = getLogEntry(curState, k.id, it.id);
+                                    return log.date ? acc + getLoggedItemHours(it, log) : acc;
+                                  }, 0) +
+                                  chFree
+                                    .filter(
+                                      (fs) => fs.classId === k.id && fs.kind !== 'تغيب / تعليق'
+                                    )
+                                    .reduce((acc, fs) => acc + (Number(fs.duration) || 0), 0);
+                                return (
+                                  <td
+                                    key={k.id}
+                                    className="border border-slate-400 p-1 text-center font-mono-num text-[8.5px]"
+                                  >
+                                    {totalChHours > 0
+                                      ? `${doneCnt}/${ch.items.length} · ${formatHoursLabel(totalChHours)} س`
+                                      : '—'}
+                                  </td>
                                 );
                               })}
-                          </React.Fragment>
-                        ))}
-                        {chFree.map((fs) => (
-                          <tr key={fs.id} className="bg-amber-50/40 print-exact">
-                            <td className="border border-slate-400 p-1">
-                              <span className="ml-1 font-mono">☑</span>
-                              <strong>[{fs.kind}]</strong> {fs.title} ({fs.duration} س)
-                            </td>
-                            <td className="border border-slate-400 p-1">{fs.homework || ''}</td>
-                            {curCfg.classes.map((k) => (
-                              <td
-                                key={k.id}
-                                className="border border-slate-400 p-1 text-center ltr-inline font-mono-num"
-                              >
-                                {k.id === fs.classId ? formatDateFR(fs.date) : ''}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <SignatureBlock isBiof={isBiof} />
-                  </>
-                );
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                      {slice.isLast && <SignatureBlock isBiof={isBiof} />}
+                    </>
+                  );
+                });
               }
 
               if (!sec.evals && !sec.evalPapers) return null;
@@ -1997,12 +2475,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         </td>
                         <td className="border border-slate-400 p-1 text-center font-mono-num">{ch.h}</td>
                         {curCfg.classes.map((k) => {
-                          const doneH = ch.items
-                            .filter((it) => isItemCompleted(getLogEntry(curState, k.id, it.id)))
-                            .reduce((a, it) => a + it.hours, 0);
+                          const doneH = ch.items.reduce((a, it) => {
+                            const log = getLogEntry(curState, k.id, it.id);
+                            return log.date ? a + getLoggedItemHours(it, log) : a;
+                          }, 0);
                           return (
                             <td key={k.id} className="border border-slate-400 p-1 text-center font-mono-num">
-                              {doneH.toFixed(1)}
+                              {formatHoursLabel(doneH)}
                             </td>
                           );
                         })}
@@ -2017,7 +2496,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         const p = computeProgress(curState, curCurriculum, k.id);
                         return (
                           <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
-                            {p.hours.toFixed(1)} h ({p.pct}%)
+                            {formatHoursLabel(p.hours)} h ({p.pct}%)
                           </td>
                         );
                       })}
@@ -2025,42 +2504,70 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </tbody>
                 </table>
 
-                <table className="w-full border-collapse text-[10px] mb-3 avoid-break">
-                  <thead>
-                    <tr className="bg-teal-50 text-teal-950 print-exact">
-                      <th className="border border-slate-400 p-1">القسم</th>
-                      {curLv.evals.map((e) => (
-                        <th key={e.id} className="border border-slate-400 p-1 ltr-inline">
-                          {e.id}
-                        </th>
-                      ))}
-                      <th className="border border-slate-400 p-1">معدل المراقبة</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {curCfg.classes.map((k) => {
-                      const ccAvg = computeClassCCAverage(curState, k.id, curEvalIds);
-                      return (
-                        <tr key={k.id}>
-                          <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
-                            {k.nom}
-                          </td>
-                          {curLv.evals.map((e) => {
-                            const st = computeEvalStats(curState, k.id, e.id);
-                            return (
-                              <td key={e.id} className="border border-slate-400 p-1 text-center font-mono-num">
-                                {st ? st.moy.toFixed(2) : ''}
-                              </td>
-                            );
-                          })}
-                          <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
-                            {ccAvg !== null ? ccAvg.toFixed(2) : ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                {(curLv.annual
+                  ? [
+                      {
+                        key: 'S1',
+                        title: 'نتائج المراقبة المستمرة — الأسدس الأول',
+                        evals: curLv.evals.filter((e) => (e.semester ?? 1) === 1),
+                      },
+                      {
+                        key: 'S2',
+                        title: 'نتائج المراقبة المستمرة — الأسدس الثاني',
+                        evals: curLv.evals.filter((e) => e.semester === 2),
+                      },
+                    ]
+                  : [{ key: 'ALL', title: '', evals: curLv.evals }]
+                )
+                  .filter((grp) => grp.evals.length > 0)
+                  .map((grp) => {
+                    const grpIds = grp.evals.map((e) => e.id);
+                    return (
+                      <div key={grp.key} className="mb-3 avoid-break">
+                        {grp.title && (
+                          <div className="font-bold text-teal-900 text-[10.5px] mb-1">
+                            {grp.title} :
+                          </div>
+                        )}
+                        <table className="w-full border-collapse text-[10px]">
+                          <thead>
+                            <tr className="bg-teal-50 text-teal-950 print-exact">
+                              <th className="border border-slate-400 p-1">القسم</th>
+                              {grp.evals.map((e) => (
+                                <th key={e.id} className="border border-slate-400 p-1 ltr-inline">
+                                  {e.id}
+                                </th>
+                              ))}
+                              <th className="border border-slate-400 p-1">معدل المراقبة</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {curCfg.classes.map((k) => {
+                              const ccAvg = computeClassCCAverage(curState, k.id, grpIds);
+                              return (
+                                <tr key={k.id}>
+                                  <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
+                                    {k.nom}
+                                  </td>
+                                  {grp.evals.map((e) => {
+                                    const st = computeEvalStats(curState, k.id, e.id);
+                                    return (
+                                      <td key={e.id} className="border border-slate-400 p-1 text-center font-mono-num">
+                                        {st ? st.moy.toFixed(2) : ''}
+                                      </td>
+                                    );
+                                  })}
+                                  <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
+                                    {ccAvg !== null ? ccAvg.toFixed(2) : ''}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })}
 
                 <div className="border border-slate-400 rounded p-2.5 text-[10.5px] mb-3 min-h-[48px] avoid-break">
                   <strong>خلاصة الحصيلة والتعديلات البيداغوجية المقترحة: </strong>
@@ -2168,7 +2675,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </tbody>
         </table>
 
-        <SignatureBlock />
+        <SignatureBlock isBiof={isBiof} />
           </>
         )}
     </div>

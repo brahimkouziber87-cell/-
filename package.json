@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@fontsource/amiri": "^5.3.1",
+    "@fontsource/cairo": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@fontsource/noto-naskh-arabic": "^5.3.1",
     "katex": "^0.19.1",
     "lucide-react": "^0.546.0",
     "pdfjs-dist": "^6.5.438",

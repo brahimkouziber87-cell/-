@@ -16,8 +16,16 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdminRecordsView } from './components/AdminRecordsView';
+import { BookView } from './components/BookView';
+import { DataExportView } from './components/DataExportView';
+import { DiagnosticView } from './components/DiagnosticView';
+import { EvaluationsView } from './components/EvaluationsView';
+import { InspectionView } from './components/InspectionView';
 import { LessonPrepPrintDocument } from './components/LessonPrepPrintDocument';
+import { NormsView } from './components/NormsView';
+import { PlanView } from './components/PlanView';
 import {
   DEFAULT_PRINT_OPTIONS,
   PrintDocument,
@@ -26,47 +34,69 @@ import {
   type PrintOptions,
   type SemesterBundle,
 } from './components/PrintDocument';
+import { SetupView } from './components/SetupView';
+import { StudentsView } from './components/StudentsView';
 import { TodayView } from './components/TodayView';
 import {
   WeeklyReportPrintDocument,
   type WeeklyReportPrintPayload,
 } from './components/WeeklyReportPrintDocument';
+import { WeeklyReportView } from './components/WeeklyReportView';
 import { CURRICULA, getBuiltCurriculum, DEFAULT_LEVEL_KEY, levelPeriodLabel } from './data/curricula';
 import type { LangMode, LessonPrepSheetData, SemesterState } from './types';
 
-const AdminRecordsView = lazy(() =>
-  import('./components/AdminRecordsView').then((m) => ({ default: m.AdminRecordsView }))
-);
-const BookView = lazy(() =>
-  import('./components/BookView').then((m) => ({ default: m.BookView }))
-);
-const DataExportView = lazy(() =>
-  import('./components/DataExportView').then((m) => ({ default: m.DataExportView }))
-);
-const DiagnosticView = lazy(() =>
-  import('./components/DiagnosticView').then((m) => ({ default: m.DiagnosticView }))
-);
-const EvaluationsView = lazy(() =>
-  import('./components/EvaluationsView').then((m) => ({ default: m.EvaluationsView }))
-);
-const InspectionView = lazy(() =>
-  import('./components/InspectionView').then((m) => ({ default: m.InspectionView }))
-);
-const NormsView = lazy(() =>
-  import('./components/NormsView').then((m) => ({ default: m.NormsView }))
-);
-const PlanView = lazy(() =>
-  import('./components/PlanView').then((m) => ({ default: m.PlanView }))
-);
-const SetupView = lazy(() =>
-  import('./components/SetupView').then((m) => ({ default: m.SetupView }))
-);
-const StudentsView = lazy(() =>
-  import('./components/StudentsView').then((m) => ({ default: m.StudentsView }))
-);
-const WeeklyReportView = lazy(() =>
-  import('./components/WeeklyReportView').then((m) => ({ default: m.WeeklyReportView }))
-);
+interface TabErrorBoundaryProps {
+  resetKey: string;
+  children: React.ReactNode;
+}
+
+interface TabErrorBoundaryState {
+  hasError: boolean;
+}
+
+class TabErrorBoundary extends React.Component<TabErrorBoundaryProps, TabErrorBoundaryState> {
+  state: TabErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): TabErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: TabErrorBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="bg-white border border-red-200 rounded-xl p-6 text-center space-y-3">
+          <p className="text-sm font-bold text-red-900">تعذر عرض هذا القسم حالياً</p>
+          <p className="text-xs text-slate-600">
+            يمكنك إعادة المحاولة أو تحديث الصفحة دون فقدان أي معطيات محفوظة.
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="px-3.5 py-1.5 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950"
+            >
+              إعادة المحاولة
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-3.5 py-1.5 text-xs font-semibold border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50"
+            >
+              تحديث الصفحة
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import {
   detectDaySessionsForState,
   isoDate,
@@ -80,12 +110,18 @@ import {
   loadLangMode,
   loadSavedPrintOptions,
   loadSemesterState,
+  loadUiTypography,
   normalizeState,
   restoreHiddenLevelKeys,
   saveActiveLevelKey,
   saveLangMode,
   savePrintOptions,
   saveSemesterState,
+  saveUiTypography,
+  type SidebarColorTheme,
+  type UiFontFamily,
+  type UiFontSize,
+  type UiTypographyPrefs,
 } from './utils/storage';
 import { setPaperStoreErrorListener } from './utils/paperStore';
 
@@ -162,9 +198,48 @@ interface AppSidebarProps {
   prof: string;
   lycee: string;
   customLogo?: string;
+  uiTypography: UiTypographyPrefs;
+  onChangeUiTypography: (next: UiTypographyPrefs) => void;
   onSwitchLevel: (nextKey: string) => void;
   onSelectTab: (tab: TabKey) => void;
 }
+
+const SIDEBAR_COLOR_OPTIONS: Array<{
+  id: SidebarColorTheme;
+  label: string;
+  swatchClass: string;
+}> = [
+  {
+    id: 'teal_light',
+    label: 'زمردي فاتح',
+    swatchClass: 'bg-white border-2 border-teal-800',
+  },
+  {
+    id: 'royal_navy',
+    label: 'أزرق أكاديمي',
+    swatchClass: 'bg-blue-50 border-2 border-blue-900',
+  },
+  {
+    id: 'warm_sand',
+    label: 'عاجي دافئ',
+    swatchClass: 'bg-amber-50 border-2 border-amber-900',
+  },
+  {
+    id: 'emerald_dark',
+    label: 'زمردي داكن',
+    swatchClass: 'bg-teal-950 border-2 border-amber-400',
+  },
+  {
+    id: 'slate_dark',
+    label: 'أردوازي ليلي',
+    swatchClass: 'bg-slate-900 border-2 border-teal-400',
+  },
+  {
+    id: 'indigo_dusk',
+    label: 'نيلي داكن',
+    swatchClass: 'bg-indigo-950 border-2 border-indigo-400',
+  },
+];
 
 const AppSidebar: React.FC<AppSidebarProps> = ({
   levelKey,
@@ -173,6 +248,8 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
   prof,
   lycee,
   customLogo,
+  uiTypography,
+  onChangeUiTypography,
   onSwitchLevel,
   onSelectTab,
 }) => {
@@ -187,10 +264,14 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
     ),
   })).filter((grp) => grp.levels.length > 0);
 
+  const activeThemeMeta =
+    SIDEBAR_COLOR_OPTIONS.find((t) => t.id === uiTypography.sidebarTheme) ??
+    SIDEBAR_COLOR_OPTIONS[0];
+
   return (
   <div className="flex flex-col h-full">
     {/* Brand Lockup with Teacher/School Logo */}
-    <div className="px-4 py-3.5 border-b border-slate-200 flex items-center gap-3 bg-gradient-to-l from-teal-50/60 to-white">
+    <div className="sb-brand px-4 py-3.5 border-b flex items-center gap-3">
       {sidebarLogo && (
         <img
           src={sidebarLogo}
@@ -200,21 +281,21 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
         />
       )}
       <div className="min-w-0">
-        <div className="font-bold text-[15px] text-teal-950 font-editorial truncate">
+        <div className="sb-brand-title font-bold text-[15px] font-editorial truncate">
           دفتر النصوص التفاعلي
         </div>
-        <div className="text-[11px] text-slate-600 truncate">
+        <div className="sb-brand-sub text-[11px] truncate">
           مادة الرياضيات · السلك التأهيلي
         </div>
       </div>
     </div>
 
     {/* Level & Semester Selector */}
-    <div className="p-3 border-b border-slate-200">
+    <div className="sb-divider p-3 border-b">
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <label
           htmlFor="level-select"
-          className="block text-[11px] font-semibold text-slate-500"
+          className="sb-muted block text-[11px] font-semibold"
         >
           المستوى الدراسي
         </label>
@@ -222,7 +303,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectTab('setup')}
-            className="text-[10px] font-semibold text-teal-800 hover:underline"
+            className="sb-accent-link text-[10px] font-semibold hover:underline"
           >
             إدارة ({Object.keys(CURRICULA).length - hiddenLevelKeys.length})
           </button>
@@ -232,7 +313,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
         id="level-select"
         value={levelKey}
         onChange={(e) => onSwitchLevel(e.target.value)}
-        className="w-full text-xs font-semibold text-teal-950 border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:outline-none focus:border-teal-700"
+        className="sb-input w-full text-xs font-semibold border rounded-lg px-2.5 py-2 focus:outline-none"
       >
         {groupedLevels.map((grp) => (
           <optgroup key={grp.code} label={grp.label}>
@@ -250,7 +331,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
     <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="space-y-0.5">
-          <div className="px-2.5 pb-1 text-[11.5px] font-bold text-slate-500 tracking-wide">
+          <div className="sb-group-title px-2.5 pb-1 text-[11.5px] font-bold tracking-wide">
             {group.title}
           </div>
           {group.items.map((item) => {
@@ -260,18 +341,11 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               <button
                 key={item.key}
                 type="button"
+                data-active={active}
                 onClick={() => onSelectTab(item.key)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors text-right whitespace-nowrap ${
-                  active
-                    ? 'bg-teal-900 text-white font-semibold'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-                }`}
+                className="sb-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors text-right whitespace-nowrap"
               >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    active ? 'text-amber-300' : 'text-slate-400'
-                  }`}
-                />
+                <Icon className="sb-nav-icon w-4 h-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </button>
             );
@@ -280,9 +354,87 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
       ))}
     </nav>
 
+    {/* Compact Typography & Sidebar Appearance Controls */}
+    <div className="sb-panel sb-divider px-3 py-2.5 border-t space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="sb-muted text-[11px] font-semibold">حجم الخط</span>
+        <div className="sb-input inline-flex rounded-md border overflow-hidden">
+          {(
+            [
+              { id: 'sm', label: 'ص', title: 'حجم كتابة مضغوط' },
+              { id: 'md', label: 'ع', title: 'حجم كتابة قياسي' },
+              { id: 'lg', label: 'ك', title: 'حجم كتابة كبير ومريح' },
+            ] as Array<{ id: UiFontSize; label: string; title: string }>
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              title={opt.title}
+              data-active={uiTypography.fontSize === opt.id}
+              aria-pressed={uiTypography.fontSize === opt.id}
+              onClick={() => onChangeUiTypography({ ...uiTypography, fontSize: opt.id })}
+              className="sb-size-btn px-2 py-0.5 text-[11px] font-bold transition-colors"
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="ui-font-select" className="sb-muted text-[11px] font-semibold whitespace-nowrap">
+          خط الواجهة
+        </label>
+        <select
+          id="ui-font-select"
+          value={uiTypography.fontFamily}
+          onChange={(e) =>
+            onChangeUiTypography({
+              ...uiTypography,
+              fontFamily: e.target.value as UiFontFamily,
+            })
+          }
+          className="sb-input text-[11px] font-semibold border rounded-md px-1.5 py-0.5 focus:outline-none max-w-[138px]"
+        >
+          <option value="ibm_plex">IBM Plex (افتراضي)</option>
+          <option value="cairo">Cairo (هندسي)</option>
+          <option value="noto_naskh">Noto Naskh (نسخ)</option>
+          <option value="amiri">Amiri (أميري)</option>
+        </select>
+      </div>
+      <div className="pt-1 border-t sb-divider space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="sb-muted text-[11px] font-semibold">مظهر القائمة</span>
+          <span className="sb-muted text-[10.5px] truncate">{activeThemeMeta.label}</span>
+        </div>
+        <div className="flex items-center justify-between gap-1.5" role="group" aria-label="اختيار لون القائمة الجانبية">
+          {SIDEBAR_COLOR_OPTIONS.map((opt) => {
+            const selected = uiTypography.sidebarTheme === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                title={opt.label}
+                aria-label={`مظهر القائمة: ${opt.label}`}
+                aria-pressed={selected}
+                onClick={() =>
+                  onChangeUiTypography({
+                    ...uiTypography,
+                    sidebarTheme: opt.id,
+                  })
+                }
+                className={`w-6 h-6 rounded-full transition-transform shrink-0 ${opt.swatchClass} ${
+                  selected ? 'scale-110 ring-2 ring-amber-400 ring-offset-1' : 'opacity-80 hover:opacity-100 hover:scale-105'
+                }`}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
     {/* Quiet Teacher Footer */}
-    <div className="p-3.5 border-t border-slate-200 text-xs text-slate-500">
-      <div className="font-semibold text-slate-800 truncate">{prof}</div>
+    <div className="sb-divider p-3.5 border-t text-xs sb-muted">
+      <div className="sb-footer-name font-semibold truncate">{prof}</div>
       <div className="truncate mt-0.5">{lycee}</div>
     </div>
   </div>
@@ -315,6 +467,11 @@ export default function App() {
     getSavedLevelKeys(loadActiveLevelKey())
   );
   const [langMode, setLangMode] = useState<LangMode>(() => loadLangMode());
+  const [uiTypography, setUiTypographyState] = useState<UiTypographyPrefs>(() => loadUiTypography());
+  const handleChangeUiTypography = useCallback((next: UiTypographyPrefs) => {
+    setUiTypographyState(next);
+    saveUiTypography(next);
+  }, []);
   const [activeDate, setActiveDate] = useState<string>(() => isoDate(new Date()));
   const [activeClassId, setActiveClassId] = useState<string>(() => {
     const todayIso = isoDate(new Date());
@@ -649,9 +806,16 @@ export default function App() {
 
   return (
     <>
-      <div id="app-shell" className="min-h-screen flex bg-[#f7f9fa]" dir="rtl">
+      <div
+        id="app-shell"
+        data-ui-font={uiTypography.fontFamily}
+        data-ui-size={uiTypography.fontSize}
+        data-sidebar-theme={uiTypography.sidebarTheme}
+        className="min-h-screen flex bg-[#f7f9fa]"
+        dir="rtl"
+      >
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:block w-64 shrink-0 bg-white border-l border-slate-200 sticky top-0 h-screen">
+        <aside className="app-sidebar-shell hidden lg:block w-64 shrink-0 border-l sticky top-0 h-screen">
           <AppSidebar
             levelKey={levelKey}
             hiddenLevelKeys={hiddenLevelKeys}
@@ -659,6 +823,8 @@ export default function App() {
             prof={state.config.prof}
             lycee={state.config.lycee}
             customLogo={state.config.customLogo}
+            uiTypography={uiTypography}
+            onChangeUiTypography={handleChangeUiTypography}
             onSwitchLevel={handleSwitchLevel}
             onSelectTab={handleSelectTab}
           />
@@ -667,13 +833,13 @@ export default function App() {
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="w-72 max-w-[85vw] bg-white h-full border-l border-slate-200 shadow-xl flex flex-col">
-              <div className="flex justify-end p-2 border-b border-slate-100">
+            <div className="app-sidebar-shell w-72 max-w-[85vw] h-full border-l shadow-xl flex flex-col">
+              <div className="sb-divider flex justify-end p-2 border-b">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="إغلاق القائمة"
-                  className="p-2 text-slate-600 hover:text-slate-900"
+                  className="p-2 sb-muted hover:opacity-80"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -686,6 +852,8 @@ export default function App() {
                   prof={state.config.prof}
                   lycee={state.config.lycee}
                   customLogo={state.config.customLogo}
+                  uiTypography={uiTypography}
+                  onChangeUiTypography={handleChangeUiTypography}
                   onSwitchLevel={handleSwitchLevel}
                   onSelectTab={handleSelectTab}
                 />
@@ -856,13 +1024,7 @@ export default function App() {
 
           {/* Main Active View */}
           <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
-            <Suspense
-              fallback={
-                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
-                  جاري تحميل القسم...
-                </div>
-              }
-            >
+            <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
               {tab === 'today' && (
                 <TodayView
                   state={state}
@@ -993,7 +1155,7 @@ export default function App() {
                   onOpenWeeklyReport={() => setTab('weekly')}
                 />
               )}
-            </Suspense>
+            </TabErrorBoundary>
           </main>
         </div>
 

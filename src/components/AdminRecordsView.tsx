@@ -34,6 +34,7 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
         dateNomination: c.dateNomination,
         phone: c.phone,
         email: c.email,
+        printPersonalData: c.printPersonalData,
       },
       state.levelKey
     );

@@ -69,6 +69,8 @@ function mergeStudents(s1: StudentRecord[], s2: StudentRecord[], src: AnnualSour
         if (v !== '' && v !== undefined) match.grades[k] = v;
       });
       if (!match.massarCode && st.massarCode) match.massarCode = st.massarCode;
+      if (!match.internalId && st.internalId) match.internalId = st.internalId;
+      if (!match.birthDate && st.birthDate) match.birthDate = st.birthDate;
     } else {
       out.push({ ...st, id: out.some((o) => o.id === st.id) ? `S2-${st.id}` : st.id, grades });
     }
@@ -84,7 +86,13 @@ export function mergeSemesterStates(
   annualKey: string,
   s1: SemesterState | null,
   s2: SemesterState | null,
-  defaults: { s1Chapters: ChapterRaw[]; s2Chapters: ChapterRaw[] }
+  defaults: {
+    s1Chapters: ChapterRaw[];
+    s2Chapters: ChapterRaw[];
+    defaultWeek1?: string;
+    s1DefaultHolidays?: SemesterState['config']['holidays'];
+    betweenHolidays?: SemesterState['config']['holidays'];
+  }
 ): SemesterState | null {
   const baseSrc = ANNUAL_SOURCES[annualKey];
   if (!baseSrc || (!s1 && !s2)) return null;
@@ -140,17 +148,20 @@ export function mergeSemesterStates(
   (s2?.config.classes ?? []).forEach((c) => {
     if (!classes.some((x) => x.id === c.id)) classes.push(c);
   });
-  const holidays = [...(s1?.config.holidays ?? [])];
-  (s2?.config.holidays ?? []).forEach((h) => {
+  const holidays = [...(s1 ? s1.config.holidays : (defaults.s1DefaultHolidays ?? []))];
+  const pushUniqueHoliday = (h: SemesterState['config']['holidays'][number]) => {
     if (!holidays.some((x) => x.from === h.from && x.to === h.to)) holidays.push(h);
-  });
+  };
+  (defaults.betweenHolidays ?? []).forEach(pushUniqueHoliday);
+  (s2?.config.holidays ?? []).forEach(pushUniqueHoliday);
+  holidays.sort((a, b) => a.from.localeCompare(b.from));
 
   return {
     ...base,
     levelKey: annualKey,
     config: {
       ...base.config,
-      week1: s1?.config.week1 || base.config.week1,
+      week1: s1?.config.week1 || defaults.defaultWeek1 || base.config.week1,
       classes,
       holidays,
     },

@@ -38,6 +38,7 @@ import {
   computeProgress,
   formatDateFR,
   getLogEntry,
+  getLoggedItemHours,
   getSharedEvalMeta,
   isItemCompleted,
 } from '../utils/schedule';
@@ -150,10 +151,11 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
         الرسمي: ch.h,
       };
       state.config.classes.forEach((cls) => {
-        const doneH = ch.items
-          .filter((it) => isItemCompleted(getLogEntry(state, cls.id, it.id)))
-          .reduce((a, it) => a + it.hours, 0);
-        row[cls.nom] = Number(doneH.toFixed(1));
+        const doneH = ch.items.reduce((a, it) => {
+          const log = getLogEntry(state, cls.id, it.id);
+          return log.date || isItemCompleted(log) ? a + getLoggedItemHours(it, log) : a;
+        }, 0);
+        row[cls.nom] = Number(doneH.toFixed(2));
       });
       return row;
     });

@@ -189,6 +189,7 @@ function buildAnnual(s1: LevelCurriculum, s2: LevelCurriculum): { level: LevelCu
     weeks: [...s1.weeks, ...s2.weeks.map((w) => w.map(([k, h]) => [remapKey(k), h] as [string, number]))],
     evals: [...s1.evals.map((e) => ({ ...e, semester: 1 as const })), ...s2Evals],
   };
+  level.chapters = recomputeChapterWeeks(level, level.weeks);
   return { level, source: { s1: s1.key, s2: s2.key, chapterMap, eventMap } };
 }
 

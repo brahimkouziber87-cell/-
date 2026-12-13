@@ -307,7 +307,7 @@ export function buildLessonPrepTex(
   const isBiof = sheet.langVariant === 'biof';
 
   const phasesRows = sheet.phases
-    .map((p) => {
+    .map((p, idx) => {
       const phaseTxt = isBiof ? wrapFrenchWithMath(p.phase) : escTex(p.phase);
       const contentTxt = isBiof
         ? wrapFrenchWithMath(p.content)
@@ -315,9 +315,11 @@ export function buildLessonPrepTex(
       const teacherTxt = isBiof ? wrapFrenchWithMath(p.teacherRole) : escTex(p.teacherRole);
       const studentTxt = isBiof ? wrapFrenchWithMath(p.studentRole) : escTex(p.studentRole);
       const evalTxt = isBiof ? wrapFrenchWithMath(p.evalNotes) : escTex(p.evalNotes);
-      const tLabel = isBiof ? '\\LR{\\textbf{Prof :}}' : '\\textbf{الأستاذ:}';
-      const sLabel = isBiof ? '\\LR{\\textbf{Élève :}}' : '\\textbf{المتعلم:}';
-      return `${phaseTxt} & ${contentTxt} & ${tLabel} ${teacherTxt} \\\\ ${sLabel} ${studentTxt} & ${p.durationMin} د & ${evalTxt} \\\\ \\hline`;
+      const tLabel = isBiof ? '\\LR{\\textbf{Prof :}}' : '\\textbf{\\textcolor{tealhead}{الأستاذ:}}';
+      const sLabel = isBiof ? '\\LR{\\textbf{Élève :}}' : '\\textbf{\\textcolor{goldaccent}{المتعلم:}}';
+      const rowBg = idx % 2 === 1 ? '\\rowcolor{rowalt}' : '\\rowcolor{white}';
+      const ruleEnd = idx < sheet.phases.length - 1 ? '\\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}' : '\\arrayrulecolor{tealhead}\\bottomrule[1pt]\\arrayrulecolor{black}';
+      return `${rowBg}\\textbf{${phaseTxt}} & ${contentTxt} & ${tLabel} ${teacherTxt} \\newline ${sLabel} ${studentTxt} & \\LR{\\textbf{${p.durationMin} min}} & ${evalTxt} \\\\ ${ruleEnd}`;
     })
     .join('\n');
 
@@ -332,15 +334,33 @@ export function buildLessonPrepTex(
     isBiof
       ? wrapFrenchWithMath(sheet.titleFR)
       : sheet.langVariant === 'bilingual'
-        ? `${escTex(sheet.titleAR)} \\\\ ${wrapFrenchWithMath(sheet.titleFR)}`
+        ? `${escTex(sheet.titleAR)} \\newline ${wrapFrenchWithMath(sheet.titleFR)}`
         : escTex(sheet.titleAR);
+
+  const capsBody =
+    sheet.capacities.length >= 3
+      ? [
+          r`\begin{multicols}{2}`,
+          r`\begin{itemize}[leftmargin=*, nosep, topsep=2pt, label={\color{goldaccent}\tiny$\blacksquare$}]`,
+          capsItems,
+          r`\end{itemize}`,
+          r`\end{multicols}`,
+        ].join('\n')
+      : [
+          r`\begin{itemize}[leftmargin=*, nosep, topsep=2pt, label={\color{goldaccent}\tiny$\blacksquare$}]`,
+          capsItems,
+          r`\end{itemize}`,
+        ].join('\n');
 
   return [
     '% !TEX TS-program = xelatex',
-    r`\documentclass[11pt,a4paper]{article}`,
-    r`\usepackage[margin=1.3cm]{geometry}`,
+    r`\documentclass[10pt,a4paper]{article}`,
+    r`\usepackage[margin=1.25cm, includeheadfoot, headheight=16pt, footskip=7mm]{geometry}`,
     r`\usepackage{amsmath,amssymb,amsthm,mathtools}`,
-    r`\usepackage{array,longtable,booktabs,xcolor,colortbl}`,
+    r`\usepackage[table]{xcolor}`,
+    r`\usepackage{array,longtable,booktabs,enumitem,multicol,needspace}`,
+    r`\usepackage{fancyhdr,lastpage}`,
+    r`\usepackage[most]{tcolorbox}`,
     r`\usepackage{polyglossia}`,
     r`\setdefaultlanguage[numerals=maghrib]{arabic}`,
     r`\setotherlanguage{french}`,
@@ -356,44 +376,73 @@ export function buildLessonPrepTex(
     r`}{%`,
     r`  \newfontfamily\frenchfont{Latin Modern Roman}%`,
     r`}`,
-    r`\definecolor{tealhead}{RGB}{15,92,87}`,
-    r`\definecolor{tealsoft}{RGB}{240,253,250}`,
+    r`\tcbset{before upper=\setRL, before lower=\setRL}`,
+    r`\definecolor{tealhead}{RGB}{13,92,87}`,
+    r`\definecolor{tealsoft}{RGB}{236,248,246}`,
+    r`\definecolor{rowalt}{RGB}{246,250,250}`,
+    r`\definecolor{goldaccent}{RGB}{194,106,6}`,
+    r`\definecolor{linegray}{RGB}{176,194,204}`,
+    r`\setlength{\parindent}{0pt}`,
+    r`\setlength{\aboverulesep}{0pt}`,
+    r`\setlength{\belowrulesep}{0pt}`,
+    r`\setlength{\extrarowheight}{2.2pt}`,
+    r`\clubpenalty=10000\widowpenalty=10000`,
+    r`\pagestyle{fancy}\fancyhf{}`,
+    r`\renewcommand{\headrulewidth}{0.7pt}`,
+    r`\renewcommand{\headrule}{\hbox to\headwidth{\color{tealhead}\leaders\hrule height \headrulewidth\hfill}}`,
+    r`\renewcommand{\footrulewidth}{0.5pt}`,
+    r`\renewcommand{\footrule}{\hbox to\headwidth{\color{goldaccent}\leaders\hrule height \footrulewidth\hfill}}`,
+    `\\fancyhead[R]{\\footnotesize\\bfseries\\textcolor{tealhead}{${escTex(c.lycee)}}}`,
+    `\\fancyhead[C]{\\footnotesize\\textcolor{tealhead}{جذاذة تربوية رقم ${escTex(sheet.sheetNumber)} -- ${escTex(lv.short)}}}`,
+    `\\fancyhead[L]{\\footnotesize\\LR{\\textbf{${texifyInlineMath(c.annee)}}}}`,
+    `\\fancyfoot[R]{\\footnotesize ${escTex(c.prof)}}`,
+    r`\fancyfoot[L]{\footnotesize\LR{\textbf{\thepage\,/\,\pageref{LastPage}}}}`,
     r`\begin{document}`,
-    r`\begin{center}`,
-    `{\\large \\textbf{بطاقة إعداد درس — جذاذة تربوية نموذجية}} \\\\`,
-    `{\\small ${escTex(c.lycee)} --- الموسم الدراسي \\LR{${texifyInlineMath(c.annee)}}}`,
-    r`\end{center}`,
-    r`\vspace{4pt}`,
-    r`\begin{tabular}{|p{0.47\textwidth}|p{0.47\textwidth}|}`,
-    r`\hline`,
-    `\\textbf{الأستاذ:} ${escTex(c.prof)} & \\textbf{المادة والمستوى:} الرياضيات --- ${escTex(lv.name)} \\\\ \\hline`,
-    `\\textbf{عنوان الدرس:} ${sheetTitle} & \\textbf{رقم الجذاذة:} ${escTex(sheet.sheetNumber)} \\quad | \\quad \\textbf{التاريخ:} \\LR{${escTex(formatDateFR(sheet.prepDate))}} \\\\ \\hline`,
-    `\\textbf{الغلاف الرسمي:} ${escTex(sheet.durationLabel)} (مجموع المقاطع: ${totalMins} د) & \\textbf{الوسائط الديداكتيكية:} ${isBiof ? wrapFrenchWithMath(sheet.tools) : escTex(sheet.tools)} \\\\ \\hline`,
-    `\\textbf{المكتسبات القبلية:} ${isBiof ? wrapFrenchWithMath(sheet.prerequisites) : escTexLines(sheet.prerequisites)} & \\textbf{الامتدادات:} ${isBiof ? wrapFrenchWithMath(sheet.extensions) : escTexLines(sheet.extensions)} \\\\ \\hline`,
-    r`\end{tabular}`,
-    r`\vspace{6pt}`,
-    `\n\\textbf{\\textcolor{tealhead}{القدرات المنتظرة:}}`,
-    r`\begin{itemize}`,
-    capsItems,
-    r`\end{itemize}`,
-    `\\textbf{\\textcolor{tealhead}{التوجيهات التربوية:}} ${isBiof ? wrapFrenchWithMath(sheet.orientations) : escTexLines(sheet.orientations)}`,
-    r`\vspace{6pt}`,
-    r`\begin{longtable}{|p{0.16\textwidth}|p{0.28\textwidth}|p{0.26\textwidth}|p{0.08\textwidth}|p{0.16\textwidth}|}`,
-    r`\hline`,
-    r`\rowcolor{tealhead} \color{white}\textbf{المقطع} & \color{white}\textbf{المضامين والأنشطة} & \color{white}\textbf{الأدوار البيداغوجية} & \color{white}\textbf{المدة} & \color{white}\textbf{التقويم} \\ \hline`,
+    r`\begin{tcolorbox}[enhanced, colback=tealhead, colframe=tealhead, arc=2mm, left=3.5mm, right=3.5mm, top=2.2mm, bottom=2.2mm, boxrule=0pt, borderline south={2pt}{0pt}{goldaccent}, after skip=2.5mm]`,
+    `{\\color{white}\\large\\textbf{بطاقة إعداد درس — جذاذة تربوية نموذجية}} \\hfill \\LR{\\color{white}\\textbf{\\normalsize Fiche Pédagogique N° ${escTex(sheet.sheetNumber)}}}\\\\[1mm]`,
+    `{\\footnotesize\\color{goldaccent!25!white} ${escTex(c.lycee)} \\quad|\\quad الرياضيات --- ${escTex(lv.name)} \\quad|\\quad الموسم الدراسي \\LR{${texifyInlineMath(c.annee)}}}`,
+    r`\end{tcolorbox}`,
+    r`\renewcommand{\arraystretch}{1.28}`,
+    r`\begin{longtable}{>{\raggedleft\arraybackslash}p{0.48\textwidth}>{\raggedleft\arraybackslash}p{0.48\textwidth}}`,
+    r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+    `\\rowcolor{white}\\textbf{\\textcolor{tealhead}{الأستاذ :}} ${escTex(c.prof)} & \\textbf{\\textcolor{tealhead}{المادة والمستوى :}} الرياضيات --- ${escTex(lv.name)} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+    `\\rowcolor{rowalt}\\textbf{\\textcolor{tealhead}{عنوان الدرس :}} ${sheetTitle} & \\textbf{\\textcolor{tealhead}{رقم الجذاذة :}} ${escTex(sheet.sheetNumber)} \\quad|\\quad \\textbf{\\textcolor{tealhead}{التاريخ :}} \\LR{${escTex(formatDateFR(sheet.prepDate))}} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+    `\\rowcolor{white}\\textbf{\\textcolor{tealhead}{الغلاف الرسمي :}} ${escTex(sheet.durationLabel)} (مجموع المقاطع : ${totalMins} د) & \\textbf{\\textcolor{tealhead}{الوسائط الديداكتيكية :}} ${isBiof ? wrapFrenchWithMath(sheet.tools) : escTex(sheet.tools)} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+    `\\rowcolor{rowalt}\\textbf{\\textcolor{tealhead}{المكتسبات القبلية :}} ${isBiof ? wrapFrenchWithMath(sheet.prerequisites) : escTexLines(sheet.prerequisites)} & \\textbf{\\textcolor{tealhead}{الامتدادات :}} ${isBiof ? wrapFrenchWithMath(sheet.extensions) : escTexLines(sheet.extensions)} \\\\ \\arrayrulecolor{tealhead}\\bottomrule[1.1pt]\\arrayrulecolor{black}`,
+    r`\end{longtable}`,
+    r`\vspace{2mm}`,
+    r`\begin{tcolorbox}[enhanced, breakable, colback=tealsoft!70, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, borderline east={2.2pt}{0pt}{goldaccent}, top=1.6mm, bottom=1.6mm, after skip=2mm]`,
+    r`\textbf{\small\textcolor{tealhead}{القدرات المنتظرة (التوجيهات التربوية) :}}\vspace{1mm}`,
+    capsBody,
+    r`\vspace{1.5mm}\textbf{\small\textcolor{tealhead}{التوجيهات التربوية :}} ` +
+      (isBiof ? wrapFrenchWithMath(sheet.orientations) : escTexLines(sheet.orientations)),
+    r`\end{tcolorbox}`,
+    r`\renewcommand{\arraystretch}{1.2}`,
+    r`\begin{longtable}{>{\raggedleft\arraybackslash}p{0.16\textwidth}>{\raggedleft\arraybackslash}p{0.28\textwidth}>{\raggedleft\arraybackslash}p{0.28\textwidth}>{\centering\arraybackslash}p{0.08\textwidth}>{\raggedleft\arraybackslash}p{0.15\textwidth}}`,
+    r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+    r`\rowcolor{tealhead} \color{white}\textbf{\footnotesize المقطع} & \color{white}\textbf{\footnotesize المضامين والأنشطة} & \color{white}\textbf{\footnotesize الأدوار البيداغوجية} & \color{white}\textbf{\footnotesize المدة} & \color{white}\textbf{\footnotesize التقويم} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
+    r`\endfirsthead`,
+    r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+    r`\rowcolor{tealhead} \color{white}\textbf{\footnotesize تابع المقطع} & \color{white}\textbf{\footnotesize المضامين والأنشطة} & \color{white}\textbf{\footnotesize الأدوار البيداغوجية} & \color{white}\textbf{\footnotesize المدة} & \color{white}\textbf{\footnotesize التقويم} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
     r`\endhead`,
+    r`\multicolumn{5}{l}{\footnotesize\itshape\textcolor{tealhead!75}{يتبع في الصفحة الموالية $\leftarrow$}} \\`,
+    r`\endfoot`,
+    r`\endlastfoot`,
     phasesRows,
     r`\end{longtable}`,
-    r`\vspace{6pt}`,
-    `\\textbf{\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة:}} \\\\ ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTexLines(sheet.difficultiesRemediation)}`,
-    r`\vspace{4pt}`,
-    `\\textbf{\\textcolor{tealhead}{التمارين والواجبات المنزلية:}} \\\\ ${escTex(sheet.exercisesHomework)}`,
-    r`\vspace{12pt}`,
-    r`\begin{tabular}{|p{0.31\textwidth}|p{0.31\textwidth}|p{0.31\textwidth}|}`,
-    r`\hline`,
-    r`\textbf{توقيع الأستاذ} & \textbf{تأشيرة المدير / الناظر} & \textbf{ملاحظات المفتش التربوي} \\ \hline`,
-    r`\vspace{1.2cm} & & \\ \hline`,
-    r`\end{tabular}`,
+    r`\vspace{2mm}`,
+    r`\begin{tcolorbox}[enhanced, breakable, colback=white, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, borderline east={2pt}{0pt}{goldaccent}, after skip=2mm]`,
+    `\\textbf{\\small\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة :}} \\newline ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTexLines(sheet.difficultiesRemediation)}`,
+    r`\end{tcolorbox}`,
+    r`\begin{tcolorbox}[enhanced, breakable, colback=tealsoft!55, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, after skip=3mm]`,
+    `\\textbf{\\small\\textcolor{tealhead}{التمارين والواجبات المنزلية :}} \\newline ${escTexLines(sheet.exercisesHomework)}`,
+    r`\end{tcolorbox}`,
+    r`\Needspace{3.4cm}`,
+    r`\begin{longtable}{>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}}`,
+    r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+    r`\rowcolor{tealsoft}\textbf{\footnotesize\color{tealhead} توقيع الأستاذ} & \textbf{\footnotesize\color{tealhead} تأشيرة المدير / الناظر} & \textbf{\footnotesize\color{tealhead} ملاحظات المفتش التربوي} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
+    r`\rowcolor{white}\rule{0pt}{1.15cm} & & \\ \arrayrulecolor{tealhead}\bottomrule[1.1pt]\arrayrulecolor{black}`,
+    r`\end{longtable}`,
     r`\end{document}`,
   ].join('\n');
 }

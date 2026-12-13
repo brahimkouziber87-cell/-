@@ -11,6 +11,7 @@ import {
   History,
   Layers,
   ListOrdered,
+  Package,
   Printer,
   RotateCcw,
   SlidersHorizontal,
@@ -30,17 +31,23 @@ import {
   type PrintBindingMode,
   type PrintColorTheme,
   type PrintDensity,
+  type PrintFontFamily,
+  type PrintFontScale,
   type PrintPageFrame,
   type PrintOptions,
   type PrintOrientation,
   type PrintPageIndexEntry,
   type PrintSectionsConfig,
+  type PrintTableStyle,
   type SemesterBundle,
 } from './PrintDocument';
 import {
   buildStandalonePairTex,
   buildTexData,
   buildTexTemplate,
+  type TexFontPreset,
+  type TexFontSizePt,
+  type TexTableStyle,
 } from '../utils/latexExport';
 import { isoDate } from '../utils/schedule';
 import { isSafeImageSrc } from '../utils/sanitize';
@@ -56,7 +63,11 @@ import {
   restoreSafetySnapshot,
   syncInstitutionProfileAcrossSavedLevels,
 } from '../utils/storage';
-import { triggerDownload } from '../utils/download';
+import { triggerBinaryDownload, triggerDownload } from '../utils/download';
+import {
+  buildCompleteBookStandaloneTex,
+  buildFullLatexPackageZip,
+} from '../utils/latexPackage';
 
 interface DataExportViewProps {
   state: SemesterState;
@@ -82,6 +93,7 @@ const PRINT_SECTION_LABELS: Array<{ key: keyof PrintSectionsConfig; label: strin
   { key: 'toc', label: 'صفحة الفهرس المطبوعة' },
   { key: 'profile', label: 'البطاقة المهنية وجدول الحصص' },
   { key: 'dividers', label: 'فواصل المستويات' },
+  { key: 'studentDirectory', label: 'اللائحة الاسمية للتلاميذ (ر.ت · رقم مسار · الاسم)' },
   { key: 'pacing', label: 'التوزيع الدوري والعطل' },
   { key: 'diagnostic', label: 'بطاقة التقويم التشخيصي' },
   { key: 'lessons', label: 'الدروس والحصص المستقلة' },
@@ -149,6 +161,20 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   const [showTexCodeModal, setShowTexCodeModal] = useState(false);
   const [latexClassA, setLatexClassA] = useState(state.config.classes[0]?.id || '');
   const [latexClassB, setLatexClassB] = useState(state.config.classes[1]?.id || '');
+  const [texTableStyle, setTexTableStyle] = useState<TexTableStyle>('editorial_booktabs');
+  const [texFontPreset, setTexFontPreset] = useState<TexFontPreset>('amiri_ibm');
+  const [texFontSizePt, setTexFontSizePt] = useState<TexFontSizePt>(10);
+  const [texArabicScale, setTexArabicScale] = useState<number>(1.08);
+  const [texIncludeCharts, setTexIncludeCharts] = useState(true);
+  const [texIncludeThumbTabs, setTexIncludeThumbTabs] = useState(true);
+  const [texIncludePrintedToc, setTexIncludePrintedToc] = useState(true);
+  const [texIncludeEditorialPolish, setTexIncludeEditorialPolish] = useState(true);
+  const [texEnablePdfAttachments, setTexEnablePdfAttachments] = useState(true);
+  const [texRectoSectionStarts, setTexRectoSectionStarts] = useState(true);
+  const [texPackageScope, setTexPackageScope] = useState<'current_level' | 'all_levels'>('current_level');
+  const [texPkgIncludeExams, setTexPkgIncludeExams] = useState(true);
+  const [texPkgIncludeLessonPreps, setTexPkgIncludeLessonPreps] = useState(true);
+  const [texPkgIncludeStandalone, setTexPkgIncludeStandalone] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDeleteLevel, setConfirmDeleteLevel] = useState(false);
   const [snapshotInfo, setSnapshotInfo] = useState(() => getSafetySnapshotInfo());
@@ -256,8 +282,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   }, [state.config.classes, latexClassA, latexClassB]);
 
   const pageIndex = useMemo(
-    () => buildPrintPageIndex({ state, curriculum }, printOptions, allBundles),
-    [state, curriculum, printOptions, allBundles]
+    () => buildPrintPageIndex({ state, curriculum }, printOptions, allBundles, langMode),
+    [state, curriculum, printOptions, allBundles, langMode]
   );
 
   const toggleAllLevelKey = (k: string) => {
@@ -355,9 +381,71 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
       bindingMode: printOptions.bindingMode,
       colorTheme: printOptions.colorTheme,
       pageFrame: printOptions.pageFrame,
+      tableStyle: texTableStyle,
+      fontPreset: texFontPreset,
+      fontSizePt: texFontSizePt,
+      arabicScale: texArabicScale,
+      includeCharts: texIncludeCharts,
+      includeThumbTabs: texIncludeThumbTabs,
+      includePrintedToc: texIncludePrintedToc,
+      includeEditorialPolish: texIncludeEditorialPolish,
+      enablePdfAttachments: texEnablePdfAttachments,
+      rectoSectionStarts: texRectoSectionStarts,
     }),
-    [printOptions.bindingMode, printOptions.colorTheme, printOptions.pageFrame]
+    [
+      printOptions.bindingMode,
+      printOptions.colorTheme,
+      printOptions.pageFrame,
+      texTableStyle,
+      texFontPreset,
+      texFontSizePt,
+      texArabicScale,
+      texIncludeCharts,
+      texIncludeThumbTabs,
+      texIncludePrintedToc,
+      texIncludeEditorialPolish,
+      texEnablePdfAttachments,
+      texRectoSectionStarts,
+    ]
   );
+
+  const texPackageBundles = useMemo(() => {
+    if (texPackageScope === 'all_levels' && allBundles.length > 0) {
+      return allBundles;
+    }
+    return [{ state, curriculum }];
+  }, [texPackageScope, allBundles, state, curriculum]);
+
+  const handleDownloadFullLatexPackageZip = () => {
+    try {
+      const result = buildFullLatexPackageZip(texPackageBundles, texLayoutOptions, {
+        includeExamAssets: texPkgIncludeExams,
+        includeLessonPreps: texPkgIncludeLessonPreps,
+        includeStandaloneCopies: texPkgIncludeStandalone,
+        langMode,
+      });
+      const slug =
+        texPackageScope === 'all_levels' && texPackageBundles.length > 1
+          ? `cahier_textes_integral_latex_${isoDate(new Date())}.zip`
+          : `${curriculum.level.file}_latex_package_${isoDate(new Date())}.zip`;
+      triggerBinaryDownload(slug, result.zipBytes, 'application/zip');
+      onToast(
+        `تم تنزيل حزمة LaTeX الاحترافية (${result.fileCount} ملفاً · ${result.levelCount} مستوى · ${result.classCount} أقسام)`
+      );
+    } catch {
+      onToast('تعذر إنشاء حزمة LaTeX المضغوطة، يرجى المحاولة مجدداً');
+    }
+  };
+
+  const handleDownloadCompleteStandaloneTex = () => {
+    const tex = buildCompleteBookStandaloneTex(texPackageBundles, texLayoutOptions);
+    const filename =
+      texPackageScope === 'all_levels' && texPackageBundles.length > 1
+        ? `cahier_textes_integral_${isoDate(new Date())}.tex`
+        : `${curriculum.level.file}_integral_${isoDate(new Date())}.tex`;
+    triggerDownload(filename, tex);
+    onToast('تم تنزيل ملف XeLaTeX الشامل الموحد لجميع الأقسام المختارة');
+  };
 
   const handleExportAllLatexPairs = () => {
     classPairs.forEach((pair, idx) => {
@@ -721,14 +809,116 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }
                   className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
                 >
-                  <option value="double">إطار مزدوج</option>
-                  <option value="single">إطار بسيط</option>
+                  <option value="double">إطار مزدوج رسمي (أخضر + ذهبي)</option>
+                  <option value="moroccan">إطار مغربي مزخرف بالزوايا</option>
+                  <option value="academic">إطار أكاديمي ثلاثي الخطوط</option>
+                  <option value="single">إطار بسيط نظيف</option>
                   <option value="none">بدون إطار</option>
                 </select>
+
+                <select
+                  aria-label="خط المطبوع"
+                  value={printOptions.fontFamily ?? 'amiri'}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      fontFamily: e.target.value as PrintFontFamily,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="amiri">خط أميري (نسخ رسمي)</option>
+                  <option value="noto_naskh">نوتو نسخ (طباعة واضحة)</option>
+                  <option value="ibm_plex">IBM Plex عربي (عصري)</option>
+                  <option value="cairo">القاهرة (هندسي واضح)</option>
+                </select>
+
+                <select
+                  aria-label="حجم كتابة المطبوع"
+                  value={printOptions.fontScale ?? 'md'}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      fontScale: e.target.value as PrintFontScale,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="sm">حجم الكتابة: صغير (10px)</option>
+                  <option value="md">حجم الكتابة: متوسط (11px)</option>
+                  <option value="lg">حجم الكتابة: كبير (12.2px)</option>
+                  <option value="xl">حجم الكتابة: كبير جداً (13.4px)</option>
+                </select>
+
+                <select
+                  aria-label="قالب تنسيق الجداول A4"
+                  value={printOptions.tableStyle ?? 'editorial'}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      tableStyle: e.target.value as PrintTableStyle,
+                    })
+                  }
+                  className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="editorial">جداول: تحريري احترافي</option>
+                  <option value="booktabs">جداول: Booktabs أكاديمي</option>
+                  <option value="classic_grid">جداول: شبكة إدارية كاملة</option>
+                </select>
               </div>
-              <span className="text-[11px] text-slate-500">
-                تُحفظ إعدادات الطباعة والتسليك تلقائياً وتُطبّق أيضاً على LaTeX والتقارير.
-              </span>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 ml-1">قوالب جاهزة:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      bindingMode: 'rtl_single',
+                      orientation: 'portrait',
+                      colorTheme: 'official',
+                      density: 'normal',
+                      pageFrame: 'double',
+                      tableStyle: 'editorial',
+                    })
+                  }
+                  className="px-2.5 py-1 text-[11px] font-semibold border border-teal-700/30 bg-teal-50/70 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                >
+                  رسمي ملون
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      colorTheme: 'ink_saver',
+                      density: 'compact',
+                      pageFrame: 'single',
+                      tableStyle: 'classic_grid',
+                    })
+                  }
+                  className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                >
+                  اقتصادي للحبر (أبيض/أسود)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      bindingMode: 'rtl_duplex',
+                      orientation: 'portrait',
+                      colorTheme: 'official',
+                      density: 'normal',
+                      pageFrame: 'moroccan',
+                      tableStyle: 'booktabs',
+                    })
+                  }
+                  className="px-2.5 py-1 text-[11px] font-semibold border border-sky-700/30 bg-sky-50/70 text-sky-950 rounded-md hover:bg-sky-100 whitespace-nowrap"
+                >
+                  تسليك وجهين + زخرفي
+                </button>
+              </div>
               {isDuplex && (
                 <div className="w-full rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-sky-950">
                   <strong>الطباعة على الوجهين:</strong> هامش التسليك (22 مم) يمين الصفحات الفردية ويسار الزوجية، ورقم الصفحة
@@ -747,7 +937,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   <div className="text-slate-700">
                     <strong>المستويات المضمنة في الدفتر الشامل:</strong>{' '}
                     <span className="font-semibold text-teal-900 tabular-nums">
-                      {allBundles.length} برامج أسدس · {totalAllModeClasses} أقسام مسندة
+                      {allBundles.length} مستويات · {totalAllModeClasses} أقسام مسندة
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1048,8 +1238,165 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </h2>
         </div>
         <p className="text-sm text-slate-600">
-          يولّد القالب الرسمي <span className="ltr-inline font-mono text-xs">{curriculum.level.file}.tex</span> مملوءا بجميع معطياتك: البطاقة المهنية، جدول الحصص المرن، التقويم التشخيصي، الدروس، الحصص المستقلة، بطاقات المذكرة 142-08 الكاملة، لوائح التلاميذ، سجل الاجتماعات والرخص، ومعدل المراقبة المستمرة.
+          يولّد القالب الرسمي <span className="ltr-inline font-mono text-xs">{curriculum.level.file}.tex</span> بحزم LaTeX متقدمة متوافقة مع التوجيهات التربوية والمذكرة 142-08: جداول <span className="ltr-inline font-mono text-xs">booktabs</span> أو <span className="ltr-inline font-mono text-xs">tabularray</span>، بطاقات قدرات الدروس ومواصفات الفروض، مبيانات <span className="ltr-inline font-mono text-xs">pgfplots</span>، ألسنة الفهرسة الجانبية، الترويسة الجارية وفواصل الطباعة على الوجهين.
         </p>
+
+        {/* Advanced XeLaTeX Packages & Table Templates */}
+        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="font-bold text-slate-800">
+              خيارات القالب المتقدم، الخطوط، حجم الكتابة والجداول (XeLaTeX)
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-table-style" className="font-semibold text-slate-700 whitespace-nowrap">
+                  الجداول:
+                </label>
+                <select
+                  id="tex-table-style"
+                  value={texTableStyle}
+                  onChange={(e) => setTexTableStyle(e.target.value as TexTableStyle)}
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
+                >
+                  <option value="editorial_booktabs">booktabs احترافي (متوافق 100%)</option>
+                  <option value="tabularray_modern">tabularray حديث (TeX Live 2022+)</option>
+                  <option value="classic_grid">شبكة إدارية تقليدية</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-font-preset" className="font-semibold text-slate-700 whitespace-nowrap">
+                  الخط:
+                </label>
+                <select
+                  id="tex-font-preset"
+                  value={texFontPreset}
+                  onChange={(e) => setTexFontPreset(e.target.value as TexFontPreset)}
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
+                >
+                  <option value="amiri_ibm">Amiri + عناوين IBM Plex (افتراضي)</option>
+                  <option value="noto_naskh">Noto Naskh + عناوين Cairo</option>
+                  <option value="ibm_plex">IBM Plex Sans Arabic (كامل)</option>
+                  <option value="cairo">Cairo هندسي (كامل)</option>
+                  <option value="traditional">Traditional Arabic (تقليدي)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-font-size" className="font-semibold text-slate-700 whitespace-nowrap">
+                  الحجم:
+                </label>
+                <select
+                  id="tex-font-size"
+                  value={texFontSizePt}
+                  onChange={(e) => setTexFontSizePt(Number(e.target.value) as TexFontSizePt)}
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium ltr-inline"
+                >
+                  <option value={10}>10pt (قياسي)</option>
+                  <option value={11}>11pt (متوسط مريح)</option>
+                  <option value={12}>12pt (كبير واضح)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-page-frame" className="font-semibold text-slate-700 whitespace-nowrap">
+                  الإطار:
+                </label>
+                <select
+                  id="tex-page-frame"
+                  value={printOptions.pageFrame ?? 'double'}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      pageFrame: e.target.value as PrintPageFrame,
+                    })
+                  }
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
+                >
+                  <option value="double">مزدوج رسمي (أخضر + ذهبي)</option>
+                  <option value="moroccan">مغربي مزخرف بالزوايا</option>
+                  <option value="academic">أكاديمي ثلاثي الخطوط</option>
+                  <option value="single">بسيط نظيف</option>
+                  <option value="none">بدون إطار</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-ar-scale" className="font-semibold text-slate-700 whitespace-nowrap">
+                  مقياس العربي:
+                </label>
+                <select
+                  id="tex-ar-scale"
+                  value={texArabicScale}
+                  onChange={(e) => setTexArabicScale(Number(e.target.value))}
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium ltr-inline"
+                >
+                  <option value={1.04}>1.04x (مدمج)</option>
+                  <option value={1.08}>1.08x (متوازن)</option>
+                  <option value={1.15}>1.15x (أكبر)</option>
+                  <option value={1.22}>1.22x (كبير جداً)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-200/80">
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texIncludeCharts}
+                onChange={(e) => setTexIncludeCharts(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>مبيانات pgfplots وأشرطة التقدم (DS والحصيلة)</span>
+            </label>
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texIncludeEditorialPolish}
+                onChange={(e) => setTexIncludeEditorialPolish(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>بطاقات KPI، قدرات الدروس والزخرفة المغربية</span>
+            </label>
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texIncludeThumbTabs}
+                onChange={(e) => setTexIncludeThumbTabs(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>ألسنة الفهرسة الجانبية الملوّنة (Thumb Tabs)</span>
+            </label>
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texIncludePrintedToc}
+                onChange={(e) => setTexIncludePrintedToc(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>فهرس محتويات مطبوع تلقائي (titletoc)</span>
+            </label>
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texEnablePdfAttachments}
+                onChange={(e) => setTexEnablePdfAttachments(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>إدراج تلقائي لأوراق الفروض PDF (pdfpages)</span>
+            </label>
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texRectoSectionStarts}
+                onChange={(e) => setTexRectoSectionStarts(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>بدء الأقسام على وجه فردي (الطباعة على الوجهين)</span>
+            </label>
+          </div>
+        </div>
 
         {state.config.classes.length > 2 && (
           <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5 text-xs">
@@ -1097,7 +1444,102 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Full Official Moroccan Mathematics LaTeX Package (.zip) */}
+        <div className="p-4 bg-teal-50/60 border border-teal-200 rounded-xl space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Package className="w-4 h-4 text-teal-800 shrink-0" />
+              <span className="font-bold text-teal-950 text-sm">
+                تصدير حزمة LaTeX الاحترافية الكاملة (.zip) — متوافقة مع Overleaf و XeLaTeX
+              </span>
+            </div>
+            <div className="flex items-center gap-1 p-0.5 bg-white border border-teal-200 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setTexPackageScope('current_level')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                  texPackageScope === 'current_level'
+                    ? 'bg-teal-900 text-white'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                المستوى الحالي ({state.config.classes.length} أقسام)
+              </button>
+              {allBundles.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setTexPackageScope('all_levels')}
+                  className={`px-2.5 py-1 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                    texPackageScope === 'all_levels'
+                      ? 'bg-teal-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  جميع المستويات ({allBundles.length} مستويات · {totalAllModeClasses} أقسام)
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p className="text-slate-700 leading-relaxed">
+            تجمع الحزمة دفتر النصوص كاملاً في بنية مشروع LaTeX احترافية جاهزة للرفع مباشرة إلى Overleaf أو التجميع المحلي عبر{' '}
+            <span className="ltr-inline font-mono text-[11px]">latexmk -xelatex</span>: ملف{' '}
+            <span className="ltr-inline font-mono text-[11px]">main.tex</span> الجامع، حزمة التنسيق المغربية{' '}
+            <span className="ltr-inline font-mono text-[11px]">preamble_maroc_maths.sty</span> (مع اختصارات الرياضيات المغربية والإطار المختار)، ملفات البيانات والمقاطع المفصولة، شعار المؤسسة، وإعداد{' '}
+            <span className="ltr-inline font-mono text-[11px]">latexmkrc</span> + دليل التجميع <span className="ltr-inline font-mono text-[11px]">README.md</span>.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+            <label className="flex items-center gap-1.5 text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texPkgIncludeExams}
+                onChange={(e) => setTexPkgIncludeExams(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>تضمين صفحات الفروض المستوردة (annexes/sujets_devoirs)</span>
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texPkgIncludeLessonPreps}
+                onChange={(e) => setTexPkgIncludeLessonPreps(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>تضمين جذاذات الدروس الرسمية (annexes/fiches_pedagogiques)</span>
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texPkgIncludeStandalone}
+                onChange={(e) => setTexPkgIncludeStandalone(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>تضمين نسخ مستقلة لكل ثنائية أقسام (standalone/)</span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleDownloadFullLatexPackageZip}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-teal-900 text-white rounded-lg hover:bg-teal-950 shadow-xs"
+            >
+              <Package className="w-4 h-4" />
+              تنزيل الحزمة الاحترافية الكاملة (.zip)
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadCompleteStandaloneTex}
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-teal-700 text-teal-950 bg-white rounded-lg hover:bg-teal-50"
+            >
+              <FileCode2 className="w-4 h-4 text-teal-800" />
+              ملف موحد شامل لجميع الأقسام (.tex)
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
             onClick={() => {
@@ -1140,7 +1582,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold border border-sky-300 text-sky-900 bg-sky-50 rounded-lg hover:bg-sky-100"
           >
             <FileCode2 className="w-4 h-4" />
-            ملف موحد مدمج (.tex)
+            ملف موحد للثنائية المختارة (.tex)
           </button>
 
           <button

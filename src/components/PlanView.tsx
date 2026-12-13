@@ -47,8 +47,8 @@ export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode 
             </thead>
             <tbody className="divide-y divide-slate-200">
               {curriculum.level.weeks.map((wk, wi) => {
-                const lessons = wk.filter(([k]) => k.startsWith('L'));
-                const evals = wk.filter(([k]) => !k.startsWith('L'));
+                const lessons = wk.filter(([k]) => k.startsWith('L') || k === 'RV');
+                const evals = wk.filter(([k]) => !k.startsWith('L') && k !== 'RV');
                 return (
                   <tr key={wi} className="hover:bg-slate-50/70">
                     <td className="py-2.5 px-3 text-center font-mono-num font-bold text-slate-800">
@@ -57,9 +57,13 @@ export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode 
                     <td className="py-2.5 px-3 font-medium text-slate-900">
                       {lessons
                         .map(([k]) =>
-                          langMode === 'biof'
-                            ? curriculum.chapterMap[k]?.fr
-                            : curriculum.chapterMap[k]?.ar
+                          k === 'RV'
+                            ? langMode === 'biof'
+                              ? 'Révision et soutien'
+                              : 'مراجعة ودعم'
+                            : langMode === 'biof'
+                              ? curriculum.chapterMap[k]?.fr
+                              : curriculum.chapterMap[k]?.ar
                         )
                         .join(' + ')}
                     </td>

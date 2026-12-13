@@ -11,7 +11,9 @@ import {
   computeProgress,
   DAYS_AR,
   formatDateFR,
+  formatHoursLabel,
   getLogEntry,
+  getLoggedItemHours,
   isoDate,
   parseIsoDate,
 } from './schedule';
@@ -30,6 +32,8 @@ export interface WeeklyLessonActivity {
   sectionTitleFR: string;
   item: IndexedItem;
   status: LogStatus;
+  hours: number;
+  isActualHours: boolean;
   note: string;
   homework: string;
 }
@@ -164,6 +168,10 @@ export function buildWeeklyReportSummary(
 
       const ch = curriculum.chapterMap[item.ch];
       const sec = ch?.sections[item.secIdx];
+      const hasActual =
+        typeof log.actualHours === 'number' &&
+        Number.isFinite(log.actualHours) &&
+        log.actualHours > 0;
       classEntries.push({
         kind: 'lesson',
         date: log.date!,
@@ -178,6 +186,8 @@ export function buildWeeklyReportSummary(
         sectionTitleFR: sec?.fr || '',
         item,
         status: log.status === 'in_progress' ? 'in_progress' : 'done',
+        hours: getLoggedItemHours(item, log),
+        isActualHours: hasActual,
         note: log.note?.trim() || '',
         homework: log.homework?.trim() || '',
       });
@@ -252,10 +262,7 @@ export function buildWeeklyReportSummary(
       (e): e is WeeklyDiagnosticActivity => e.kind === 'diagnostic'
     );
 
-    const doneHours = lessonEntries.reduce(
-      (acc, e) => acc + (e.status === 'in_progress' ? e.item.hours * 0.5 : e.item.hours),
-      0
-    );
+    const doneHours = lessonEntries.reduce((acc, e) => acc + e.hours, 0);
     const freeHours = freeEntries.reduce(
       (acc, e) =>
         e.entry.kind === 'تغيب / تعليق' ? acc : acc + (Number(e.entry.duration) || 0),
@@ -374,7 +381,7 @@ export function buildWeeklyReportPlainText(
                 : `${cleanMathForPlainText(e.item.ar)} (${cleanMathForPlainText(e.item.fr)})`;
           const statusTag = e.status === 'in_progress' ? ' [قيد الإنجاز]' : '';
           lines.push(
-            `   - [الدرس ${e.chapterNumber}: ${e.chapterTitleAR}] (${e.item.badge}) ${itemTitle}${statusTag}`
+            `   - [الدرس ${e.chapterNumber}: ${e.chapterTitleAR}] (${e.item.badge} · ${formatHoursLabel(e.hours)} س) ${itemTitle}${statusTag}`
           );
           if (e.note) lines.push(`     تمارين القسم: ${e.note}`);
           if (e.homework) lines.push(`     الواجب المنزلي: ${e.homework}`);

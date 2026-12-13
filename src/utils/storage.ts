@@ -26,6 +26,7 @@ const ACTIVE_LEVEL_KEY = 'cdt-math-v2:active-level';
 const HIDDEN_LEVELS_KEY = 'cdt-math-v2:hidden-levels';
 const LANG_MODE_KEY = 'cdt-math-v2:lang-mode';
 const PRINT_OPTIONS_KEY = 'cdt-math-v2:print-options';
+const UI_TYPOGRAPHY_KEY = 'cdt-math-v2:ui-typography';
 
 export const DEFAULT_HOLIDAYS_S1: HolidayItem[] = [
   { from: '2026-10-18', to: '2026-10-25', label: 'العطلة البينية الأولى (تقديري)' },
@@ -75,9 +76,17 @@ function readStoredLevel(key: string): SemesterState | null {
 function migrateSemestersToAnnual(annualKey: string): SemesterState | null {
   const src = ANNUAL_SOURCES[annualKey];
   if (!src) return null;
+  const annualCur = CURRICULA[annualKey];
+  const betweenHolidays =
+    (annualCur?.s2StartWeek ?? 0) > 17
+      ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1
+      : DEFAULT_HOLIDAYS_BETWEEN;
   const merged = mergeSemesterStates(annualKey, readStoredLevel(src.s1), readStoredLevel(src.s2), {
     s1Chapters: SEMESTER_CURRICULA[src.s1]?.chapters ?? [],
     s2Chapters: SEMESTER_CURRICULA[src.s2]?.chapters ?? [],
+    defaultWeek1: '2026-09-14',
+    s1DefaultHolidays: DEFAULT_HOLIDAYS_S1,
+    betweenHolidays,
   });
   if (!merged) return null;
   const st = normalizeState(merged, annualKey);
@@ -392,6 +401,71 @@ export function saveLangMode(mode: 'bilingual' | 'ar' | 'biof'): void {
   }
 }
 
+export type UiFontFamily = 'ibm_plex' | 'cairo' | 'noto_naskh' | 'amiri';
+export type UiFontSize = 'sm' | 'md' | 'lg';
+export type SidebarColorTheme =
+  | 'teal_light'
+  | 'royal_navy'
+  | 'warm_sand'
+  | 'emerald_dark'
+  | 'slate_dark'
+  | 'indigo_dusk';
+
+export interface UiTypographyPrefs {
+  fontFamily: UiFontFamily;
+  fontSize: UiFontSize;
+  sidebarTheme: SidebarColorTheme;
+}
+
+export const DEFAULT_UI_TYPOGRAPHY: UiTypographyPrefs = {
+  fontFamily: 'ibm_plex',
+  fontSize: 'md',
+  sidebarTheme: 'teal_light',
+};
+
+const VALID_SIDEBAR_THEMES: ReadonlySet<SidebarColorTheme> = new Set([
+  'teal_light',
+  'royal_navy',
+  'warm_sand',
+  'emerald_dark',
+  'slate_dark',
+  'indigo_dusk',
+]);
+
+export function loadUiTypography(): UiTypographyPrefs {
+  try {
+    const raw = localStorage.getItem(UI_TYPOGRAPHY_KEY);
+    if (!raw) return DEFAULT_UI_TYPOGRAPHY;
+    const parsed = JSON.parse(raw) as Partial<UiTypographyPrefs>;
+    const validFont =
+      parsed.fontFamily === 'ibm_plex' ||
+      parsed.fontFamily === 'cairo' ||
+      parsed.fontFamily === 'noto_naskh' ||
+      parsed.fontFamily === 'amiri'
+        ? parsed.fontFamily
+        : DEFAULT_UI_TYPOGRAPHY.fontFamily;
+    const validSize =
+      parsed.fontSize === 'sm' || parsed.fontSize === 'md' || parsed.fontSize === 'lg'
+        ? parsed.fontSize
+        : DEFAULT_UI_TYPOGRAPHY.fontSize;
+    const validTheme =
+      parsed.sidebarTheme && VALID_SIDEBAR_THEMES.has(parsed.sidebarTheme)
+        ? parsed.sidebarTheme
+        : DEFAULT_UI_TYPOGRAPHY.sidebarTheme;
+    return { fontFamily: validFont, fontSize: validSize, sidebarTheme: validTheme };
+  } catch {
+    return DEFAULT_UI_TYPOGRAPHY;
+  }
+}
+
+export function saveUiTypography(prefs: UiTypographyPrefs): void {
+  try {
+    localStorage.setItem(UI_TYPOGRAPHY_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore
+  }
+}
+
 export function loadSavedPrintOptions<T extends object>(fallback: T): T {
   try {
     const raw = localStorage.getItem(PRINT_OPTIONS_KEY);
@@ -594,6 +668,7 @@ export function syncInstitutionProfileAcrossSavedLevels(
       | 'dateNomination'
       | 'phone'
       | 'email'
+      | 'printPersonalData'
     >
   >,
   excludeKey?: string

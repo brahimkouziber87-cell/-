@@ -10,6 +10,7 @@ import {
   Search,
   Target,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -25,7 +26,9 @@ import type {
 import {
   computeClassSlots,
   formatDateFR,
+  formatHoursLabel,
   getLogEntry,
+  getLoggedItemHours,
   isItemCompleted,
   suggestedItemDate,
 } from '../utils/schedule';
@@ -91,6 +94,9 @@ export const BookView: React.FC<BookViewProps> = ({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [editMode, setEditMode] = useState(false);
+  const [showRosterPanel, setShowRosterPanel] = useState(true);
+  const [rosterClassId, setRosterClassId] = useState<string>(state.config.classes[0]?.id || '');
+  const [studentQuery, setStudentQuery] = useState('');
   const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(curriculum.chapters.map((c, idx) => [c.id, idx === 0]))
   );
@@ -227,18 +233,38 @@ export const BookView: React.FC<BookViewProps> = ({
   const updateCell = (
     classId: string,
     itemId: string,
-    field: 'date' | 'note' | 'homework' | 'status',
+    field: 'date' | 'note' | 'homework' | 'status' | 'actualHours',
     value: string
   ) => {
     onUpdateState((prev) => {
       const key = `${classId}|${itemId}`;
       const existing = prev.real[key] || {};
-      const updated = { ...existing, [field]: value || undefined };
-      if (field === 'date' && value && !updated.status) {
-        updated.status = 'done' as LogStatus;
+      const updated = { ...existing };
+
+      if (field === 'actualHours') {
+        const trimmed = value.trim();
+        if (!trimmed) {
+          delete updated.actualHours;
+        } else {
+          const parsed = Number(trimmed);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            updated.actualHours = Math.min(12, Math.max(0.25, Math.round(parsed * 100) / 100));
+          }
+        }
+      } else {
+        (updated as Record<string, unknown>)[field] = value || undefined;
+        if (field === 'date' && value && !updated.status) {
+          updated.status = 'done' as LogStatus;
+        }
       }
+
       const nextReal = { ...prev.real };
-      if (!updated.date && !updated.note && !updated.homework) {
+      if (
+        !updated.date &&
+        !updated.note &&
+        !updated.homework &&
+        updated.actualHours === undefined
+      ) {
         delete nextReal[key];
       } else {
         nextReal[key] = updated;
@@ -248,6 +274,38 @@ export const BookView: React.FC<BookViewProps> = ({
   };
 
   const normalizedQuery = query.trim().toLowerCase();
+
+  const activeRosterClass = useMemo(
+    () =>
+      state.config.classes.find((c) => c.id === rosterClassId) ??
+      state.config.classes[0] ??
+      null,
+    [state.config.classes, rosterClassId]
+  );
+
+  const classStudents = useMemo(() => {
+    if (!activeRosterClass) return [];
+    return state.students
+      .filter((st) => st.classId === activeRosterClass.id)
+      .map((st, idx) => ({ ...st, orderNum: idx + 1 }));
+  }, [state.students, activeRosterClass]);
+
+  const hasRosterBirthDates = useMemo(
+    () => classStudents.some((st) => Boolean(st.birthDate?.trim())),
+    [classStudents]
+  );
+
+  const filteredClassStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    if (!q) return classStudents;
+    return classStudents.filter(
+      (st) =>
+        st.fullName.toLowerCase().includes(q) ||
+        st.massarCode.toLowerCase().includes(q) ||
+        String(st.orderNum) === q ||
+        (st.internalId && st.internalId.toLowerCase().includes(q))
+    );
+  }, [classStudents, studentQuery]);
 
   return (
     <div className="space-y-5">
@@ -414,6 +472,197 @@ export const BookView: React.FC<BookViewProps> = ({
         )}
       </div>
 
+      {/* Nominal Student Roster Card inside Cahier de Textes */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <Users className="w-4 h-4 text-teal-800 shrink-0" />
+            <h3 className="font-bold text-sm text-slate-900">
+              لائحة التلاميذ المسجلين في دفتر النصوص
+            </h3>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {activeRosterClass ? (
+                <>
+                  <span className="ltr-inline font-semibold text-slate-700">
+                    {activeRosterClass.nom}
+                  </span>
+                  <span aria-hidden="true"> · </span>
+                  {classStudents.length} تلميذ
+                  {state.config.classes.length > 1 && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      الإجمالي: {state.students.length}
+                    </>
+                  )}
+                </>
+              ) : (
+                'لا توجد أقسام مضافة'
+              )}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {state.config.classes.length > 1 && (
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg text-xs">
+                {state.config.classes.map((cls) => {
+                  const active = activeRosterClass?.id === cls.id;
+                  const count = state.students.filter((st) => st.classId === cls.id).length;
+                  return (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      onClick={() => {
+                        setRosterClassId(cls.id);
+                        setShowRosterPanel(true);
+                      }}
+                      className={`px-2.5 py-1 rounded-md ltr-inline whitespace-nowrap transition-colors tabular-nums ${
+                        active
+                          ? 'bg-white text-teal-950 font-bold shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {cls.nom} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowRosterPanel((v) => !v)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-slate-300 bg-white text-slate-700 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+            >
+              {showRosterPanel ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  إخفاء الجدول
+                </>
+              ) : (
+                <>
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  عرض الجدول
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {showRosterPanel && (
+          <div>
+            {classStudents.length === 0 ? (
+              <div className="px-4 sm:px-5 py-5 text-xs text-slate-600 text-center">
+                لا توجد لائحة تلاميذ مسجلة{' '}
+                {activeRosterClass ? (
+                  <>
+                    لقسم <strong className="ltr-inline text-slate-800">{activeRosterClass.nom}</strong>
+                  </>
+                ) : (
+                  'لهذا المستوى'
+                )}{' '}
+                بعد. يمكنك استيراد اللوائح الرسمية مباشرة من ملف مسار (NotesCC) أو إضافتها من تبويب «التلاميذ ومسار».
+              </div>
+            ) : (
+              <>
+                <div className="px-4 sm:px-5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={studentQuery}
+                      onChange={(e) => setStudentQuery(e.target.value)}
+                      placeholder="تصفية بالاسم، الرقم الترتيبي أو رقم مسار..."
+                      className="w-full pr-8 pl-7 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-teal-700"
+                    />
+                    {studentQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setStudentQuery('')}
+                        aria-label="مسح البحث"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    المعروض: {filteredClassStudents.length} من {classStudents.length}
+                  </span>
+                </div>
+
+                <div className="max-h-[340px] overflow-y-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead className="sticky top-0 z-10 bg-teal-900 text-white">
+                      <tr>
+                        <th className="py-2 px-3 border-b border-teal-800 w-24 text-center font-semibold">
+                          الرقم الترتيبي
+                        </th>
+                        <th className="py-2 px-3 border-b border-teal-800 w-36 text-center font-semibold">
+                          رقم مسار
+                        </th>
+                        <th className="py-2 px-3 border-b border-teal-800 text-right font-semibold">
+                          الاسم الكامل
+                        </th>
+                        {hasRosterBirthDates && (
+                          <th className="py-2 px-3 border-b border-teal-800 w-28 text-center font-semibold">
+                            تاريخ الازدياد
+                          </th>
+                        )}
+                        <th className="py-2 px-3 border-b border-teal-800 text-right font-semibold">
+                          ملاحظات
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {filteredClassStudents.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={hasRosterBirthDates ? 5 : 4}
+                            className="py-5 px-3 text-center text-slate-500"
+                          >
+                            لا يوجد تلميذ مطابق لعبارة البحث.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredClassStudents.map((st, rowIdx) => (
+                          <tr
+                            key={st.id}
+                            className={rowIdx % 2 === 1 ? 'bg-slate-50/70 hover:bg-teal-50/40' : 'bg-white hover:bg-teal-50/40'}
+                          >
+                            <td className="py-2 px-3 text-center font-mono-num tabular-nums font-semibold text-teal-950">
+                              {st.orderNum}
+                            </td>
+                            <td className="py-2 px-3 text-center ltr-inline font-mono-num tabular-nums text-slate-700">
+                              {st.massarCode || '—'}
+                            </td>
+                            <td className="py-2 px-3 font-medium text-slate-900">
+                              {st.fullName}
+                              {st.internalId && (
+                                <span className="mr-2 text-[11px] font-normal text-slate-400 font-mono-num tabular-nums">
+                                  #{st.internalId}
+                                </span>
+                              )}
+                            </td>
+                            {hasRosterBirthDates && (
+                              <td className="py-2 px-3 text-center ltr-inline font-mono-num tabular-nums text-slate-600">
+                                {st.birthDate || '—'}
+                              </td>
+                            )}
+                            <td className="py-2 px-3 text-slate-600">
+                              {st.note || '—'}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Chapters Accordion */}
       <div className="space-y-4">
         {curriculum.chapters.map((chapter, chapterIdx) => {
@@ -543,11 +792,19 @@ export const BookView: React.FC<BookViewProps> = ({
                         const doneCnt = chapter.items.filter((it) =>
                           isItemCompleted(getLogEntry(state, cls.id, it.id))
                         ).length;
+                        const loggedHours =
+                          chapter.items.reduce((acc, it) => {
+                            const log = getLogEntry(state, cls.id, it.id);
+                            return log.date ? acc + getLoggedItemHours(it, log) : acc;
+                          }, 0) +
+                          chapterFreeSessions
+                            .filter((fs) => fs.classId === cls.id && fs.kind !== 'تغيب / تعليق')
+                            .reduce((acc, fs) => acc + (Number(fs.duration) || 0), 0);
                         const pct = chapter.items.length
                           ? Math.round((100 * doneCnt) / chapter.items.length)
                           : 0;
                         return (
-                          <div key={cls.id} className="flex items-center gap-2 min-w-[140px]">
+                          <div key={cls.id} className="flex items-center gap-2 min-w-[165px]">
                             <span className="ltr-inline font-semibold text-slate-800">{cls.nom}</span>
                             <div className="w-20 h-1.5 bg-slate-200 rounded-full overflow-hidden">
                               <div
@@ -557,8 +814,8 @@ export const BookView: React.FC<BookViewProps> = ({
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <span className="font-mono-num text-[11px] text-slate-600">
-                              {doneCnt}/{chapter.items.length}
+                            <span className="font-mono-num text-[11px] text-slate-600 tabular-nums">
+                              {doneCnt}/{chapter.items.length} · {formatHoursLabel(loggedHours)} س
                             </span>
                           </div>
                         );
@@ -1347,16 +1604,46 @@ export const BookView: React.FC<BookViewProps> = ({
                                           )}
 
                                           {v.date && (
-                                            <select
-                                              value={v.status || 'done'}
-                                              onChange={(e) =>
-                                                updateCell(cls.id, it.id, 'status', e.target.value)
-                                              }
-                                              className="w-full text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
-                                            >
-                                              <option value="done">منجز بالكامل</option>
-                                              <option value="in_progress">قيد الإنجاز</option>
-                                            </select>
+                                            <div className="flex items-center gap-1.5">
+                                              <select
+                                                value={v.status || 'done'}
+                                                onChange={(e) =>
+                                                  updateCell(cls.id, it.id, 'status', e.target.value)
+                                                }
+                                                className="flex-1 min-w-0 text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
+                                              >
+                                                <option value="done">منجز بالكامل</option>
+                                                <option value="in_progress">قيد الإنجاز</option>
+                                              </select>
+                                              <label
+                                                className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-white border border-slate-200 rounded px-1.5 py-0.5 shrink-0"
+                                                title="عدد ساعات الحصة الفعلية"
+                                              >
+                                                <input
+                                                  type="number"
+                                                  step={0.25}
+                                                  min={0.25}
+                                                  max={12}
+                                                  value={v.actualHours ?? ''}
+                                                  placeholder={formatHoursLabel(
+                                                    v.status === 'in_progress'
+                                                      ? Number((it.hours * 0.5).toFixed(2))
+                                                      : it.hours
+                                                  )}
+                                                  onChange={(e) =>
+                                                    updateCell(
+                                                      cls.id,
+                                                      it.id,
+                                                      'actualHours',
+                                                      e.target.value
+                                                    )
+                                                  }
+                                                  aria-label={`عدد ساعات الحصة — ${cls.nom}`}
+                                                  className="w-11 ltr-inline font-mono-num text-center bg-transparent focus:outline-none text-teal-950 font-semibold"
+                                                />
+                                                <span className="text-slate-500">س</span>
+                                              </label>
+                                            </div>
                                           )}
 
                                           <input
@@ -1482,6 +1769,10 @@ export const BookView: React.FC<BookViewProps> = ({
                                 <span aria-hidden="true">·</span>
                                 <span className="font-mono-num text-slate-500 ltr-inline">
                                   {formatDateFR(fs.date)}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono-num font-semibold text-teal-900">
+                                  {formatHoursLabel(fs.duration)} س
                                 </span>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-slate-900">{fs.title}</span>

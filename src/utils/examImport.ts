@@ -2,6 +2,7 @@ import type { EvalPaperAttachment } from '../types';
 
 const MAX_PAGE_WIDTH = 1350;
 const MAX_PDF_PAGES = 8;
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 
 async function compressImageDataUrl(dataUrl: string, maxWidth = MAX_PAGE_WIDTH): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -57,11 +58,16 @@ function loadPdfJs(): Promise<typeof import('pdfjs-dist')> {
     pdfjsPromise = Promise.all([
       import('pdfjs-dist'),
       import('pdfjs-dist/build/pdf.worker.min.mjs?raw'),
-    ]).then(([pdfjs, worker]) => {
-      const blob = new Blob([worker.default], { type: 'text/javascript' });
-      pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
-      return pdfjs;
-    });
+    ])
+      .then(([pdfjs, worker]) => {
+        const blob = new Blob([worker.default], { type: 'text/javascript' });
+        pdfjs.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+        return pdfjs;
+      })
+      .catch((err) => {
+        pdfjsPromise = null;
+        throw err;
+      });
   }
   return pdfjsPromise;
 }
@@ -134,6 +140,10 @@ export async function importEvalPaperFiles(
   const fileArr = Array.from(files);
   if (!fileArr.length) {
     throw new Error('لم يتم اختيار أي ملف');
+  }
+  const oversized = fileArr.find((f) => f.size > MAX_FILE_SIZE_BYTES);
+  if (oversized) {
+    throw new Error(`حجم الملف «${oversized.name}» كبير جداً (الحد الأقصى 25 ميغابايت)`);
   }
 
   const first = fileArr[0];

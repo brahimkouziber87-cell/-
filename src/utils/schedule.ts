@@ -229,6 +229,25 @@ export function suggestedEvalDate(
   return suggestedDateForUnit(state, curriculum, classId, u, slots);
 }
 
+export function formatHoursLabel(h: number): string {
+  if (!Number.isFinite(h)) return '0';
+  const rounded = Math.round(h * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(Number(rounded.toFixed(2)));
+}
+
+export function getLoggedItemHours(item: IndexedItem, log: LessonLogEntry): number {
+  if (
+    typeof log.actualHours === 'number' &&
+    Number.isFinite(log.actualHours) &&
+    log.actualHours > 0
+  ) {
+    return log.actualHours;
+  }
+  return log.status === 'in_progress'
+    ? Math.max(0.25, Number((item.hours * 0.5).toFixed(2)))
+    : item.hours;
+}
+
 export interface ClassProgress {
   doneCount: number;
   inProgressCount: number;
@@ -253,8 +272,14 @@ export function computeProgress(
     (it) => getLogEntry(state, classId, it.id).status === 'in_progress'
   );
   const hours =
-    doneItems.reduce((acc, it) => acc + it.hours, 0) +
-    inProgressItems.reduce((acc, it) => acc + it.hours * 0.5, 0);
+    doneItems.reduce(
+      (acc, it) => acc + getLoggedItemHours(it, getLogEntry(state, classId, it.id)),
+      0
+    ) +
+    inProgressItems.reduce(
+      (acc, it) => acc + getLoggedItemHours(it, getLogEntry(state, classId, it.id)),
+      0
+    );
 
   const sl = computeClassSlots(state, classId);
   const today = isoDate(new Date());
@@ -630,12 +655,18 @@ export function findNextScheduledClassSession(
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length) return null;
 
+  const lostDates = new Set(
+    state.freeSessions
+      .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
+      .map((fs) => fs.date)
+  );
+
   const base = parseIsoDate(fromDateStr);
   for (let offset = 1; offset <= 21; offset++) {
     const d = new Date(base);
     d.setDate(d.getDate() + offset);
     const iso = isoDate(d);
-    if (isHoliday(state, iso)) continue;
+    if (isHoliday(state, iso) || lostDates.has(iso)) continue;
     const daySlots = cls.slots
       .filter((s) => Number(s.d) === d.getDay())
       .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));
