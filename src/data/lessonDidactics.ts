@@ -9,7 +9,7 @@
  * النصوص قابلة للتعديل من طرف الأستاذ في بطاقة التحضير؛ هذه قيم أولية مقترحة.
  */
 
-import { ANNUAL_SOURCES } from './curricula';
+import { ANNUAL_SOURCES, nullProtoRecord } from './curricula';
 import { DIDACTICS_1BSE } from './didactics/didactics_1bse';
 import { DIDACTICS_2BSE_S2 } from './didactics/didactics_2bse';
 import { DIDACTICS_LSH } from './didactics/didactics_lsh';
@@ -235,13 +235,15 @@ const DIDACTICS_2BSE_S1: Record<string, LessonDidactics> = {
   },
 };
 
-export const LESSON_DIDACTICS: Record<string, LessonDidactics> = {
-  ...DIDACTICS_TCS,
-  ...DIDACTICS_LSH,
-  ...DIDACTICS_1BSE,
-  ...DIDACTICS_2BSE_S1,
-  ...DIDACTICS_2BSE_S2,
-};
+export const LESSON_DIDACTICS: Record<string, LessonDidactics> = nullProtoRecord(
+  Object.entries({
+    ...DIDACTICS_TCS,
+    ...DIDACTICS_LSH,
+    ...DIDACTICS_1BSE,
+    ...DIDACTICS_2BSE_S1,
+    ...DIDACTICS_2BSE_S2,
+  })
+);
 
 export function getLessonDidactics(levelKey: string, chapterId: string): LessonDidactics | null {
   const direct = LESSON_DIDACTICS[`${levelKey}|${chapterId}`];

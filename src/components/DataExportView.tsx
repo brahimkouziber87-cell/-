@@ -43,6 +43,7 @@ import {
   buildTexTemplate,
 } from '../utils/latexExport';
 import { isoDate } from '../utils/schedule';
+import { isSafeImageSrc } from '../utils/sanitize';
 import {
   createSafetySnapshot,
   exportAllLevelsArchive,
@@ -55,6 +56,7 @@ import {
   restoreSafetySnapshot,
   syncInstitutionProfileAcrossSavedLevels,
 } from '../utils/storage';
+import { triggerDownload } from '../utils/download';
 
 interface DataExportViewProps {
   state: SemesterState;
@@ -89,18 +91,6 @@ const PRINT_SECTION_LABELS: Array<{ key: keyof PrintSectionsConfig; label: strin
   { key: 'bilan', label: 'الحصيلة والملاحظات' },
   { key: 'admin', label: 'السجلات الإدارية (الاجتماعات والرخص)' },
 ];
-
-function triggerDownload(filename: string, content: string, mime = 'text/plain;charset=utf-8') {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export const DataExportView: React.FC<DataExportViewProps> = ({
   state,
@@ -201,8 +191,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setQuickForm((prev) => ({ ...prev, customLogo: reader.result as string }));
+      if (isSafeImageSrc(reader.result)) {
+        const logo = reader.result;
+        setQuickForm((prev) => ({ ...prev, customLogo: logo }));
+      } else {
+        onToast('الشعار يجب أن يكون صورة (PNG أو JPG أو SVG أو WebP)');
       }
     };
     reader.readAsDataURL(file);
@@ -384,6 +377,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    // أرشيف كامل بأوراق الفروض يبقى في حدود عشرات الميغابايت
+    if (file.size > 80 * 1024 * 1024) {
+      onToast('حجم الملف كبير جدا لنسخة احتياطية (الأقصى 80 ميغابايت)');
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {

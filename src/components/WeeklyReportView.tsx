@@ -22,6 +22,7 @@ import {
   WeeklyReportPrintDocument,
   type WeeklyReportPrintPayload,
 } from './WeeklyReportPrintDocument';
+import { triggerDownload } from '../utils/download';
 
 interface WeeklyReportViewProps {
   state: SemesterState;
@@ -151,15 +152,7 @@ export const WeeklyReportView: React.FC<WeeklyReportViewProps> = ({
   };
 
   const handleDownloadTxt = () => {
-    const blob = new Blob([plainText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rapport_hebdo_${curriculum.level.trackCode}_${fromDate}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerDownload(`rapport_hebdo_${curriculum.level.trackCode}_${fromDate}.txt`, plainText);
     onToast('تم تحميل التقرير الأسبوعي بصيغة نصية (.txt)');
   };
 

@@ -51,6 +51,7 @@ import {
   type SessionLatexSource,
 } from '../utils/sessionLatex';
 import { MathText } from './MathText';
+import { triggerDownload } from '../utils/download';
 
 interface TodayViewProps {
   state: SemesterState;
@@ -397,17 +398,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const handleDownloadSessionTex = () => {
     if (!sessionLatexResult) return;
-    const blob = new Blob([sessionLatexResult.tex], {
-      type: 'application/x-tex;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = sessionLatexResult.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerDownload(sessionLatexResult.filename, sessionLatexResult.tex, 'application/x-tex;charset=utf-8');
     onToast(`تم تنزيل ملف ${sessionLatexResult.filename}`);
   };
 

@@ -8,6 +8,7 @@ import {
   REGULATORY_NOTES,
   type TrackNormSpec,
 } from '../data/norms';
+import { triggerDownload } from '../utils/download';
 
 interface NormsViewProps {
   curriculum: BuiltCurriculum;
@@ -83,15 +84,11 @@ export const NormsView: React.FC<NormsViewProps> = ({
       ...REGULATORY_NOTES.map((n) => escapeCell(`${n.title}: ${n.body}`)),
     ];
 
-    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `جدول_المعاملات_والحصص_${cycleFilter}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerDownload(
+      `جدول_المعاملات_والحصص_${cycleFilter}.csv`,
+      '\uFEFF' + csvLines.join('\r\n'),
+      'text/csv;charset=utf-8;'
+    );
     onToast('تم تصدير جدول المعاملات والحصص بصيغة CSV');
   };
 

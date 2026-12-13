@@ -729,15 +729,29 @@ function decodeCsvText(buf: ArrayBuffer): string {
   }
 }
 
+export const MAX_MASSAR_FILE_BYTES = 5 * 1024 * 1024;
+
+export class MassarFileTooLargeError extends Error {
+  constructor() {
+    super('حجم الملف كبير جدا (الأقصى 5 ميغابايت)؛ صدّر لائحة القسم وحدها من مسار');
+  }
+}
+
 export async function analyzeMassarFile(
   file: File,
   defaultClassId: string
 ): Promise<MassarWorkbookAnalysis> {
+  // لائحة مسار لا تتجاوز بضع مئات من الكيلوبايت: حدّ الحجم يقي من ملف ضخم أو مصنوع يجمّد المتصفح
+  if (file.size > MAX_MASSAR_FILE_BYTES) {
+    throw new MassarFileTooLargeError();
+  }
   const buf = await file.arrayBuffer();
   const isCsv = /\.(csv|txt)$/i.test(file.name);
+  // قراءة القيم فقط: لا صيغ ولا تنسيقات ولا شيفرات VBA
+  const readOpts = { cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false } as const;
   const wb = isCsv
-    ? XLSX.read(decodeCsvText(buf), { type: 'string' })
-    : XLSX.read(buf, { type: 'array' });
+    ? XLSX.read(decodeCsvText(buf), { type: 'string', ...readOpts })
+    : XLSX.read(buf, { type: 'array', ...readOpts });
 
   const exactNotesCCSheet = wb.SheetNames.find(
     (n) => n.trim().toLowerCase() === 'notescc'
@@ -766,14 +780,6 @@ export async function analyzeMassarFile(
     defaultSelectedIdx: notesCCIdx >= 0 ? notesCCIdx : 0,
     sheets,
   };
-}
-
-export async function importMassarFile(
-  file: File,
-  classId: string
-): Promise<StudentRecord[]> {
-  const analysis = await analyzeMassarFile(file, classId);
-  return analysis.sheets[analysis.defaultSelectedIdx]?.students || [];
 }
 
 function normClassMatchToken(str: string): string {
@@ -853,8 +859,11 @@ export function exportClassToExcel(
 
   const ws = XLSX.utils.aoa_to_sheet([header, ...data]);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, className.slice(0, 31) || 'Notes');
-  XLSX.writeFile(wb, `notes_massar_${className.replace(/\s+/g, '_')}.xlsx`);
+  // Excel يرفض / \ ? * [ ] : في اسم الورقة (اسم قسم مثل «2BAC PC/1» كان يُفشل التصدير)
+  const sheetName = className.replace(/[\\/?*[\]:]/g, '-').trim().slice(0, 31) || 'Notes';
+  const fileSafe = className.replace(/[\\/?*[\]:"<>|]/g, '-').replace(/\s+/g, '_');
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, `notes_massar_${fileSafe}.xlsx`);
 }
 
 export function downloadMassarTemplate(

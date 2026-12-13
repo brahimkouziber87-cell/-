@@ -20,6 +20,7 @@ import {
   downloadMassarTemplate,
   exportClassToExcel,
   findBestClassMatch,
+  MassarFileTooLargeError,
   reparseMassarSheetWithMapping,
   type MassarColumnMapping,
   type MassarParsedSheet,
@@ -379,8 +380,12 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         syncGenderStats: hasAnyGender,
         showColumnMapper: analysis.sheets.some((s) => s.students.length === 0),
       });
-    } catch {
-      onToast('تعذر قراءة الملف؛ تأكد أنه بصيغة Excel أو CSV صالحة');
+    } catch (err) {
+      onToast(
+        err instanceof MassarFileTooLargeError
+          ? err.message
+          : 'تعذر قراءة الملف؛ تأكد أنه بصيغة Excel أو CSV صالحة'
+      );
     }
   };
 

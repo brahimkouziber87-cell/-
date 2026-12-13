@@ -64,8 +64,19 @@ export function escapePlainTex(s: unknown): string {
     .replace(/\r?\n/g, ' \\newline ');
 }
 
+/**
+ * أوامر TeX تقرأ أو تكتب ملفات، أو تعيد تعريف أوامر، أو تنفذ أوامر النظام: لا مكان لها في صيغة رياضية.
+ * صيغة مستوردة (ورقة فرض، نسخة احتياطية من مصدر آخر) قد تحملها؛ تُعرض حرفيا ولا تُنفَّذ.
+ */
+const UNSAFE_TEX_COMMANDS =
+  /\\(input|include|InputIfFileExists|IfFileExists|openin|openout|read|readline|write|write18|immediate|closein|closeout|catcode|def|edef|gdef|xdef|let|futurelet|csname|expandafter|special|directlua|latelua|luaexec|ShellEscape|usepackage|RequirePackage|documentclass|newcommand|renewcommand|providecommand|DeclareRobustCommand|newenvironment|renewenvironment|includegraphics|verbatiminput|lstinputlisting|end\s*\{document\}|outer|jobname|pdffiledump|pdfshellescape|output|everypar|everymath|shipout)(?![A-Za-z])/g;
+
+export function neutralizeUnsafeTex(expr: string): string {
+  return expr.replace(UNSAFE_TEX_COMMANDS, (_m, name: string) => `\\backslash\\mathrm{${name.replace(/[{}\s]/g, '')}}`);
+}
+
 function normalizeMathFragment(expr: string): string {
-  return expr
+  return neutralizeUnsafeTex(expr)
     .replace(/[ℕℤ𝔻ℚℝℂ]/gu, (ch) => `\\mathbb{${BB_MAP[ch] || ch}}`)
     .replace(/[≤≥≠∈∉⊂⊆∪∩∅∀∃⇒⇔→↦∞±×÷·∘°∆Δπθαβλ]/gu, (ch) => UNICODE_MATH_MAP[ch] || ch);
 }

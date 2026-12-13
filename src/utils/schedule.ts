@@ -29,7 +29,7 @@ export function formatDateFR(s?: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
-export function mondayOf(s: string): Date {
+function mondayOf(s: string): Date {
   const d = parseIsoDate(s);
   const offset = (d.getDay() + 6) % 7;
   d.setDate(d.getDate() - offset);
@@ -72,7 +72,7 @@ export function getSharedEvalMeta(state: SemesterState, evalId: string): EvalRec
   return merged;
 }
 
-export function slotToMinutes(h: string): number {
+function slotToMinutes(h: string): number {
   const [hh, mm] = (h || '').split(':').map(Number);
   if (!Number.isFinite(hh) || !Number.isFinite(mm)) return -1;
   return hh * 60 + mm;
@@ -156,7 +156,7 @@ export function isItemCompleted(entry: LessonLogEntry): boolean {
   return Boolean(entry.date) && entry.status !== 'in_progress';
 }
 
-export function getLastDoneItem(
+function getLastDoneItem(
   state: SemesterState,
   curriculum: BuiltCurriculum,
   classId: string
@@ -169,7 +169,7 @@ export function getLastDoneItem(
   return last;
 }
 
-export function computeShift(
+function computeShift(
   state: SemesterState,
   curriculum: BuiltCurriculum,
   classId: string,
@@ -193,7 +193,7 @@ export function computeShift(
   return (firstOnOrAfter < 0 ? sl.length : firstOnOrAfter) - last.unit;
 }
 
-export function suggestedDateForUnit(
+function suggestedDateForUnit(
   state: SemesterState,
   curriculum: BuiltCurriculum,
   classId: string,
@@ -296,7 +296,7 @@ export function weekRangeLabel(
   return first === last ? first : `${first} → ${last}`;
 }
 
-export function computeStatsFromNumbers(nums: number[]): GradeStats | null {
+function computeStatsFromNumbers(nums: number[]): GradeStats | null {
   const valid = nums.filter((x) => Number.isFinite(x) && x >= 0 && x <= 20);
   if (!valid.length) return null;
   const ranges: Array<[number, number]> = [
@@ -318,7 +318,7 @@ export function computeStatsFromNumbers(nums: number[]): GradeStats | null {
   };
 }
 
-export function parseRawGrades(txt?: string): number[] {
+function parseRawGrades(txt?: string): number[] {
   return String(txt || '')
     .split(/[\s,;،]+/)
     .map((x) => parseFloat(x.replace(',', '.')))
@@ -329,7 +329,7 @@ export function parseRawGrades(txt?: string): number[] {
  * Returns grades for an evaluation (DS1..DS3, DM1..DM3, ACT) for a class,
  * prioritizing linked student roster grades if present, otherwise falling back to pasted notes.
  */
-export function getEvalGradesForClass(
+function getEvalGradesForClass(
   state: SemesterState,
   classId: string,
   evalId: string
@@ -516,14 +516,14 @@ export interface DetectedClassSession {
   weekNumber?: number;
 }
 
-export function formatMinutesAsHHMM(totalMinutes: number): string {
+function formatMinutesAsHHMM(totalMinutes: number): string {
   const safe = Math.max(0, totalMinutes);
   const hh = Math.floor(safe / 60) % 24;
   const mm = safe % 60;
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-export function computeEndTime(startH: string, durHours: number): string {
+function computeEndTime(startH: string, durHours: number): string {
   const startMin = slotToMinutes(startH);
   if (startMin < 0) return startH;
   return formatMinutesAsHHMM(startMin + Math.max(1, Number(durHours) || 1) * 60);

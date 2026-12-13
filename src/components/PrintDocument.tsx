@@ -16,6 +16,7 @@ import {
   weekRangeLabel,
 } from '../utils/schedule';
 import { MathText } from './MathText';
+import { isSafeImageSrc } from '../utils/sanitize';
 
 /** semester: المستوى الحالي (الدفتر السنوي)؛ all_classes: كل المستويات المختارة */
 export type PrintScope = 'semester' | 'all_classes';
@@ -31,11 +32,12 @@ export type PrintDensity = 'normal' | 'compact';
 /** إطار الصفحة المطبوعة (يطابق إطار تصدير LaTeX) */
 export type PrintPageFrame = 'none' | 'single' | 'double';
 
-export const DEFAULT_APP_LOGO: string = appIcon;
+const DEFAULT_APP_LOGO: string = appIcon;
 
 export function resolveInstitutionLogo(customLogo?: string): string | null {
   if (customLogo === 'NONE') return null;
-  if (customLogo && customLogo.trim()) return customLogo;
+  // صورة مضمَّنة فقط: لا رابط خارجي يُحمَّل عند فتح الدفتر أو طباعته
+  if (isSafeImageSrc(customLogo)) return customLogo;
   return DEFAULT_APP_LOGO;
 }
 
@@ -141,7 +143,7 @@ export interface PrintPageIndexEntry {
   blank?: boolean;
 }
 
-export const isDuplexBinding = (options: PrintOptions) => options.bindingMode === 'rtl_duplex';
+const isDuplexBinding = (options: PrintOptions) => options.bindingMode === 'rtl_duplex';
 
 export function buildPrintPageIndex(
   primary: SemesterBundle,

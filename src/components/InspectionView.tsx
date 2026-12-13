@@ -42,6 +42,7 @@ import {
   isItemCompleted,
 } from '../utils/schedule';
 import { LessonPrepPrintDocument } from './LessonPrepPrintDocument';
+import { triggerDownload } from '../utils/download';
 
 interface InspectionViewProps {
   state: SemesterState;
@@ -122,15 +123,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
 
   const handleDownloadTex = () => {
     const tex = buildLessonPrepTex(activeSheet, state, curriculum);
-    const blob = new Blob([tex], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fiche_pedagogique_${curriculum.level.trackCode}_${activeSheet.chapterId}.tex`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerDownload(`fiche_pedagogique_${curriculum.level.trackCode}_${activeSheet.chapterId}.tex`, tex);
     onToast?.('تم تحميل ملف LaTeX لبطاقة إعداد الدرس');
   };
 
