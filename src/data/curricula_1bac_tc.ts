@@ -1738,54 +1738,11 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
   ],
   chapters: [
     {
-      id: 'L1',
-      ar: 'المتتاليات العددية',
-      fr: 'Suites Numériques',
-      h: 8,
-      w: '1 – 4',
-      capacities: [
-        'حساب حدود متتالية معرفة بصيغة صريحة أو بعلاقة ترجعية وتحديد رتابتها',
-        'التعرف على متتالية حسابية أو هندسية وتحديد أساسها وحدها العام ومجموع حدود متتابعة منها',
-        'استعمال المتتاليات الحسابية والهندسية في حل مسائل وتدريبات الامتحان الجهوي',
-      ],
-      capacitiesFR: [
-        'Calculer des termes d’une suite explicite ou récurrente et étudier sa monotonie',
-        'Reconnaître une suite arithmétique ou géométrique, exprimer le terme général et la somme',
-        'Résoudre des problèmes de l’examen régional à l’aide des suites',
-      ],
-      sections: [
-        {
-          ar: 'I. عموميات حول المتتاليات العددية',
-          fr: 'I. Généralités sur les suites numériques',
-          items: [
-            { badge: 'تعريف', ar: 'مفهوم المتتالية العددية، التوليد بصيغة صريحة وبعلاقة ترجعية، وحساب الحدود الأولى', fr: 'Définition, suite explicite/récurrente et calcul des termes', weight: 1.5 },
-            { badge: 'خاصية', ar: 'رتابة متتالية عددية (دراسة إشارة $u_{n+1}-u_n$)', fr: 'Monotonie d’une suite par le signe de $u_{n+1}-u_n$', weight: 1 },
-          ],
-        },
-        {
-          ar: 'II. المتتالية الحسابية',
-          fr: 'II. Suite arithmétique',
-          items: [
-            { badge: 'تعريف', ar: 'تعريف المتتالية الحسابية، الأساس $r$، والحد العام $u_n=u_p+(n-p)r$', fr: 'Suite arithmétique, raison $r$ et terme général $u_n=u_p+(n-p)r$', weight: 1.5 },
-            { badge: 'خاصية', ar: r`مجموع حدود متتابعة من متتالية حسابية $S=\frac{n-p+1}{2}(u_p+u_n)$ وتطبيقات`, fr: r`Somme de termes consécutifs d’une suite arithmétique`, weight: 1.5 },
-          ],
-        },
-        {
-          ar: 'III. المتتالية الهندسية',
-          fr: 'III. Suite géométrique',
-          items: [
-            { badge: 'تعريف', ar: 'تعريف المتتالية الهندسية، الأساس $q$، والحد العام $u_n=u_p \\cdot q^{n-p}$', fr: 'Suite géométrique, raison $q$ et terme général $u_n=u_p q^{n-p}$', weight: 1.5 },
-            { badge: 'خاصية', ar: r`مجموع حدود متتابعة من متتالية هندسية $S=u_p\frac{1-q^{n-p+1}}{1-q}$ ($q\neq 1$) وتطبيقات جهوية`, fr: r`Somme de termes d’une suite géométrique et applications`, weight: 1 },
-          ],
-        },
-      ],
-    },
-    {
       id: 'L2',
       ar: 'التعداد',
       fr: 'Dénombrement',
       h: 6,
-      w: '5 – 9',
+      w: '1 – 3',
       capacities: [
         'استعمال المبدأ الأساسي للتعداد وشجرة الاختيارات لتحديد عدد الإمكانيات في وضعيات ملموسة',
         'توظيف الترتيبات بتكرار $n^p$، الترتيبات بدون تكرار $A_n^p$، التبديلات $n!$، والتأليفات $C_n^p$',
@@ -1819,8 +1776,8 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
       id: 'L3',
       ar: 'نهايات الدوال العددية',
       fr: "Limites d'une Fonction Numérique",
-      h: 4,
-      w: '9 – 11',
+      h: 5,
+      w: '4 – 6',
       capacities: [
         'حساب نهايات الدوال الحدودية والدوال الجذرية عند عدد حقيقي $x_0$ وعند $+\\infty$ و $-\\infty$',
         'حساب النهاية على اليمين واليسار في نقطة وإزالة الأشكال غير المحددة البسيطة بالتعميل',
@@ -1844,8 +1801,8 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
       id: 'L4',
       ar: 'الاشتقاق ودراسة الدوال وتمثيلها',
       fr: 'Dérivation et Étude de Fonctions',
-      h: 6,
-      w: '12 – 15',
+      h: 11,
+      w: '7 – 14',
       capacities: [
         'حساب العدد المشتق $f\'(x_0)$ وتحديد معادلة المماس لمنحنى دالة في نقطة منه',
         'حساب الدالة المشتقة لدوال حدودية وجذرية باستعمال قواعد الاشتقاق والعمليات',
@@ -1876,16 +1833,18 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
       ],
     },
   ],
+  // التوزيع الدوري الرسمي (الأولى باكالوريا آداب عصرية، الدورة الثانية): المتتاليات تُدرَّس في الأسدس الأول
   weeks: [
-    [['L1', 2]], [['L1', 2]], [['DM1g', 0], ['L1', 2]], [['L1', 2]], [['DM1c', 1], ['L2', 1]],
-    [['DS1', 1], ['L2', 1]], [['DS1c', 1], ['L2', 1]], [['L2', 2]], [['DM2g', 0], ['L2', 1], ['L3', 1]], [['L3', 2]],
-    [['DM2c', 1], ['L3', 1]], [['L4', 2]], [['L4', 2]], [['L4', 1], ['DS2', 1]], [['L4', 1], ['DS2c', 1]],
+    [['L2', 2]], [['L2', 2]], [['DM1g', 0], ['L2', 2]],
+    [['L3', 2]], [['DM1c', 1], ['L3', 1]], [['L3', 2]],
+    [['DS1', 1], ['L4', 1]], [['DS1c', 1], ['L4', 1]], [['L4', 2]], [['DM2g', 0], ['L4', 2]],
+    [['L4', 2]], [['DM2c', 1], ['L4', 1]], [['L4', 1], ['DS2', 1]], [['L4', 1], ['DS2c', 1]],
   ],
   evals: [
-    { id: 'DM1', type: 'DM', n: 1, g: 'DM1g', c: 'DM1c', after: 'L1', ch: 'المتتاليات العددية (الحسابية والهندسية)', chFR: 'Suites numériques (arithmétiques & géométriques)', durationHours: 1 },
-    { id: 'DS1', type: 'DS', n: 1, g: 'DS1', c: 'DS1c', after: 'L1', ch: 'المتتاليات العددية + مبادئ التعداد', chFR: 'Suites numériques & début dénombrement', durationHours: 1, comp: [['المتتاليات العددية', 70], ['مبادئ التعداد', 30]] },
-    { id: 'DM2', type: 'DM', n: 2, g: 'DM2g', c: 'DM2c', after: 'L2', ch: 'التعداد + نهايات الدوال العددية', chFR: 'Dénombrement & limites de fonctions', durationHours: 1 },
-    { id: 'DS2', type: 'DS', n: 2, g: 'DS2', c: 'DS2c', after: 'L4', ch: 'النهايات + الاشتقاق ودراسة الدوال (نموذج جهوي)', chFR: 'Limites, dérivation & étude de fonctions (type régional)', durationHours: 1, comp: [['التعداد والنهايات', 40], ['الاشتقاق ودراسة الدوال', 60]] },
+    { id: 'DM1', type: 'DM', n: 1, g: 'DM1g', c: 'DM1c', after: 'L2', ch: 'التعداد', chFR: 'Dénombrement', durationHours: 1 },
+    { id: 'DS1', type: 'DS', n: 1, g: 'DS1', c: 'DS1c', after: 'L3', ch: 'التعداد + نهاية دالة عددية', chFR: 'Dénombrement & limites de fonctions', durationHours: 1, comp: [['التعداد', 50], ['نهاية دالة عددية', 50]] },
+    { id: 'DM2', type: 'DM', n: 2, g: 'DM2g', c: 'DM2c', after: 'L3', ch: 'نهاية دالة عددية + الاشتقاق', chFR: 'Limites & dérivation', durationHours: 1 },
+    { id: 'DS2', type: 'DS', n: 2, g: 'DS2', c: 'DS2c', after: 'L4', ch: 'الاشتقاق ودراسة الدوال وتمثيلها', chFR: 'Dérivation & étude de fonctions', durationHours: 1, comp: [['الاشتقاق', 50], ['دراسة الدوال وتمثيلها', 50]] },
   ],
 };
 

@@ -334,10 +334,10 @@ export function getBuiltCurriculum(
       return indexed;
     });
 
-    const parsedNum = Number(ch.id.replace(/^\D+/, ''));
     return {
       ...ch,
-      n: Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : chIdx + 1,
+      // رقم الدرس حسب موضعه في الأسدس (المعرّف L… ثابت لحفظ السجلات ولا يدل على الترتيب)
+      n: chIdx + 1,
       units: chUnits,
       items: chItems,
     };
