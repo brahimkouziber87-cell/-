@@ -844,10 +844,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }
                   className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
                 >
-                  <option value="sm">حجم الكتابة: صغير (10px)</option>
-                  <option value="md">حجم الكتابة: متوسط (11px)</option>
-                  <option value="lg">حجم الكتابة: كبير (12.2px)</option>
-                  <option value="xl">حجم الكتابة: كبير جداً (13.4px)</option>
+                  {/* الأحجام الفعلية على الورق بالنقطة كما في برامج معالجة النصوص (13px ≈ 10pt) */}
+                  <option value="sm">حجم الكتابة: صغير (≈ 8pt)</option>
+                  <option value="md">حجم الكتابة: متوسط (≈ 10pt)</option>
+                  <option value="lg">حجم الكتابة: كبير (≈ 10.5pt)</option>
+                  <option value="xl">حجم الكتابة: كبير جداً (≈ 11pt)</option>
                 </select>
 
                 <select
