@@ -103,7 +103,7 @@ async function renderPdfToPages(file: File): Promise<{ pages: string[]; totalPag
   return { pages, totalPages };
 }
 
-export function cleanTexExamBody(raw: string): string {
+function cleanTexExamBody(raw: string): string {
   let text = raw.replace(/\r\n/g, '\n');
   const beginDoc = text.indexOf('\\begin{document}');
   const endDoc = text.lastIndexOf('\\end{document}');

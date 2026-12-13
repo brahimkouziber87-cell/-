@@ -11,41 +11,11 @@ import {
   isItemCompleted,
   weekRangeLabel,
 } from './schedule';
+import { escapePlainTex, texifyInlineMath } from './texHelpers';
 
-const BB_MAP: Record<string, string> = {
-  'ℕ': 'N',
-  'ℤ': 'Z',
-  '𝔻': 'D',
-  'ℚ': 'Q',
-  'ℝ': 'R',
-  'ℂ': 'C',
-};
-
-function tx(s: unknown): string {
-  return String(s ?? '')
-    .replace(/[\\{}$&#^_%~]/g, (c) => {
-      const m: Record<string, string> = {
-        '\\': '\\textbackslash{}',
-        '{': '\\{',
-        '}': '\\}',
-        $: '\\$',
-        '&': '\\&',
-        '#': '\\#',
-        '^': '\\^{}',
-        _: '\\_',
-        '%': '\\%',
-        '~': '\\~{}',
-      };
-      return m[c] || c;
-    })
-    .replace(/\r?\n/g, ' \\newline ');
-}
-
-function texifyMath(s: string): string {
-  return String(s)
-    .replace(/[ℕℤℚℝℂ]|𝔻/gu, (c) => `$\\mathbb{${BB_MAP[c] || c}}$`)
-    .replace(/\$\$/g, '');
-}
+// نص عادي: تُهرَّب رموز LaTeX الخاصة. نص بصيغ رياضية: تُحفظ $...$ (منقّاة) ويُهرَّب الباقي.
+const tx = escapePlainTex;
+const texifyMath = texifyInlineMath;
 
 function hoursAR(h: number): string {
   if (h === 1) return 'ساعة واحدة';
@@ -506,7 +476,7 @@ ${freeTex}
       const paper = firstMeta.subjectPaper;
       const attachedTexNote =
         paper && paper.includeInPrint !== false && paper.textContent?.trim()
-          ? `\n\\BandeauSection{نص موضوع ${ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} ${ev.n} \\LR{(${ev.id})}}{Énoncé -- ${ev.id}}\n\\begin{tcolorbox}[enhanced, colback=white, colframe=navy!60, arc=1.5mm]\n${texifyMath(paper.textContent.replace(/\r?\n/g, ' \\newline '))}\n\\end{tcolorbox}\n\\vfill\\BlocSignatures\\newpage`
+          ? `\n\\BandeauSection{نص موضوع ${ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} ${ev.n} \\LR{(${ev.id})}}{Énoncé -- ${ev.id}}\n\\begin{tcolorbox}[enhanced, colback=white, colframe=navy!60, arc=1.5mm]\n${texifyMath(paper.textContent)}\n\\end{tcolorbox}\n\\vfill\\BlocSignatures\\newpage`
           : '';
       if (ev.type === 'DM') {
         return `\\CarteDM{${ev.n}}{${wkOf(ev.g)}}{${wkOf(ev.c)}}{${texifyMath(ev.ch)}}${attachedTexNote}`;

@@ -7,6 +7,7 @@ import {
   resolveLevelKey,
 } from '../data/curricula';
 import { mergeSemesterStates } from './annualMigration';
+import { sanitizeState } from './sanitize';
 import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
   detectDaySessionsForState,
@@ -71,7 +72,7 @@ function readStoredLevel(key: string): SemesterState | null {
  * يبني الدفتر السنوي من معطيات الأسدسين المحفوظة بالنظام القديم (دون حذفها) ويحفظه.
  * يعيد null إن لم توجد معطيات قديمة لهذا المستوى.
  */
-export function migrateSemestersToAnnual(annualKey: string): SemesterState | null {
+function migrateSemestersToAnnual(annualKey: string): SemesterState | null {
   const src = ANNUAL_SOURCES[annualKey];
   if (!src) return null;
   const merged = mergeSemesterStates(annualKey, readStoredLevel(src.s1), readStoredLevel(src.s2), {
@@ -162,46 +163,15 @@ export function createDefaultState(levelKey: string): SemesterState {
  * Normalizes any loaded or imported JSON (including legacy v1 standalone HTML exports)
  * into a full v2 SemesterState.
  */
+/**
+ * يحوّل معطيات محفوظة أو مستوردة إلى حالة سليمة للمستوى المستهدف: كل حقل يُفحص نوعه
+ * (انظر utils/sanitize.ts)، فملف تالف أو معدَّل لا يُعطِّل التطبيق.
+ */
 export function normalizeState(raw: unknown, targetLevelKey: string): SemesterState {
-  const def = createDefaultState(targetLevelKey);
-  if (!raw || typeof raw !== 'object') return def;
-  const obj = raw as Record<string, unknown>;
-  const rawCfg = (obj.config && typeof obj.config === 'object' ? obj.config : {}) as Partial<AppConfig>;
-
-  const mergedConfig: AppConfig = {
-    ...def.config,
-    ...rawCfg,
-    classes: Array.isArray(rawCfg.classes) && rawCfg.classes.length > 0 ? rawCfg.classes : def.config.classes,
-    holidays: Array.isArray(rawCfg.holidays) ? rawCfg.holidays : def.config.holidays,
-    // المذكرة 142-08: المراقبة المستمرة = معدل الفروض المحروسة وحدها (لا وزن للأنشطة)
-    activitiesWeight: 0,
-  };
-
-  const rawDiag = (obj.diagnostic && typeof obj.diagnostic === 'object' ? obj.diagnostic : {}) as Partial<SemesterState['diagnostic']>;
-
-  return {
-    version: 2,
-    levelKey: targetLevelKey,
-    config: mergedConfig,
-    real: (obj.real && typeof obj.real === 'object' ? obj.real : {}) as SemesterState['real'],
-    freeSessions: Array.isArray(obj.freeSessions) ? (obj.freeSessions as SemesterState['freeSessions']) : [],
-    ev: (obj.ev && typeof obj.ev === 'object' ? obj.ev : {}) as SemesterState['ev'],
-    diagnostic: {
-      dates: rawDiag.dates || {},
-      notes: rawDiag.notes || {},
-      tiers: rawDiag.tiers || {},
-    },
-    students: Array.isArray(obj.students) ? (obj.students as SemesterState['students']) : [],
-    meetings: Array.isArray(obj.meetings) ? (obj.meetings as SemesterState['meetings']) : def.meetings,
-    absences: Array.isArray(obj.absences) ? (obj.absences as SemesterState['absences']) : [],
-    bilanSummary: typeof obj.bilanSummary === 'string' ? obj.bilanSummary : '',
-    ...(Array.isArray(obj.customChapters) && obj.customChapters.length > 0
-      ? { customChapters: obj.customChapters as SemesterState['customChapters'] }
-      : {}),
-    ...(obj.lessonSheets && typeof obj.lessonSheets === 'object'
-      ? { lessonSheets: obj.lessonSheets as SemesterState['lessonSheets'] }
-      : {}),
-  };
+  const st = sanitizeState(raw, createDefaultState(targetLevelKey));
+  // المذكرة 142-08: المراقبة المستمرة = معدل الفروض المحروسة وحدها (لا وزن للأنشطة)
+  st.config.activitiesWeight = 0;
+  return st;
 }
 
 const SHARED_PROFILE_FIELDS: Array<keyof AppConfig> = [
@@ -266,8 +236,8 @@ export function loadSemesterState(levelKey: string): SemesterState {
       if (k === levelKey) continue;
       const otherRaw = localStorage.getItem(STORAGE_PREFIX + k);
       if (!otherRaw) continue;
-      const other = JSON.parse(otherRaw) as SemesterState;
-      if (!other?.config) continue;
+      // منقّاة: لا تُنسخ إلى المستوى الجديد إلا قيم سليمة النوع
+      const other = normalizeState(JSON.parse(otherRaw), k);
 
       if (!copiedProfile) {
         SHARED_PROFILE_FIELDS.forEach((field) => {
@@ -344,7 +314,7 @@ export function loadHiddenLevelKeys(): string[] {
   }
 }
 
-export function saveHiddenLevelKeys(keys: string[]): string[] {
+function saveHiddenLevelKeys(keys: string[]): string[] {
   const allKeys = Object.keys(CURRICULA);
   const uniqueValid = Array.from(
     new Set(keys.filter((k) => Boolean(CURRICULA[k])))
@@ -426,7 +396,15 @@ export function loadSavedPrintOptions<T extends object>(fallback: T): T {
   try {
     const raw = localStorage.getItem(PRINT_OPTIONS_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<T> & { sections?: Record<string, boolean> };
+    const stored: unknown = JSON.parse(raw);
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return fallback;
+    // لا تُقبل إلا الخيارات المعروفة وبنفس نوع القيمة الافتراضية
+    const fb = fallback as unknown as Record<string, unknown>;
+    const parsed = Object.fromEntries(
+      Object.entries(stored as Record<string, unknown>).filter(
+        ([k, v]) => k in fb && k !== '__proto__' && typeof v === typeof fb[k]
+      )
+    ) as Partial<T> & { sections?: Record<string, boolean> };
     const fallbackSections = (fallback as unknown as { sections?: Record<string, boolean> })
       .sections;
     return {
@@ -436,7 +414,11 @@ export function loadSavedPrintOptions<T extends object>(fallback: T): T {
         ? {
             sections: {
               ...fallbackSections,
-              ...(parsed.sections && typeof parsed.sections === 'object' ? parsed.sections : {}),
+              ...Object.fromEntries(
+                Object.entries(parsed.sections ?? {}).filter(
+                  ([k, v]) => k in fallbackSections && typeof v === 'boolean'
+                )
+              ),
             },
           }
         : {}),
@@ -778,16 +760,18 @@ export function storeImportedLevels(levels: Record<string, unknown>): { saved: s
   return { saved: Array.from(saved), failed };
 }
 
-export function mapLegacyLevelCode(code?: string): string | null {
-  if (!code) return null;
+const LEGACY_LEVEL_CODES: Readonly<Record<string, string>> = {
+  '2BSE': '2BSE_S1',
+  '1BSE': '1BSE_S1',
+  TCS: 'TCS_S1',
+};
+
+export function mapLegacyLevelCode(code?: unknown): string | null {
+  if (typeof code !== 'string' || !code) return null;
   if (CURRICULA[code]) return code;
   if (SEMESTER_CURRICULA[code]) return code;
-  const legacyMap: Record<string, string> = {
-    '2BSE': '2BSE_S1',
-    '1BSE': '1BSE_S1',
-    TCS: 'TCS_S1',
-  };
-  return legacyMap[code] || null;
+  // Object.hasOwn: «constructor» أو «toString» ليسا رمزي مستوى
+  return Object.hasOwn(LEGACY_LEVEL_CODES, code) ? LEGACY_LEVEL_CODES[code] : null;
 }
 
 /**

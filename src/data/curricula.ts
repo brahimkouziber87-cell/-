@@ -30,7 +30,7 @@ type WeekEntry = [string, number];
  * وتتقدم ساعات الدروس لملء الفراغ دون المساس بمحطات أخرى (إعطاء/تصحيح الفروض المنزلية)،
  * ثم يُضاف في الأسبوع الأخير: حصة مراجعة (بمدة التصحيح) + الفرض، ويُضاف أسبوع للتصحيح.
  */
-export function applyLastDsRule(lv: LevelCurriculum): LevelCurriculum {
+function applyLastDsRule(lv: LevelCurriculum): LevelCurriculum {
   const ds = lv.evals.filter((e) => e.type === 'DS').at(-1);
   if (!ds || lv.weeks.some((w) => w.some(([k]) => k === 'RV'))) return lv;
   const weeks: WeekEntry[][] = lv.weeks.map((w) => w.map(([k, h]) => [k, h] as WeekEntry));
@@ -97,8 +97,18 @@ function recomputeChapterWeeks(lv: LevelCurriculum, weeks: WeekEntry[][]): Level
   });
 }
 
+/**
+ * قاموس بلا نموذج أولي (prototype): مفتاح قادم من ملف مستورد أو من التخزين مثل "constructor" أو "toString"
+ * لا يُعَدّ مستوى موجودا، فكل اختبارات CURRICULA[k] تبقى صحيحة.
+ */
+export function nullProtoRecord<T>(entries: Iterable<readonly [string, T]> = []): Record<string, T> {
+  const out = Object.create(null) as Record<string, T>;
+  for (const [k, v] of entries) out[k] = v;
+  return out;
+}
+
 /** برامج الأسدسين كما في التوزيع الرسمي (تُستعمل لبناء الدفتر السنوي ولترحيل المعطيات القديمة) */
-export const SEMESTER_CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
+export const SEMESTER_CURRICULA: Record<string, LevelCurriculum> = nullProtoRecord(
   Object.entries(RAW_CURRICULA).map(([k, raw]) => {
     // مواضع الفروض المحروسة كما في التوزيع الدوري الرسمي (قد يقع فرض وسط درس).
     const lv = LAST_DS_RULE_SEMESTERS.includes(raw.semester) ? applyLastDsRule(raw) : raw;
@@ -132,9 +142,9 @@ export interface AnnualSource {
 }
 
 /** مصدر كل دفتر سنوي: الأسدسان وجداول تحويل معرفات الأسدس الثاني */
-export const ANNUAL_SOURCES: Record<string, AnnualSource> = {};
+export const ANNUAL_SOURCES: Record<string, AnnualSource> = nullProtoRecord();
 /** مفتاح أسدس قديم ← مفتاح الدفتر السنوي */
-export const SEMESTER_TO_ANNUAL: Record<string, string> = {};
+export const SEMESTER_TO_ANNUAL: Record<string, string> = nullProtoRecord();
 
 const stripSemester = (t: string) =>
   t
@@ -187,7 +197,7 @@ function buildAnnual(s1: LevelCurriculum, s2: LevelCurriculum): { level: LevelCu
  * خلال الأسدس الثاني. الفروض تحتفظ بأسدسها لحساب معدل المراقبة المستمرة لكل أسدس.
  */
 export const CURRICULA: Record<string, LevelCurriculum> = (() => {
-  const out: Record<string, LevelCurriculum> = {};
+  const out: Record<string, LevelCurriculum> = nullProtoRecord();
   const byTrack = new Map<string, { s1?: LevelCurriculum; s2?: LevelCurriculum }>();
   Object.values(SEMESTER_CURRICULA).forEach((lv) => {
     const e = byTrack.get(lv.trackCode) ?? {};
