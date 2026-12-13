@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Layers, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
-import { CURRICULA, type BuiltCurriculum } from '../data/curricula';
+import { CURRICULA, type BuiltCurriculum, levelPeriodLabel } from '../data/curricula';
 import type { ClassConfig, SemesterState } from '../types';
 import { DAYS_AR, doSlotsOverlap, getDefaultSlots } from '../utils/schedule';
 import { hasSavedLevelData } from '../utils/storage';
@@ -825,7 +825,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                                 : 'text-slate-800 hover:text-teal-800 hover:underline'
                             }`}
                           >
-                            {lv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني'}
+                            {levelPeriodLabel(lv)}
                           </button>
                           {isCurrent ? (
                             <span className="text-[10px] font-semibold text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">

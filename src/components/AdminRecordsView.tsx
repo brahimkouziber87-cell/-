@@ -416,7 +416,7 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
               {state.absences.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-6 text-center text-slate-400">
-                    لا توجد رخص أو تغيبات مسجلة خلال هذا الأسدس.
+                    لا توجد رخص أو تغيبات مسجلة.
                   </td>
                 </tr>
               )}

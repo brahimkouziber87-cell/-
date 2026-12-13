@@ -1023,10 +1023,10 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
           {/* Semester Closing Report (حصيلة الأسدس) */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
             <label className="block text-sm font-bold text-slate-900">
-              تقرير حصيلة الأسدس (أنشطة الدعم المنجزة، الصعوبات المسجلة، والتعديلات المقترحة)
+              تقرير الحصيلة (أنشطة الدعم المنجزة، الصعوبات المسجلة، والتعديلات المقترحة)
             </label>
             <p className="text-xs text-slate-500">
-              يُدرج هذا التقرير تلقائيا في صفحة «حصيلة الأسدس» عند الطباعة وفي ملف LaTeX الرسمي.
+              يُدرج هذا التقرير تلقائيا في صفحة «الحصيلة» عند الطباعة وفي ملف LaTeX الرسمي.
             </p>
             <textarea
               rows={4}

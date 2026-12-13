@@ -9,6 +9,7 @@
  * النصوص قابلة للتعديل من طرف الأستاذ في بطاقة التحضير؛ هذه قيم أولية مقترحة.
  */
 
+import { ANNUAL_SOURCES } from './curricula';
 import { DIDACTICS_1BSE } from './didactics/didactics_1bse';
 import { DIDACTICS_2BSE_S2 } from './didactics/didactics_2bse';
 import { DIDACTICS_LSH } from './didactics/didactics_lsh';
@@ -243,7 +244,15 @@ export const LESSON_DIDACTICS: Record<string, LessonDidactics> = {
 };
 
 export function getLessonDidactics(levelKey: string, chapterId: string): LessonDidactics | null {
-  return LESSON_DIDACTICS[`${levelKey}|${chapterId}`] ?? null;
+  const direct = LESSON_DIDACTICS[`${levelKey}|${chapterId}`];
+  if (direct) return direct;
+  // الدفتر السنوي: دروس الأسدس الأول بمعرفاتها، ودروس الأسدس الثاني أعيد ترقيمها
+  const src = ANNUAL_SOURCES[levelKey];
+  if (!src) return null;
+  const s2Id = Object.keys(src.chapterMap).find((k) => src.chapterMap[k] === chapterId);
+  return (
+    (s2Id ? LESSON_DIDACTICS[`${src.s2}|${s2Id}`] : LESSON_DIDACTICS[`${src.s1}|${chapterId}`]) ?? null
+  );
 }
 
 export function formatDidacticList(items: string[]): string {

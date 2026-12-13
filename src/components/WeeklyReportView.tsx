@@ -302,7 +302,7 @@ export const WeeklyReportView: React.FC<WeeklyReportViewProps> = ({
                 }}
                 className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
               >
-                <option value="">اختر أسبوعاً من الأسدس...</option>
+                <option value="">اختر أسبوعاً...</option>
                 {academicWeeks.map((w) => (
                   <option key={w.weekNum} value={String(w.weekNum)}>
                     {w.label}

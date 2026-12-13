@@ -1,5 +1,5 @@
 import React from 'react';
-import type { BuiltCurriculum } from '../data/curricula';
+import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
 import { formatDateFR } from '../utils/schedule';
 import type { WeeklyReportSummary } from '../utils/weeklyReport';
@@ -28,7 +28,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
   const { report, langMode, teacherNote } = payload;
   const c = state.config;
   const lv = curriculum.level;
-  const semAR = lv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
+  const semAR = levelPeriodLabel(lv);
 
   const body = (
     <div

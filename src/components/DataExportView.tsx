@@ -48,6 +48,8 @@ import {
   getSafetySnapshotInfo,
   getSavedLevelKeys,
   mapLegacyLevelCode,
+  storeImportedLevels,
+  loadSemesterState as loadLevelState,
   normalizeState,
   restoreSafetySnapshot,
   saveSemesterState,
@@ -79,14 +81,14 @@ const PRINT_SECTION_LABELS: Array<{ key: keyof PrintSectionsConfig; label: strin
   { key: 'cover', label: 'صفحة الغلاف الرسمية' },
   { key: 'toc', label: 'صفحة الفهرس المطبوعة' },
   { key: 'profile', label: 'البطاقة المهنية وجدول الحصص' },
-  { key: 'dividers', label: 'فواصل المستويات/الأسدسين' },
+  { key: 'dividers', label: 'فواصل المستويات' },
   { key: 'pacing', label: 'التوزيع الدوري والعطل' },
   { key: 'diagnostic', label: 'بطاقة التقويم التشخيصي' },
   { key: 'lessons', label: 'الدروس والحصص المستقلة' },
   { key: 'evals', label: 'بطاقات الفروض (142-08) والمبيان' },
   { key: 'evalPapers', label: 'نصوص ومرفقات الفروض المستوردة' },
   { key: 'rosters', label: 'لوائح التلاميذ والمراقبة المستمرة' },
-  { key: 'bilan', label: 'حصيلة الأسدس والملاحظات' },
+  { key: 'bilan', label: 'الحصيلة والملاحظات' },
   { key: 'admin', label: 'السجلات الإدارية (الاجتماعات والرخص)' },
 ];
 
@@ -392,17 +394,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
         // Full multi-level archive format
         if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
-          let count = 0;
-          let failed = 0;
-          Object.entries(parsed.levels).forEach(([k, val]) => {
-            const mapped = mapLegacyLevelCode(k) || k;
-            if (!CURRICULA[mapped]) return;
-            const norm = normalizeState(val, mapped);
-            if (saveSemesterState(norm)) count++;
-            else failed++;
-          });
-          if (parsed.levels[state.levelKey]) {
-            onReplaceState(normalizeState(parsed.levels[state.levelKey], state.levelKey));
+          const { saved, failed } = storeImportedLevels(parsed.levels);
+          const count = saved.length;
+          if (saved.includes(state.levelKey)) {
+            onReplaceState(loadLevelState(state.levelKey));
           }
           onToast(
             failed
@@ -420,6 +415,15 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           onToast('هذا الملف يخص مستوى غير مدعوم في السلك التأهيلي ولا يمكن خلطه مع المستوى الحالي');
           return;
         }
+        // نسخة من نظام الأسدسين القديم: تُحفظ في مفتاحها ويُعاد بناء الدفتر السنوي
+        if (mappedKey && !CURRICULA[mappedKey]) {
+          const { saved } = storeImportedLevels({ [mappedKey]: parsed });
+          const annualKey = saved[0];
+          if (!annualKey) throw new Error('import failed');
+          onReplaceState(loadLevelState(annualKey), annualKey !== state.levelKey ? annualKey : undefined);
+          onToast('تم استيراد معطيات الأسدس ودمجها في الدفتر السنوي، مع حفظ نقطة أمان للرجوع');
+          return;
+        }
         const targetKey = mappedKey || state.levelKey;
         const norm = normalizeState(parsed, targetKey);
         // onReplaceState يحفظ ويعرض تنبيه الفشل عند الحاجة
@@ -433,7 +437,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   };
 
   const handleResetProgress = () => {
-    createSafetySnapshot('قبل مسح معطيات الأسدس', state.levelKey);
+    createSafetySnapshot('قبل مسح معطيات المستوى', state.levelKey);
     setSnapshotInfo(getSafetySnapshotInfo());
     onReplaceState({
       ...state,
@@ -558,7 +562,9 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    الأسدس الحالي ({curriculum.level.semester === 1 ? 'س1' : 'س2'})
+                    {curriculum.level.annual
+                      ? 'الدفتر السنوي كاملا'
+                      : `الأسدس الحالي (${curriculum.level.semester === 1 ? 'س1' : 'س2'})`}
                   </button>
                   {hasSiblingSemester && (
                     <button
@@ -744,7 +750,9 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       }}
                       className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
                     >
-                      كل مستويات الأسدس {curriculum.level.semester === 1 ? 'الأول' : 'الثاني'}
+                      {curriculum.level.annual
+                        ? 'كل المستويات'
+                        : `كل مستويات الأسدس ${curriculum.level.semester === 1 ? 'الأول' : 'الثاني'}`}
                     </button>
                     <button
                       type="button"
@@ -1196,7 +1204,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"
           >
             <Archive className="w-4 h-4" />
-            تصدير كل المستويات والأسدسين
+            تصدير كل المستويات
           </button>
 
           <label className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 cursor-pointer">
@@ -1218,7 +1226,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                مسح تواريخ الإنجاز والنقط لهذا الأسدس...
+                مسح تواريخ الإنجاز والنقط لهذا المستوى...
               </button>
             )}
 
@@ -1240,7 +1248,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           {confirmReset && (
             <div className="flex flex-wrap items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
               <span className="text-red-900 font-semibold">
-                هل تؤكد مسح كل تواريخ الدروس والفروض لهذا الأسدس؟ (تبقى الإعدادات ولوائح التلاميذ محفوظة وتُؤخذ نقطة أمان قبل المسح)
+                هل تؤكد مسح كل تواريخ الدروس والفروض لهذا المستوى؟ (تبقى الإعدادات ولوائح التلاميذ محفوظة وتُؤخذ نقطة أمان قبل المسح)
               </span>
               <button
                 type="button"
@@ -1286,7 +1294,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }}
                   className="px-3 py-1 bg-red-700 text-white rounded font-semibold hover:bg-red-800"
                 >
-                  {canHideCurrent ? 'حذف الأسدس الحالي فقط' : 'مسح بيانات المستوى الحالي'}
+                  {canHideCurrent
+                    ? curriculum.level.annual
+                      ? 'حذف هذا المستوى'
+                      : 'حذف الأسدس الحالي فقط'
+                    : 'مسح بيانات المستوى الحالي'}
                 </button>
                 {canHideTrack && (
                   <button

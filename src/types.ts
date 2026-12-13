@@ -35,6 +35,8 @@ export interface ChapterRaw {
   capacities: string[];
   capacitiesFR: string[];
   sections: CurriculumSectionRaw[];
+  /** الأسدس الذي يبدأ فيه الدرس في التوزيع الأصلي (الدفتر السنوي) */
+  semester?: 1 | 2;
 }
 
 export interface EvalSpec {
@@ -48,6 +50,8 @@ export interface EvalSpec {
   chFR: string;
   durationHours?: number; // Official duration (default: 2h for DS, 1h for DM correction)
   comp?: Array<[string, number]>;
+  /** الأسدس الذي يُحتسب فيه الفرض في المراقبة المستمرة (المذكرة 142-08) */
+  semester?: 1 | 2;
 }
 
 export interface DiagnosticItemRaw {
@@ -62,6 +66,10 @@ export interface LevelCurriculum {
   legacyKey?: string; // e.g., 'cdt-2bacse-s1-v1'
   trackCode: string; // '2BSE', '2BSM', '1BSE', 'TCS', '2BECO'
   semester: 1 | 2;
+  /** دفتر سنوي واحد يجمع الأسدسين: الدروس متصلة، والفروض موسومة بأسدسها */
+  annual?: boolean;
+  /** أول أسبوع من الأسدس الثاني في جدول الأسابيع السنوي */
+  s2StartWeek?: number;
   name: string;
   nameFR: string;
   short: string;
@@ -69,7 +77,7 @@ export interface LevelCurriculum {
   coverFR: string;
   weeklyHours: number; // 7 for SM, 5 for SE/TCS/TCT, 4 for Eco, 2 for LSH
   coefficient?: number; // Official math coefficient
-  dsCount?: number; // Official DS per semester (3 or 2)
+  dsCount?: number; // Official DS per semester (3 or 2); annual levels: whole year
   dsDurationHours?: number; // Official DS duration in hours (2 or 1)
   dmCount?: number; // Official DM per semester (3 or 2)
   file: string;

@@ -45,9 +45,22 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   onUpdateState,
   onToast,
 }) => {
+  // الدفتر السنوي: النقط والمعدل لكل أسدس على حدة (المذكرة 142-08)
+  const isAnnual = Boolean(curriculum.level.annual);
+  const [gradeSemester, setGradeSemester] = useState<1 | 2>(() => {
+    if (!curriculum.level.annual) return curriculum.level.semester;
+    const s2 = curriculum.level.s2StartWeek;
+    const w1 = state.config.week1 ? new Date(state.config.week1) : null;
+    if (!s2 || !w1 || Number.isNaN(w1.getTime())) return 1;
+    const weeks = Math.floor((Date.now() - w1.getTime()) / (7 * 86400000)) + 1;
+    return weeks >= s2 ? 2 : 1;
+  });
   const evalIds = useMemo(
-    () => curriculum.level.evals.map((e) => e.id),
-    [curriculum.level.evals]
+    () =>
+      curriculum.level.evals
+        .filter((e) => !curriculum.level.annual || (e.semester ?? 1) === gradeSemester)
+        .map((e) => e.id),
+    [curriculum.level.evals, curriculum.level.annual, gradeSemester]
   );
   const gradeKeys = useMemo(() => [...evalIds, 'ACT'], [evalIds]);
   const [search, setSearch] = useState('');
@@ -70,6 +83,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const siblingLevelKey = useMemo(() => {
     const cur = curriculum.level;
+    if (cur.annual) return null;
     return (
       Object.keys(CURRICULA).find((k) => {
         const other = CURRICULA[k];
@@ -727,6 +741,37 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             )}
           </div>
         </div>
+
+        {isAnnual && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+            <span className="text-xs font-semibold text-slate-600">نقط المراقبة المستمرة:</span>
+            <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg text-xs" role="group" aria-label="الأسدس">
+              {([1, 2] as const).map((sem) => (
+                <button
+                  key={sem}
+                  type="button"
+                  aria-pressed={gradeSemester === sem}
+                  onClick={() => {
+                    setGradeSemester(sem);
+                    setGradePasteKey(
+                      curriculum.level.evals.find((e) => (e.semester ?? 1) === sem)?.id || 'ACT'
+                    );
+                  }}
+                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors whitespace-nowrap ${
+                    gradeSemester === sem
+                      ? 'bg-white text-teal-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {sem === 1 ? 'الأسدس الأول' : 'الأسدس الثاني'}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-slate-500">
+              الدروس متصلة على مدار السنة؛ يُحتسب معدل كل أسدس من فروضه المحروسة فقط.
+            </span>
+          </div>
+        )}
 
         {/* Summary Strip & Activities Weight */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100 text-xs text-slate-600">

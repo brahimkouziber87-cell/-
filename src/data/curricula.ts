@@ -199,7 +199,8 @@ export function alignDsAfterChapters(lv: LevelCurriculum): LevelCurriculum {
   return { ...lv, weeks: merged, chapters: recomputeChapterWeeks(lv, merged) };
 }
 
-export const CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
+/** برامج الأسدسين كما في التوزيع الرسمي (تُستعمل لبناء الدفتر السنوي ولترحيل المعطيات القديمة) */
+export const SEMESTER_CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
   Object.entries(RAW_CURRICULA).map(([k, raw]) => {
     // مواضع الفروض المحروسة كما في التوزيع الدوري الرسمي (قد يقع فرض وسط درس).
     // alignDsAfterChapters (نقل الفرض إلى ما بعد نهاية الدرس) متاحة لكنها غير مفعلة.
@@ -223,6 +224,117 @@ export const CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
     ];
   })
 );
+
+export interface AnnualSource {
+  s1: string;
+  s2: string;
+  /** معرف درس الأسدس الثاني ← معرفه في الدفتر السنوي */
+  chapterMap: Record<string, string>;
+  /** مفاتيح فروض الأسدس الثاني (DS1, DS1c, DM1g...) ← مفاتيحها في الدفتر السنوي */
+  eventMap: Record<string, string>;
+}
+
+/** مصدر كل دفتر سنوي: الأسدسان وجداول تحويل معرفات الأسدس الثاني */
+export const ANNUAL_SOURCES: Record<string, AnnualSource> = {};
+/** مفتاح أسدس قديم ← مفتاح الدفتر السنوي */
+export const SEMESTER_TO_ANNUAL: Record<string, string> = {};
+
+const stripSemester = (t: string) =>
+  t
+    .replace(/\s*[—–-]\s*الأسدس (?:الأول|الثاني)\s*$/, '')
+    .replace(/\s*[—–-]\s*Semestre (?:I|II|1|2)\s*$/i, '')
+    .replace(/\s*·\s*S[12]\s*$/, '');
+
+function buildAnnual(s1: LevelCurriculum, s2: LevelCurriculum): { level: LevelCurriculum; source: AnnualSource } {
+  const key = `${s1.trackCode}_Y`;
+  const chapterMap: Record<string, string> = {};
+  s2.chapters.forEach((c, i) => {
+    chapterMap[c.id] = `L${s1.chapters.length + i + 1}`;
+  });
+  const eventMap: Record<string, string> = {};
+  const countS1 = (t: 'DS' | 'DM') => s1.evals.filter((e) => e.type === t).length;
+  const s2Evals = s2.evals.map((e) => {
+    const n = e.n + countS1(e.type);
+    const id = `${e.type}${n}`;
+    const swap = (k: string) => (k.startsWith(e.id) ? id + k.slice(e.id.length) : k);
+    eventMap[e.id] = id;
+    eventMap[e.g] = swap(e.g);
+    eventMap[e.c] = swap(e.c);
+    return { ...e, id, n, g: swap(e.g), c: swap(e.c), after: chapterMap[e.after] ?? e.after, semester: 2 as const };
+  });
+  const remapKey = (k: string) => chapterMap[k] ?? eventMap[k] ?? k;
+  const level: LevelCurriculum = {
+    ...s1,
+    key,
+    legacyKey: undefined,
+    annual: true,
+    s2StartWeek: s1.weeks.length + 1,
+    name: stripSemester(s1.name),
+    nameFR: stripSemester(s1.nameFR),
+    short: stripSemester(s1.short),
+    file: s1.file.replace(/_S1$/i, ''),
+    dsCount: (s1.dsCount ?? 0) + (s2.dsCount ?? 0),
+    dmCount: (s1.dmCount ?? 0) + (s2.dmCount ?? 0),
+    chapters: [
+      ...s1.chapters.map((c) => ({ ...c, semester: 1 as const })),
+      ...s2.chapters.map((c) => ({ ...c, id: chapterMap[c.id], semester: 2 as const })),
+    ],
+    weeks: [...s1.weeks, ...s2.weeks.map((w) => w.map(([k, h]) => [remapKey(k), h] as [string, number]))],
+    evals: [...s1.evals.map((e) => ({ ...e, semester: 1 as const })), ...s2Evals],
+  };
+  return { level, source: { s1: s1.key, s2: s2.key, chapterMap, eventMap } };
+}
+
+/**
+ * دفتر سنوي واحد لكل مستوى: دروس الأسدس الأول ثم الثاني في تسلسل واحد، حتى يُتمَّم درسٌ بدأ في الأسدس الأول
+ * خلال الأسدس الثاني. الفروض تحتفظ بأسدسها لحساب معدل المراقبة المستمرة لكل أسدس.
+ */
+export const CURRICULA: Record<string, LevelCurriculum> = (() => {
+  const out: Record<string, LevelCurriculum> = {};
+  const byTrack = new Map<string, { s1?: LevelCurriculum; s2?: LevelCurriculum }>();
+  Object.values(SEMESTER_CURRICULA).forEach((lv) => {
+    const e = byTrack.get(lv.trackCode) ?? {};
+    if (lv.semester === 1) e.s1 = lv;
+    else e.s2 = lv;
+    byTrack.set(lv.trackCode, e);
+  });
+  byTrack.forEach(({ s1, s2 }) => {
+    if (s1 && s2) {
+      const { level, source } = buildAnnual(s1, s2);
+      out[level.key] = level;
+      ANNUAL_SOURCES[level.key] = source;
+      SEMESTER_TO_ANNUAL[s1.key] = level.key;
+      SEMESTER_TO_ANNUAL[s2.key] = level.key;
+    } else {
+      // مستوى بأسدس واحد في المعطيات: يبقى كما هو
+      const lv = (s1 ?? s2)!;
+      out[lv.key] = lv;
+    }
+  });
+  return out;
+})();
+
+export const DEFAULT_LEVEL_KEY = CURRICULA['2BSE_Y'] ? '2BSE_Y' : Object.keys(CURRICULA)[0];
+
+/** يحول مفتاح أسدس قديم (2BSE_S1...) إلى مفتاح الدفتر السنوي */
+export function resolveLevelKey(key: string | null | undefined): string | null {
+  if (!key) return null;
+  if (CURRICULA[key]) return key;
+  return SEMESTER_TO_ANNUAL[key] ?? null;
+}
+
+/** تسمية الفترة: «السنة الدراسية» للدفتر السنوي، وإلا الأسدس */
+export function levelPeriodLabel(lv: LevelCurriculum, lang: 'ar' | 'fr' | 'short' = 'ar'): string {
+  if (lv.annual) return lang === 'fr' ? 'Année scolaire' : lang === 'short' ? 'سنوي' : 'السنة الدراسية';
+  if (lang === 'fr') return lv.semester === 1 ? 'Semestre I' : 'Semestre II';
+  if (lang === 'short') return lv.semester === 1 ? 'س1' : 'س2';
+  return lv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
+}
+
+export function semesterLabel(sem: 1 | 2 | undefined, lang: 'ar' | 'fr' = 'ar'): string {
+  if (lang === 'fr') return sem === 2 ? 'Semestre II' : 'Semestre I';
+  return sem === 2 ? 'الأسدس الثاني' : 'الأسدس الأول';
+}
 
 export interface BuiltCurriculum {
   level: LevelCurriculum;
@@ -249,7 +361,7 @@ export function getBuiltCurriculum(
     return builtCache[levelKey];
   }
 
-  const baseLevel = CURRICULA[levelKey] || CURRICULA['2BSE_S1'];
+  const baseLevel = CURRICULA[levelKey] || CURRICULA[DEFAULT_LEVEL_KEY];
   const effectiveChapters = hasCustom ? customChapters! : baseLevel.chapters;
   const level: LevelCurriculum = hasCustom
     ? { ...baseLevel, chapters: effectiveChapters }
