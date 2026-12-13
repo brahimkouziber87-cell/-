@@ -1,5 +1,5 @@
 import appIcon from '../assets/app-icon.png';
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { getEventName, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState, StudentRecord } from '../types';
 import {
@@ -533,6 +533,33 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 }) => {
   const sec = options.sections;
   const primaryBundle: SemesterBundle = { state, curriculum };
+
+  // المعاينة: كشف الأوراق التي يتجاوز محتواها صفحة A4 (ستُطبع على أكثر من صفحة فيختل الترقيم)
+  const previewRootRef = useRef<HTMLDivElement | null>(null);
+  const [overflowSheets, setOverflowSheets] = useState<string[]>([]);
+  useLayoutEffect(() => {
+    if (!isPreview) return;
+    const root = previewRootRef.current;
+    if (!root) return;
+    const measure = () => {
+      const found: string[] = [];
+      root.querySelectorAll<HTMLElement>('.print-page').forEach((el) => {
+        const limit = parseFloat(getComputedStyle(el).minHeight) || 0;
+        const over = limit > 0 && el.scrollHeight > limit + 2;
+        el.classList.toggle('sheet-overflow', over);
+        if (over) found.push(el.dataset.sheetLabel || el.id);
+      });
+      setOverflowSheets((prev) =>
+        prev.length === found.length && prev.every((v, i) => v === found[i]) ? prev : found
+      );
+    };
+    measure();
+    // الخطوط وصور الأوراق قد تُحمَّل بعد أول عرض
+    const ro = new ResizeObserver(() => measure());
+    root.querySelectorAll('.print-page').forEach((el) => ro.observe(el));
+    void document.fonts?.ready.then(measure);
+    return () => ro.disconnect();
+  });
   const isAllClasses =
     options.scope === 'all_classes' && Boolean(allBundles && allBundles.length > 0);
   const isAnnual = !isAllClasses && options.scope === 'full_year' && Boolean(secondaryBundle);
@@ -601,23 +628,43 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     mergedClassRows.map((row) => row.cls)
   );
 
+  /**
+   * اسم الأستاذ بخط عربي متصل، والموسم بأرقام لاتينية في عزل LTR.
+   * (كانا معا داخل خط أحادي المسافة فيُطبع الاسم بحروف مفككة.)
+   */
+  const renderProfYear = (extraClass = '') => {
+    const prof = (c.prof || '').trim();
+    const annee = (c.annee || '').trim();
+    if (!prof && !annee) return <span />;
+    return (
+      <span className={`inline-flex items-center gap-1.5 shrink-0 ${extraClass}`}>
+        {prof && <span>{prof}</span>}
+        {prof && annee && <span className="text-slate-400">·</span>}
+        {annee && <span className="ltr-inline font-mono-num">{annee}</span>}
+      </span>
+    );
+  };
+
+  // خانة فارغة تُملأ باليد عند طباعة دفتر لم تُدخل معطياته بعد
+  const DOTS = '..............................';
+
+  const institutionLine = [c.lycee, c.direction].map((s) => (s || '').trim()).filter(Boolean);
+
   const renderPageHeader = (curLv: BuiltCurriculum['level'], forceSharedAll = false) => {
     const curSemAR = curLv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
     return (
-      <div className="flex items-center justify-between border-b-2 border-teal-900 pb-1.5 mb-2.5 text-[9.5px] text-teal-950">
-        <div className="min-w-0">
-          <span className="font-bold">{c.lycee}</span>
-          <span className="mx-1.5 text-slate-400">|</span>
-          <span className="text-slate-600">{c.direction}</span>
+      <div className="print-running-header flex items-center justify-between gap-3 border-b-2 border-teal-900 pb-1.5 mb-2.5 text-[9.5px] text-teal-950">
+        <div className="min-w-0 truncate">
+          {c.lycee && <span className="font-bold">{c.lycee}</span>}
+          {c.lycee && c.direction && <span className="mx-1.5 text-slate-400">|</span>}
+          {c.direction && <span className="text-slate-600">{c.direction}</span>}
         </div>
         <span className="font-semibold">
           {forceSharedAll && isMultiTrack
             ? `دفتر النصوص الشامل — الرياضيات — جميع الأقسام (${semAR})`
             : `دفتر النصوص — الرياضيات — ${curLv.short} — ${curSemAR}`}
         </span>
-        <span className="ltr-inline font-mono-num font-bold">
-          {c.annee} · {c.prof}
-        </span>
+        {renderProfYear('font-bold')}
       </div>
     );
   };
@@ -692,12 +739,19 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     if (!showPageNumbers) return null;
     const pNum = pageNumByAnchor.get(anchorId);
     return (
-      <div className="mt-3 pt-1.5 border-t border-slate-300 flex items-center justify-between text-[8.5px] text-slate-600 avoid-break">
-        <span className="truncate">{c.lycee} · {c.direction}</span>
-        <span className="font-bold text-teal-950 font-mono-num shrink-0">
-          {pNum ? `صفحة ${pNum} / ${totalPages}` : ''}
+      <div className="print-page-footer pt-1.5 border-t border-slate-300 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-[8.5px] text-slate-600 avoid-break">
+        <span className="truncate">{institutionLine.join(' · ')}</span>
+        <span className="font-bold text-teal-950 shrink-0">
+          {pNum ? (
+            <>
+              صفحة <span className="font-mono-num">{pNum}</span> /{' '}
+              <span className="font-mono-num">{totalPages}</span>
+            </>
+          ) : (
+            ''
+          )}
         </span>
-        <span className="ltr-inline font-mono-num shrink-0">{c.annee} · {c.prof}</span>
+        <span className="justify-self-end">{renderProfYear()}</span>
       </div>
     );
   };
@@ -708,16 +762,22 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     content: React.ReactNode,
     opts?: { extraClassName?: string; dir?: 'rtl' | 'ltr'; omitFooter?: boolean }
   ) => {
+    // عمود بارتفاع صفحة A4 على الأقل: التذييل يُدفع إلى أسفل الصفحة بدل أن يلي المحتوى مباشرة
     const body = (
-      <>
-        {content}
+      <div className="print-sheet-body">
+        <div className="print-sheet-content">{content}</div>
         {!opts?.omitFooter && renderPageFooter(anchorId)}
-      </>
+      </div>
     );
     return (
       <div
         key={sheetKey}
         id={isPreview ? anchorId : undefined}
+        data-sheet-label={
+          isPreview && pageNumByAnchor.get(anchorId)
+            ? `صفحة ${pageNumByAnchor.get(anchorId)} / ${totalPages}`
+            : undefined
+        }
         className={`print-page${opts?.extraClassName ? ` ${opts.extraClassName}` : ''}`}
         dir={opts?.dir}
       >
@@ -752,6 +812,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
   return (
     <div
+      ref={isPreview ? previewRootRef : undefined}
       id={isPreview ? undefined : 'print-area'}
       className={
         isPreview
@@ -760,6 +821,21 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
       }
       dir={isBiof ? 'ltr' : 'rtl'}
     >
+      {isPreview && overflowSheets.length > 0 && (
+        <div
+          role="status"
+          dir="rtl"
+          className="mx-auto mb-4 max-w-[210mm] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 font-sans"
+        >
+          <span className="font-bold">
+            {overflowSheets.length === 1
+              ? 'ورقة واحدة تتجاوز صفحة A4'
+              : `${overflowSheets.length} أوراق تتجاوز صفحة A4`}
+          </span>{' '}
+          (مؤطرة بالبرتقالي): ستُطبع على صفحتين فيختل ترقيم الصفحات والفهرس. اختر الكثافة «مضغوط» في خيارات الطباعة، أو
+          قسّم ملاحظات الحصص الطويلة.
+        </div>
+      )}
       {/* 1. OFFICIAL MINISTRY COVER PAGE */}
       {sec.cover &&
         renderSheet(
@@ -772,8 +848,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             <div className="font-semibold">
               وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل
             </div>
-            <div>الأكاديمية الجهوية: {c.academie}</div>
-            <div>{c.direction}</div>
+            <div>الأكاديمية الجهوية: {c.academie || DOTS}</div>
+            <div>{c.direction || 'المديرية الإقليمية: ' + DOTS}</div>
           </div>
           {logoSrc && (
             <img
@@ -793,8 +869,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
         <div className="my-5">
           <div className="inline-block border-2 border-teal-900 bg-teal-50/70 rounded-xl px-8 py-3 mb-7 print-exact">
-            <div className="text-lg font-bold text-teal-950">{c.lycee}</div>
-            <div className="text-sm text-sky-900 ltr-inline">{c.lyceeFR}</div>
+            <div className="text-lg font-bold text-teal-950">
+              {c.lycee || 'المؤسسة: ' + DOTS}
+            </div>
+            {c.lyceeFR && <div className="text-sm text-sky-900 ltr-inline">{c.lyceeFR}</div>}
           </div>
 
           <h1 className="text-5xl font-bold text-teal-950 font-editorial mb-2">
@@ -830,12 +908,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           <div className="flex justify-between gap-2">
             <span className="font-bold text-teal-900">الأستاذ(ة) :</span>
             <span className="font-bold">
-              {c.prof} <span className="ltr-inline">({c.profFR})</span>
+              {c.prof || DOTS}
+              {c.profFR && <span className="ltr-inline"> ({c.profFR})</span>}
             </span>
           </div>
           <div className="flex justify-between gap-2">
             <span className="font-bold text-teal-900">الموسم الدراسي :</span>
-            <span className="font-bold ltr-inline font-mono-num">{c.annee}</span>
+            <span className="font-bold ltr-inline font-mono-num">{c.annee || DOTS}</span>
           </div>
           <div className="flex justify-between gap-2">
             <span className="font-bold text-teal-900">الأقسام المسندة ({mergedClassRows.length}) :</span>

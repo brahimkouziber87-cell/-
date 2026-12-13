@@ -250,7 +250,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
     <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="space-y-0.5">
-          <div className="px-2.5 pb-1 text-[10.5px] font-bold text-slate-400 tracking-wide">
+          <div className="px-2.5 pb-1 text-[11.5px] font-bold text-slate-500 tracking-wide">
             {group.title}
           </div>
           {group.items.map((item) => {
