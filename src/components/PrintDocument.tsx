@@ -1,6 +1,6 @@
 import appIcon from '../assets/app-icon.png';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { getEventName, type BuiltCurriculum } from '../data/curricula';
+import { getEventName, type BuiltCurriculum, levelPeriodLabel, semesterLabel } from '../data/curricula';
 import type { LangMode, SemesterState, StudentRecord } from '../types';
 import {
   BIN_LABELS,
@@ -142,12 +142,12 @@ export function buildPrintPageIndex(
   const bundles: Array<{ bundle: SemesterBundle; prefix: string; tag: string; groupLabel: string }> =
     options.scope === 'all_classes' && allBundles && allBundles.length > 0
       ? allBundles.map((b) => {
-          const semTag = b.curriculum.level.semester === 1 ? 'س1' : 'س2';
+          const semTag = levelPeriodLabel(b.curriculum.level, 'short');
           return {
             bundle: b,
             prefix: b.curriculum.level.key,
             tag: `${b.curriculum.level.short} (${semTag})`,
-            groupLabel: `${b.curriculum.level.short} — ${b.curriculum.level.semester === 1 ? 'الأسدس 1' : 'الأسدس 2'}`,
+            groupLabel: `${b.curriculum.level.short} — ${levelPeriodLabel(b.curriculum.level)}`,
           };
         })
       : options.scope === 'full_year' && secondary
@@ -164,8 +164,8 @@ export function buildPrintPageIndex(
             {
               bundle: primary,
               prefix: 's',
-              tag: primary.curriculum.level.semester === 1 ? 'الأسدس 1' : 'الأسدس 2',
-              groupLabel: 'محتوى الأسدس',
+              tag: levelPeriodLabel(primary.curriculum.level),
+              groupLabel: primary.curriculum.level.annual ? 'محتوى الدفتر' : 'محتوى الأسدس',
             },
           ];
 
@@ -261,7 +261,10 @@ export function buildPrintPageIndex(
     });
 
     if (sec.rosters) {
-      st.config.classes.forEach((cls) => {
+      const periods: Array<1 | 2 | null> = bundle.curriculum.level.annual ? [1, 2] : [null];
+      periods.forEach((period) => st.config.classes.forEach((cls) => {
+        const pSuffix = period ? `-S${period}` : '';
+        const pLabel = period ? ` — ${semesterLabel(period)}` : '';
         const list = st.students.filter((stu) => stu.classId === cls.id);
         const totalRows =
           list.length > 0
@@ -274,21 +277,25 @@ export function buildPrintPageIndex(
           for (let partIdx = 0; partIdx < partCount; partIdx++) {
             const suffix = partCount > 1 ? ` — جزء ${partIdx + 1}/${partCount}` : '';
             pages.push({
-              anchorId: `print-sec-${prefix}-ST-${cls.id}${partIdx > 0 ? `-p${partIdx}` : ''}`,
+              anchorId: `print-sec-${prefix}-ST-${cls.id}${pSuffix}${partIdx > 0 ? `-p${partIdx}` : ''}`,
               title: isMultiBundle
-                ? `لائحة ${cls.nom} (${tag})${suffix}`
-                : `لائحة التلاميذ — ${cls.nom}${suffix}`,
+                ? `لائحة ${cls.nom} (${tag})${pLabel}${suffix}`
+                : `لائحة التلاميذ — ${cls.nom}${pLabel}${suffix}`,
               group: groupLabel,
             });
           }
         }
-      });
+      }));
     }
 
     if (sec.bilan) {
       pages.push({
         anchorId: `print-sec-${prefix}-bilan`,
-        title: isMultiBundle ? `حصيلة ${tag}` : 'الحصيلة الإجمالية للأسدس',
+        title: isMultiBundle
+          ? `حصيلة ${tag}`
+          : bundle.curriculum.level.annual
+            ? 'الحصيلة الإجمالية للسنة'
+            : 'الحصيلة الإجمالية للأسدس',
         group: groupLabel,
       });
     }
@@ -611,14 +618,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
   const isMultiTrack = uniqueTracks.length > 1;
   const semestersIncluded = new Set(semesterBundles.map(({ bundle }) => bundle.curriculum.level.semester));
-  const semAR =
-    semestersIncluded.size > 1
+  const allAnnual = semesterBundles.every(({ bundle }) => bundle.curriculum.level.annual);
+  const semAR = allAnnual
+    ? 'السنة الدراسية'
+    : semestersIncluded.size > 1
       ? 'الأسدس الأول والثاني'
       : semestersIncluded.has(2)
         ? 'الأسدس الثاني'
         : 'الأسدس الأول';
-  const semFR =
-    semestersIncluded.size > 1
+  const semFR = allAnnual
+    ? 'Année scolaire'
+    : semestersIncluded.size > 1
       ? 'Semestres I & II'
       : semestersIncluded.has(2)
         ? 'Semestre II'
@@ -651,7 +661,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const institutionLine = [c.lycee, c.direction].map((s) => (s || '').trim()).filter(Boolean);
 
   const renderPageHeader = (curLv: BuiltCurriculum['level'], forceSharedAll = false) => {
-    const curSemAR = curLv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
+    const curSemAR = levelPeriodLabel(curLv);
     return (
       <div className="print-running-header flex items-center justify-between gap-3 border-b-2 border-teal-900 pb-1.5 mb-2.5 text-[9.5px] text-teal-950">
         <div className="min-w-0 truncate">
@@ -1152,8 +1162,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         const curShowAct =
           curState.students.some((st) => st.grades.ACT !== undefined && st.grades.ACT !== '');
         const curRosterKeys = curShowAct ? [...curEvalIds, 'ACT'] : curEvalIds;
-        const curSemAR = curLv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
-        const curSemFR = curLv.semester === 1 ? 'Semestre I' : 'Semestre II';
+        const curSemAR = levelPeriodLabel(curLv);
+        const curSemFR = levelPeriodLabel(curLv, 'fr');
 
         return (
           <React.Fragment key={prefix}>
@@ -1813,10 +1823,19 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
             {/* 6. STUDENT ROSTERS (POPULATED OR BLANK PRINTABLE TEMPLATE — PAGINATED) */}
             {sec.rosters &&
+              (curLv.annual ? ([1, 2] as const) : ([null] as const)).flatMap((period) =>
               curCfg.classes.flatMap((cls) => {
+                // الدفتر السنوي: لائحة ومعدل لكل أسدس (المذكرة 142-08)
+                const periodEvalIds = period
+                  ? curLv.evals.filter((e) => (e.semester ?? 1) === period).map((e) => e.id)
+                  : curEvalIds;
+                const periodRosterKeys = curShowAct ? [...periodEvalIds, 'ACT'] : periodEvalIds;
+                const pSuffix = period ? `-S${period}` : '';
+                const periodAR = period ? semesterLabel(period) : curSemAR;
+                const periodFR = period ? semesterLabel(period, 'fr') : curSemFR;
                 const list = curState.students.filter((st) => st.classId === cls.id);
                 if (!list.length && !options.includeBlankRosters) return [];
-                const clsCC = list.length ? computeClassCCAverage(curState, cls.id, curEvalIds) : null;
+                const clsCC = list.length ? computeClassCCAverage(curState, cls.id, periodEvalIds) : null;
                 const blankCount = Math.max(
                   20,
                   Math.min(42, (Number(cls.g) || 0) + (Number(cls.f) || 0) || 25)
@@ -1835,17 +1854,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                 const chunks = chunkArray(rowItems, rosterPageSize);
                 return chunks.map((chunk, partIdx) => {
-                  const anchorId = `print-sec-${prefix}-ST-${cls.id}${partIdx > 0 ? `-p${partIdx}` : ''}`;
+                  const anchorId = `print-sec-${prefix}-ST-${cls.id}${pSuffix}${partIdx > 0 ? `-p${partIdx}` : ''}`;
                   const isLastChunk = partIdx === chunks.length - 1;
                   const partLabel = chunks.length > 1 ? ` (${partIdx + 1}/${chunks.length})` : '';
                   return renderSheet(
-                    `${prefix}-ST-${cls.id}-p${partIdx}`,
+                    `${prefix}-ST-${cls.id}${pSuffix}-p${partIdx}`,
                     anchorId,
                     <>
                       {renderPageHeader(curLv)}
                       <SectionBand
-                        ar={`لائحة التلاميذ ونقط المراقبة المستمرة — ${cls.nom} (${curSemAR})${partLabel}`}
-                        fr={`Liste des élèves & CC — ${cls.nom} (${curSemFR})${partLabel}`}
+                        ar={`لائحة التلاميذ ونقط المراقبة المستمرة — ${cls.nom} (${periodAR})${partLabel}`}
+                        fr={`Liste des élèves & CC — ${cls.nom} (${periodFR})${partLabel}`}
                       />
                       <table className="w-full border-collapse text-[9.5px]">
                         <thead>
@@ -1853,7 +1872,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             <th className="border border-slate-400 p-1 w-8">ر.ت</th>
                             <th className="border border-slate-400 p-1">رقم مسار</th>
                             <th className="border border-slate-400 p-1">الاسم الكامل</th>
-                            {curEvalIds.map((id) => (
+                            {periodEvalIds.map((id) => (
                               <th key={id} className="border border-slate-400 p-1 ltr-inline">
                                 {id}
                               </th>
@@ -1867,7 +1886,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           {chunk.map((row) => {
                             if (row.kind === 'student') {
                               const st = row.st;
-                              const avg = computeStudentCCAverage(st, curCfg.activitiesWeight, curEvalIds);
+                              const avg = computeStudentCCAverage(st, curCfg.activitiesWeight, periodEvalIds);
                               return (
                                 <tr key={st.id}>
                                   <td className="border border-slate-400 p-1 text-center font-mono-num">
@@ -1877,7 +1896,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     {st.massarCode}
                                   </td>
                                   <td className="border border-slate-400 p-1">{st.fullName}</td>
-                                  {curRosterKeys.map((k) => (
+                                  {periodRosterKeys.map((k) => (
                                     <td key={k} className="border border-slate-400 p-1 text-center font-mono-num">
                                       {st.grades[k] ?? ''}
                                     </td>
@@ -1896,7 +1915,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                 </td>
                                 <td className="border border-slate-400 p-1" />
                                 <td className="border border-slate-400 p-1" />
-                                {curRosterKeys.map((k) => (
+                                {periodRosterKeys.map((k) => (
                                   <td key={k} className="border border-slate-400 p-1" />
                                 ))}
                                 <td className="border border-slate-400 p-1" />
@@ -1906,7 +1925,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           })}
                           {isLastChunk && (
                             <tr className="bg-teal-50 font-bold print-exact">
-                              <td colSpan={curRosterKeys.length + 3} className="border border-slate-400 p-1 text-left">
+                              <td colSpan={periodRosterKeys.length + 3} className="border border-slate-400 p-1 text-left">
                                 المعدل العام للمراقبة المستمرة ({list.length > 0 ? `${list.length} تلميذ` : 'نموذج للتعبئة اليدوية'}) :
                               </td>
                               <td className="border border-slate-400 p-1 text-center font-mono-num">
@@ -1921,7 +1940,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     </>
                   );
                 });
-              })}
+              }))}
 
             {/* 8. END-OF-SEMESTER BILAN */}
             {sec.bilan &&

@@ -31,7 +31,7 @@ import {
   WeeklyReportPrintDocument,
   type WeeklyReportPrintPayload,
 } from './components/WeeklyReportPrintDocument';
-import { CURRICULA, getBuiltCurriculum } from './data/curricula';
+import { CURRICULA, getBuiltCurriculum, DEFAULT_LEVEL_KEY, levelPeriodLabel } from './data/curricula';
 import type { LangMode, LessonPrepSheetData, SemesterState } from './types';
 
 const AdminRecordsView = lazy(() =>
@@ -216,7 +216,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           htmlFor="level-select"
           className="block text-[11px] font-semibold text-slate-500"
         >
-          المستوى والأسدس
+          المستوى الدراسي
         </label>
         {hiddenLevelKeys.length > 0 && (
           <button
@@ -238,7 +238,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           <optgroup key={grp.code} label={grp.label}>
             {grp.levels.map((lv) => (
               <option key={lv.key} value={lv.key}>
-                {lv.short} — {lv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني'}
+                {lv.annual ? lv.short : `${lv.short} — ${levelPeriodLabel(lv)}`}
               </option>
             ))}
           </optgroup>
@@ -293,7 +293,7 @@ export default function App() {
   const [state, setState] = useState<SemesterState>(() =>
     loadSemesterState(loadActiveLevelKey())
   );
-  const levelKey = CURRICULA[state.levelKey] ? state.levelKey : '2BSE_S1';
+  const levelKey = CURRICULA[state.levelKey] ? state.levelKey : DEFAULT_LEVEL_KEY;
   const [tab, setTab] = useState<TabKey>('today');
   const [printOptions, setPrintOptionsState] = useState<PrintOptions>(() =>
     loadSavedPrintOptions(DEFAULT_PRINT_OPTIONS)
@@ -336,13 +336,14 @@ export default function App() {
   );
 
   const siblingLevelKey = useMemo(() => {
+    if (curriculum.level.annual) return null;
     const match = Object.values(CURRICULA).find(
       (lv) =>
         lv.trackCode === curriculum.level.trackCode &&
         lv.semester !== curriculum.level.semester
     );
     return match?.key || null;
-  }, [curriculum.level.trackCode, curriculum.level.semester]);
+  }, [curriculum.level.trackCode, curriculum.level.semester, curriculum.level.annual]);
 
   const secondaryBundle = useMemo<SemesterBundle | null>(() => {
     if (printOptions.scope !== 'full_year' || !siblingLevelKey) return null;

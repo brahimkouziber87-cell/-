@@ -121,7 +121,8 @@ export function computeClassSlots(
     (a, b) => a.d - b.d || a.h.localeCompare(b.h)
   );
 
-  for (let guard = 0; guard < 45 && out.length < 180; guard++) {
+  // سنة دراسية كاملة (الدفتر السنوي): حتى 52 أسبوعا تقويميا
+  for (let guard = 0; guard < 52 && out.length < 420; guard++) {
     const wk: Array<{ date: string; h: string; dur: number }> = [];
     sortedSlots.forEach((s) => {
       const d = new Date(mon);

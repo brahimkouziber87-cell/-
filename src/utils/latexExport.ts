@@ -1,4 +1,4 @@
-import type { BuiltCurriculum } from '../data/curricula';
+import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
 import type { SemesterState } from '../types';
 import {
   computeClassCCAverage,
@@ -334,9 +334,9 @@ export function buildTexTemplate(
 ): string {
   const lv = curriculum.level;
   const evalIds = lv.evals.map((e) => e.id);
-  const semAR = lv.semester === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
-  const semFR = lv.semester === 1 ? 'Semestre I' : 'Semestre II';
-  const semShort = lv.semester === 1 ? 'S1' : 'S2';
+  const semAR = levelPeriodLabel(lv);
+  const semFR = levelPeriodLabel(lv, 'fr');
+  const semShort = lv.annual ? 'Annuel' : lv.semester === 1 ? 'S1' : 'S2';
   const cols = getScheduleColumns(state);
   const bindingMode = layoutOptions.bindingMode || 'rtl_single';
   const isInkSaver = layoutOptions.colorTheme === 'ink_saver';
@@ -751,7 +751,7 @@ ${absencesRows}
 \\end{longtable}
 \\vfill\\BlocSignatures\\newpage
 
-\\BandeauSection{حصيلة ${semAR}}{Bilan du ${semFR}}
+\\BandeauSection{حصيلة ${lv.annual ? 'السنة الدراسية' : semAR}}{Bilan ${lv.annual ? 'de l\'année' : `du ${semFR}`}}
 \\begin{longtable}{|>{\\raggedleft\\arraybackslash}p{\\dimexpr\\textwidth-10cm-8\\tabcolsep-2.5pt\\relax}|>{\\centering\\arraybackslash}p{2.5cm}|>{\\centering\\arraybackslash}p{3.75cm}|>{\\centering\\arraybackslash}p{3.75cm}|}\\hline
 \\rowcolor{navy}\\textcolor{white}{\\scriptsize الدرس} & \\textcolor{white}{\\scriptsize الغلاف الرسمي} & \\textcolor{white}{\\LR{\\scriptsize\\ClasseA}} & \\textcolor{white}{\\LR{\\scriptsize\\ClasseB}} \\\\* \\hline
 ${curriculum.chapters.map((ch) => `\\rowcolor{white}${texifyMath(ch.ar)} & ${ch.h} & \\CC{B:${ch.id}:A} & \\CC{B:${ch.id}:B} \\\\* \\hline`).join('\n')}

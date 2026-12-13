@@ -1,4 +1,12 @@
-import { CURRICULA } from '../data/curricula';
+import {
+  ANNUAL_SOURCES,
+  CURRICULA,
+  DEFAULT_LEVEL_KEY,
+  SEMESTER_CURRICULA,
+  SEMESTER_TO_ANNUAL,
+  resolveLevelKey,
+} from '../data/curricula';
+import { mergeSemesterStates } from './annualMigration';
 import type { AppConfig, HolidayItem, SemesterState, StudentRecord } from '../types';
 import {
   detectDaySessionsForState,
@@ -34,9 +42,57 @@ export const DEFAULT_HOLIDAYS_S2: HolidayItem[] = [
   { from: '2027-05-02', to: '2027-05-09', label: 'العطلة البينية الرابعة (تقديري)' },
 ];
 
+/** فترة الانتقال بين الأسدسين في الدفتر السنوي (الامتحانات الموحدة وتسليم النقط) — قابلة للتعديل */
+export const DEFAULT_HOLIDAYS_BETWEEN: HolidayItem[] = [
+  { from: '2027-01-18', to: '2027-01-31', label: 'نهاية الأسدس الأول: الامتحانات وتسليم النقط (تقديري، يبدأ الأسدس الثاني 2027-02-01)' },
+];
+
+function readStoredLevel(key: string): SemesterState | null {
+  try {
+    let raw = localStorage.getItem(STORAGE_PREFIX + key);
+    const legacy = (CURRICULA[key] || SEMESTER_CURRICULA[key])?.legacyKey;
+    if (!raw && legacy) raw = localStorage.getItem(legacy);
+    if (!raw) return null;
+    return hydratePaperPages(normalizeState(JSON.parse(raw), key), key);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * يبني الدفتر السنوي من معطيات الأسدسين المحفوظة بالنظام القديم (دون حذفها) ويحفظه.
+ * يعيد null إن لم توجد معطيات قديمة لهذا المستوى.
+ */
+export function migrateSemestersToAnnual(annualKey: string): SemesterState | null {
+  const src = ANNUAL_SOURCES[annualKey];
+  if (!src) return null;
+  const merged = mergeSemesterStates(annualKey, readStoredLevel(src.s1), readStoredLevel(src.s2), {
+    s1Chapters: SEMESTER_CURRICULA[src.s1]?.chapters ?? [],
+    s2Chapters: SEMESTER_CURRICULA[src.s2]?.chapters ?? [],
+  });
+  if (!merged) return null;
+  const st = normalizeState(merged, annualKey);
+  saveSemesterState(st);
+  return st;
+}
+
+function hasStoredSemesterData(annualKey: string): boolean {
+  const src = ANNUAL_SOURCES[annualKey];
+  if (!src) return false;
+  try {
+    return [src.s1, src.s2].some((k) => {
+      if (localStorage.getItem(STORAGE_PREFIX + k)) return true;
+      const legacy = SEMESTER_CURRICULA[k]?.legacyKey;
+      return Boolean(legacy && localStorage.getItem(legacy));
+    });
+  } catch {
+    return false;
+  }
+}
+
 export function createDefaultState(levelKey: string): SemesterState {
-  const cur = CURRICULA[levelKey] || CURRICULA['2BSE_S1'];
-  const isS2 = cur.semester === 2;
+  const cur = CURRICULA[levelKey] || SEMESTER_CURRICULA[levelKey] || CURRICULA[DEFAULT_LEVEL_KEY];
+  const isS2 = !cur.annual && cur.semester === 2;
 
   const baseConfig: AppConfig = {
     prof: '',
@@ -64,9 +120,11 @@ export function createDefaultState(levelKey: string): SemesterState {
       f: '',
       slots: getDefaultSlots(cur.weeklyHours, idx),
     })),
-    holidays: isS2
-      ? DEFAULT_HOLIDAYS_S2.map((h) => ({ ...h }))
-      : DEFAULT_HOLIDAYS_S1.map((h) => ({ ...h })),
+    holidays: cur.annual
+      ? [...DEFAULT_HOLIDAYS_S1, ...DEFAULT_HOLIDAYS_BETWEEN, ...DEFAULT_HOLIDAYS_S2].map((h) => ({ ...h }))
+      : isS2
+        ? DEFAULT_HOLIDAYS_S2.map((h) => ({ ...h }))
+        : DEFAULT_HOLIDAYS_S1.map((h) => ({ ...h })),
   };
 
   return {
@@ -160,6 +218,17 @@ const SHARED_PROFILE_FIELDS: Array<keyof AppConfig> = [
 ];
 
 export function loadSemesterState(levelKey: string): SemesterState {
+  // الدفتر السنوي: أول فتح يرحّل معطيات الأسدسين القديمة إن وجدت
+  if (ANNUAL_SOURCES[levelKey]) {
+    try {
+      if (!localStorage.getItem(STORAGE_PREFIX + levelKey) && hasStoredSemesterData(levelKey)) {
+        const migrated = migrateSemestersToAnnual(levelKey);
+        if (migrated) return migrated;
+      }
+    } catch {
+      // ignore
+    }
+  }
   try {
     const saved = localStorage.getItem(STORAGE_PREFIX + levelKey);
     if (saved) {
@@ -181,10 +250,11 @@ export function loadSemesterState(levelKey: string): SemesterState {
   // and reuse classes ONLY from another semester of the exact same track.
   const fresh = createDefaultState(levelKey);
   const targetTrack = CURRICULA[levelKey]?.trackCode;
+  const lookup = (k: string) => CURRICULA[k] || SEMESTER_CURRICULA[k];
   try {
     let copiedProfile = false;
     let copiedSameTrackClasses = false;
-    for (const k of Object.keys(CURRICULA)) {
+    for (const k of [...Object.keys(CURRICULA), ...Object.keys(SEMESTER_CURRICULA)]) {
       if (k === levelKey) continue;
       const otherRaw = localStorage.getItem(STORAGE_PREFIX + k);
       if (!otherRaw) continue;
@@ -204,7 +274,7 @@ export function loadSemesterState(levelKey: string): SemesterState {
       if (
         !copiedSameTrackClasses &&
         targetTrack &&
-        CURRICULA[k]?.trackCode === targetTrack &&
+        lookup(k)?.trackCode === targetTrack &&
         Array.isArray(other.config.classes) &&
         other.config.classes.length > 0
       ) {
@@ -242,12 +312,23 @@ export function loadHiddenLevelKeys(): string[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
+    const strs = parsed.filter((k): k is string => typeof k === 'string');
+    const hiddenSet = new Set(strs);
+    // مستوى سنوي مخفي إن أُخفي هو نفسه، أو أُخفي أسدساه معا في النظام القديم
     const valid = Array.from(
-      new Set(parsed.filter((k): k is string => typeof k === 'string' && Boolean(CURRICULA[k])))
+      new Set(
+        strs
+          .map((k) => resolveLevelKey(k))
+          .filter((k): k is string => Boolean(k))
+          .filter((k) => {
+            const src = ANNUAL_SOURCES[k];
+            return !src || hiddenSet.has(k) || (hiddenSet.has(src.s1) && hiddenSet.has(src.s2));
+          })
+      )
     );
     const allKeys = Object.keys(CURRICULA);
     if (valid.length >= allKeys.length) {
-      return valid.filter((k) => k !== (allKeys[0] || '2BSE_S1'));
+      return valid.filter((k) => k !== (allKeys[0] || DEFAULT_LEVEL_KEY));
     }
     return valid;
   } catch {
@@ -263,7 +344,7 @@ export function saveHiddenLevelKeys(keys: string[]): string[] {
   // Guarantee at least 1 level stays visible
   const safeHidden =
     uniqueValid.length >= allKeys.length
-      ? uniqueValid.filter((k) => k !== (allKeys[0] || '2BSE_S1'))
+      ? uniqueValid.filter((k) => k !== (allKeys[0] || DEFAULT_LEVEL_KEY))
       : uniqueValid;
   try {
     localStorage.setItem(HIDDEN_LEVELS_KEY, JSON.stringify(safeHidden));
@@ -282,6 +363,7 @@ export function restoreHiddenLevelKeys(keysToRestore: string[]): string[] {
 export function hasSavedLevelData(levelKey: string): boolean {
   try {
     if (localStorage.getItem(STORAGE_PREFIX + levelKey)) return true;
+    if (hasStoredSemesterData(levelKey)) return true;
     const cur = CURRICULA[levelKey];
     if (cur?.legacyKey && localStorage.getItem(cur.legacyKey)) return true;
   } catch {
@@ -293,7 +375,7 @@ export function hasSavedLevelData(levelKey: string): boolean {
 export function loadActiveLevelKey(): string {
   const hidden = new Set(loadHiddenLevelKeys());
   try {
-    const k = localStorage.getItem(ACTIVE_LEVEL_KEY);
+    const k = resolveLevelKey(localStorage.getItem(ACTIVE_LEVEL_KEY));
     if (k && CURRICULA[k] && !hidden.has(k)) return k;
   } catch {
     // ignore
@@ -303,7 +385,7 @@ export function loadActiveLevelKey(): string {
   );
   if (visibleSaved) return visibleSaved;
   const firstVisible = Object.keys(CURRICULA).find((k) => !hidden.has(k));
-  return firstVisible || '2BSE_S1';
+  return firstVisible || DEFAULT_LEVEL_KEY;
 }
 
 export function saveActiveLevelKey(key: string): void {
@@ -370,8 +452,7 @@ export function getSavedLevelKeys(alwaysIncludeKey?: string): string[] {
   for (const key of Object.keys(CURRICULA)) {
     if (hidden.has(key) && key !== alwaysIncludeKey) continue;
     try {
-      const raw = localStorage.getItem(STORAGE_PREFIX + key);
-      if (raw) found.push(key);
+      if (hasSavedLevelData(key)) found.push(key);
     } catch {
       // ignore
     }
@@ -415,6 +496,16 @@ export function deleteLevelFromWorkspace(
       const legacyKey = CURRICULA[key]?.legacyKey;
       if (legacyKey) {
         localStorage.removeItem(legacyKey);
+      }
+      // معطيات الأسدسين القديمة لهذا المستوى (وإلا أُعيد بناء الدفتر منها عند الفتح)؛ محفوظة في نقطة الأمان
+      const src = ANNUAL_SOURCES[key];
+      if (src) {
+        [src.s1, src.s2].forEach((k) => {
+          if (localStorage.getItem(STORAGE_PREFIX + k) !== null) deletedCount++;
+          localStorage.removeItem(STORAGE_PREFIX + k);
+          const lk = SEMESTER_CURRICULA[k]?.legacyKey;
+          if (lk) localStorage.removeItem(lk);
+        });
       }
     } catch {
       // ignore
@@ -480,7 +571,7 @@ export function detectAllSavedLevelsDaySessions(
       trackChosen.set(cur.trackCode, k);
     } else if (k === activeState.levelKey) {
       trackChosen.set(cur.trackCode, k);
-    } else if (prev !== activeState.levelKey && cur.semester === preferredSem) {
+    } else if (prev !== activeState.levelKey && !cur.annual && cur.semester === preferredSem) {
       trackChosen.set(cur.trackCode, k);
     }
   });
@@ -670,7 +761,7 @@ export function syncClassStudentsToLevel(
  */
 export function exportAllLevelsArchive(includePapers = true): string {
   const archive: Record<string, SemesterState> = {};
-  for (const key of Object.keys(CURRICULA)) {
+  for (const key of [...Object.keys(CURRICULA), ...Object.keys(SEMESTER_CURRICULA)]) {
     try {
       const raw = localStorage.getItem(STORAGE_PREFIX + key);
       if (raw) {
@@ -746,14 +837,7 @@ export function restoreSafetySnapshot(currentLevelKey: string): SemesterState | 
     const levels = parsedArchive?.levels;
     if (!levels || typeof levels !== 'object') return null;
 
-    const restoredKeys: string[] = [];
-    Object.entries(levels).forEach(([k, val]) => {
-      const mapped = mapLegacyLevelCode(k) || k;
-      if (CURRICULA[mapped]) {
-        saveSemesterState(normalizeState(val, mapped));
-        restoredKeys.push(mapped);
-      }
-    });
+    const restoredKeys = storeImportedLevels(levels as Record<string, unknown>).saved;
 
     if (restoredKeys.length > 0) {
       restoreHiddenLevelKeys(restoredKeys);
@@ -771,9 +855,48 @@ export function restoreSafetySnapshot(currentLevelKey: string): SemesterState | 
   }
 }
 
+/**
+ * يحفظ مستويات مستوردة (نسخة احتياطية أو نقطة أمان). مستويات النظام القديم (أسدس) تُحفظ في مفاتيحها
+ * ثم يُعاد بناء دفترها السنوي، إلا إذا تضمّن الاستيراد الدفتر السنوي نفسه. يعيد مفاتيح الدفاتر المحدَّثة.
+ */
+export function storeImportedLevels(levels: Record<string, unknown>): { saved: string[]; failed: number } {
+  const saved = new Set<string>();
+  let failed = 0;
+  const rebuild = new Set<string>();
+  const entries = Object.entries(levels).map(([k, v]) => [mapLegacyLevelCode(k) || k, v] as const);
+  const annualIncluded = new Set(entries.map(([k]) => k).filter((k) => CURRICULA[k]));
+  entries.forEach(([k, val]) => {
+    if (CURRICULA[k]) {
+      if (saveSemesterState(normalizeState(val, k))) saved.add(k);
+      else failed++;
+    } else if (SEMESTER_CURRICULA[k]) {
+      try {
+        const st = normalizeState(val, k);
+        localStorage.setItem(STORAGE_PREFIX + k, JSON.stringify(stripPaperPages(st, k)));
+        const annual = SEMESTER_TO_ANNUAL[k];
+        if (annual && !annualIncluded.has(annual)) rebuild.add(annual);
+        else if (annual) saved.add(annual);
+      } catch {
+        failed++;
+      }
+    }
+  });
+  rebuild.forEach((annual) => {
+    try {
+      localStorage.removeItem(STORAGE_PREFIX + annual);
+    } catch {
+      // ignore
+    }
+    if (migrateSemestersToAnnual(annual)) saved.add(annual);
+    else failed++;
+  });
+  return { saved: Array.from(saved), failed };
+}
+
 export function mapLegacyLevelCode(code?: string): string | null {
   if (!code) return null;
   if (CURRICULA[code]) return code;
+  if (SEMESTER_CURRICULA[code]) return code;
   const legacyMap: Record<string, string> = {
     '2BSE': '2BSE_S1',
     '1BSE': '1BSE_S1',
