@@ -236,7 +236,11 @@ function paginateChapterForA4(
         : options.fontScale === 'xl'
           ? 0.72
           : 1;
-  const pageCapacity = Math.max(11, densityBase * orientMult * fontScaleMult);
+  // خطوط القاهرة ونوتو نسخ وIBM Plex أطول سطرا من أميري (الخط الافتراضي)؛ بالخطين الكبيرين تتسع الصفحة لصفوف أقل قليلا
+  const tallFont = (options.fontFamily ?? 'amiri') !== 'amiri';
+  const largeScale = options.fontScale === 'lg' || options.fontScale === 'xl';
+  const fontFamilyMult = tallFont && largeScale ? 0.94 : 1;
+  const pageCapacity = Math.max(11, densityBase * orientMult * fontScaleMult * fontFamilyMult);
   const capCount = (langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities).length;
   const firstPageOverhead = capCount > 0 ? Math.min(4.2, 1.4 + capCount * 0.55) : 0.4;
   // خانة التوقيعات بارتفاع 112px (توقيع الأستاذ والمفتش والإدارة مع الخاتم)
@@ -875,7 +879,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const PageHeader = () => renderPageHeader(lv, true);
 
   const SectionBand = ({ ar, fr }: { ar: string; fr: string }) => (
-    <div className="bg-teal-900 text-white px-3 py-1.5 rounded border-b-2 border-amber-500 flex items-center justify-between mb-2 font-bold text-xs print-exact avoid-break">
+    <div className="print-head-font bg-teal-900 text-white px-3 py-1.5 rounded border-b-2 border-amber-500 flex items-center justify-between mb-2 font-bold text-[length:calc(var(--print-base-size)*0.955)] print-exact avoid-break">
       <span>{ar}</span>
       <span className="ltr-inline text-[length:calc(var(--print-base-size)*1)] font-normal">{fr}</span>
     </div>
@@ -1085,14 +1089,15 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           'cover',
           'print-sec-cover',
           <div className="print-cover-frame border-4 border-double border-teal-900 p-6 min-h-[250mm] flex flex-col justify-between text-center">
-        <div className="flex items-start justify-between text-[length:calc(var(--print-base-size)*0.955)] leading-relaxed gap-2">
+        {/* رأس إداري متوازن: العربية يمينا، الشعار في الوسط، الفرنسية يسارا */}
+        <div className="flex items-start justify-between text-[length:calc(var(--print-base-size)*1)] leading-relaxed gap-3">
           <div className="text-right">
-            <div className="font-bold text-slate-900">المملكة المغربية</div>
-            <div className="font-semibold">
+            <div className="font-bold text-teal-950">المملكة المغربية</div>
+            <div className="font-semibold text-slate-900">
               وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل
             </div>
-            <div>الأكاديمية الجهوية: {c.academie || DOTS}</div>
-            <div>{c.direction || 'المديرية الإقليمية: ' + DOTS}</div>
+            <div className="text-slate-700">الأكاديمية الجهوية: {c.academie || DOTS}</div>
+            <div className="text-slate-700">{c.direction || 'المديرية الإقليمية: ' + DOTS}</div>
           </div>
           {logoSrc && (
             <img
@@ -1103,86 +1108,88 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             />
           )}
           <div className="text-left ltr-inline">
-            <div className="font-bold text-slate-900">Royaume du Maroc</div>
-            <div className="font-semibold">Ministère de l&apos;Éducation Nationale,</div>
-            <div>du Préscolaire, de la Formation Professionnelle et de la Qualification</div>
-            <div>{c.directionFR}</div>
+            <div className="font-bold text-teal-950">Royaume du Maroc</div>
+            <div className="font-semibold text-slate-900">Ministère de l&apos;Éducation Nationale,</div>
+            <div className="text-slate-700">du Préscolaire, de la Formation Professionnelle et de la Qualification</div>
+            <div className="text-slate-700">{c.directionFR}</div>
           </div>
         </div>
 
-        <div className="my-5">
-          <div className="inline-block border-2 border-teal-900 bg-teal-50/70 rounded-xl px-8 py-3 mb-7 print-exact">
-            <div className="text-lg font-bold text-teal-950">
+        <div className="my-4">
+          <div className="inline-block border-2 border-teal-900 bg-teal-50/70 rounded-xl px-8 py-3 mb-8 print-exact">
+            <div className="print-head-font text-lg font-bold text-teal-950">
               {c.lycee || 'المؤسسة: ' + DOTS}
             </div>
-            {c.lyceeFR && <div className="text-sm text-sky-900 ltr-inline">{c.lyceeFR}</div>}
+            {c.lyceeFR && <div className="text-sm text-slate-600 ltr-inline">{c.lyceeFR}</div>}
           </div>
 
-          <h1 className="text-5xl font-bold text-teal-950 font-editorial mb-2">
-            دفتر النصوص
-          </h1>
-          <div className="text-xl font-bold text-amber-600 ltr-inline mb-4">
+          {/* العنوان بخط أميري، وتحته خط ذهبي قصير هو لون الإبراز الوحيد في الغلاف */}
+          <h1 className="print-title-font text-6xl font-bold text-teal-950 leading-tight">دفتر النصوص</h1>
+          <div className="w-28 mx-auto border-b-[3px] border-amber-500 my-3" />
+          <div className="text-base tracking-[0.2em] text-slate-600 ltr-inline mb-6">
             CAHIER DE TEXTES — {isMultiTrack ? 'TOUTES LES CLASSES' : semFR.toUpperCase()}
           </div>
-          <div className="w-2/3 mx-auto border-b-2 border-sky-700 mb-4" />
-          <div className="text-2xl font-bold text-slate-900 mb-1">
-            مادة الرياضيات | Mathématiques (السلك الثانوي التأهيلي)
-          </div>
+
+          {/* المادة والمستوى في أسطر منفصلة: العربية ثم الفرنسية بالرمادي */}
+          <div className="print-head-font text-2xl font-bold text-slate-900">مادة الرياضيات</div>
+          <div className="text-base text-slate-600 ltr-inline mb-2">Mathématiques</div>
+          <div className="text-base text-slate-800">السلك الثانوي التأهيلي</div>
           {isMultiTrack ? (
             <>
-              <div className="text-base text-slate-800">
-                الدفتر الشامل لجميع المستويات والأقسام المسندة
-              </div>
-              <div className="text-sm text-teal-800 font-bold mt-1 ltr-inline">
+              <div className="text-base text-slate-800">الدفتر الشامل لجميع المستويات والأقسام المسندة</div>
+              <div className="text-sm text-teal-900 font-bold mt-1 ltr-inline">
                 {uniqueTracks.map((t) => t.short).join('  ·  ')} ({semAR})
               </div>
             </>
           ) : (
             <>
               <div className="text-base text-slate-800">{lv.cover}</div>
-              <div className="text-sm text-teal-800 font-bold mt-1">
+              <div className="text-sm text-teal-900 font-bold mt-1">
                 {lv.name} · {semAR}
               </div>
             </>
           )}
         </div>
 
-        <div className="w-5/6 mx-auto border-2 border-amber-500 rounded-xl p-5 text-sm space-y-2.5">
-          <div className="flex justify-between gap-2">
-            <span className="font-bold text-teal-900">الأستاذ(ة) :</span>
-            <span className="font-bold">
-              {c.prof || DOTS}
-              {c.profFR && <span className="ltr-inline"> ({c.profFR})</span>}
-            </span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="font-bold text-teal-900">الموسم الدراسي :</span>
-            <span className="font-bold ltr-inline font-mono-num">{c.annee || DOTS}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="font-bold text-teal-900">الأقسام المسندة ({mergedClassRows.length}) :</span>
-            <span className="font-bold text-sky-900 ltr-inline">
-              {mergedClassRows.map((row) => row.cls.nom).join('  —  ')}
-            </span>
-          </div>
-          {!isMultiTrack && lv.coefficient !== undefined && (
-            <div className="flex justify-between gap-2 pt-2 border-t border-amber-200 text-xs text-slate-700">
-              <span className="font-bold text-teal-900">الضوابط التربوية الرسمية :</span>
-              <span className="tabular-nums">
-                المعامل {lv.coefficient} · {lv.weeklyHours} س/أسبوع · {lv.dsCount ?? 3} فروض محروسة ({lv.dsDurationHours ?? 2}س) ·{' '}
-                100% فروض محروسة (معدل حسابي)
-              </span>
-            </div>
-          )}
-          {isMultiTrack && (
-            <div className="flex justify-between gap-2 pt-2 border-t border-amber-200 text-xs text-slate-700">
-              <span className="font-bold text-teal-900">نطاق الدفتر :</span>
-              <span className="tabular-nums">
-                {uniqueTracks.length} مستويات · {mergedClassRows.length} أقسام · {semesterBundles.length} برامج دراسية ({semAR})
-              </span>
-            </div>
-          )}
-        </div>
+        {/* معطيات الأستاذ: جدول من عمودين (التسمية ثم القيمة) */}
+        <table dir="rtl" className="print-cover-info w-5/6 mx-auto border-collapse">
+          <tbody>
+            <tr>
+              <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">الأستاذ(ة)</th>
+              <td className="border border-teal-900 px-3 py-2 text-right align-middle font-bold">
+                {c.prof || DOTS}
+                {c.profFR && <span className="ltr-inline font-normal text-slate-600"> ({c.profFR})</span>}
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">الموسم الدراسي</th>
+              <td className="border border-teal-900 px-3 py-2 text-right align-middle font-bold ltr-inline font-mono-num">{c.annee || DOTS}</td>
+            </tr>
+            <tr>
+              <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">الأقسام المسندة ({mergedClassRows.length})</th>
+              <td className="border border-teal-900 px-3 py-2 text-right align-middle font-bold ltr-inline">
+                {mergedClassRows.map((row) => row.cls.nom).join('  —  ')}
+              </td>
+            </tr>
+            {!isMultiTrack && lv.coefficient !== undefined && (
+              <tr>
+                <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">الضوابط التربوية الرسمية</th>
+                <td className="border border-teal-900 px-3 py-2 text-right align-middle tabular-nums">
+                  المعامل {lv.coefficient} · {lv.weeklyHours} س/أسبوع · {lv.dsCount ?? 3} فروض محروسة ({lv.dsDurationHours ?? 2}س) ·{' '}
+                  100% فروض محروسة (معدل حسابي)
+                </td>
+              </tr>
+            )}
+            {isMultiTrack && (
+              <tr>
+                <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">نطاق الدفتر</th>
+                <td className="border border-teal-900 px-3 py-2 text-right align-middle tabular-nums">
+                  {uniqueTracks.length} مستويات · {mergedClassRows.length} أقسام · {semesterBundles.length} برامج دراسية ({semAR})
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
 
         <div className="mt-5 text-[length:calc(var(--print-base-size)*0.955)] text-slate-700 bg-teal-50/70 border border-teal-900/30 rounded p-3 text-right print-exact">
           <strong>مرجعية تنظيمية (المذكرة 142-08 والتوجيهات التربوية لمادة الرياضيات):</strong> يُعد دفتر النصوص وثيقة رسمية للقيادة البيداغوجية والتتبع الإداري، يوثق الإنجاز الفعلي لفقرات البرنامج، التمارين التطبيقية، الفروض المنزلية والمحروسة وتحليل نتائجها، ويُعرض عند كل مراقبة على الإدارة التربوية وهيئة التأطير والمراقبة التربوية.
@@ -1372,7 +1379,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     <td
                       key={colIdx}
                       className={`border border-slate-400 p-1 text-center ltr-inline font-semibold ${
-                        labels.length > 0 ? 'bg-sky-50/60 text-teal-950 print-exact' : ''
+                        labels.length > 0 ? 'bg-teal-50/70 text-teal-950 print-exact' : ''
                       }`}
                     >
                       {labels.join(' / ')}
@@ -1410,21 +1417,21 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 `${prefix}-divider`,
                 `print-sec-${prefix}-divider`,
                 <div className="print-divider-frame border-4 border-double border-teal-900 min-h-[250mm] p-8 flex flex-col items-center justify-center text-center gap-6">
-                  <div className="text-xs font-bold tracking-wider text-amber-600 uppercase ltr-inline">
+                  <div className="text-xs font-bold tracking-wider text-slate-600 uppercase ltr-inline">
                     {curLv.short} · {curSemFR}
                   </div>
-                  <div className="w-24 border-b-2 border-teal-900" />
-                  <h2 className="text-4xl font-bold font-editorial text-teal-950 leading-snug">
+                  <div className="w-24 border-b-[3px] border-amber-500" />
+                  <h2 className="print-title-font text-4xl font-bold text-teal-950 leading-snug">
                     {curLv.cover}
                   </h2>
                   <div className="text-xl font-bold text-slate-800">{curSemAR}</div>
-                  <div className="text-sm text-sky-900 ltr-inline font-semibold">
+                  <div className="text-sm text-slate-600 ltr-inline font-semibold">
                     {curLv.coverFR} — {curSemFR}
                   </div>
                   <div className="mt-4 w-4/5 border-2 border-teal-900/40 bg-teal-50/70 rounded-xl p-4 text-xs space-y-2 print-exact">
                     <div>
                       <strong className="text-teal-950">الأقسام المعنية: </strong>
-                      <span className="ltr-inline font-bold text-sky-900">
+                      <span className="ltr-inline font-bold text-teal-950">
                         {curCfg.classes.map((k) => k.nom).join('  —  ')}
                       </span>
                     </div>
@@ -1899,7 +1906,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                       <div className="flex items-center justify-between gap-2">
                                         {langMode !== 'biof' && <MathText text={row.ar} />}
                                         {langMode === 'bilingual' && (
-                                          <span className="ltr-inline text-[length:calc(var(--print-base-size)*0.818)] font-normal text-sky-900">
+                                          <span className="ltr-inline text-[length:calc(var(--print-base-size)*0.818)] font-normal text-slate-600">
                                             <MathText text={row.fr} />
                                           </span>
                                         )}
