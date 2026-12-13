@@ -47,6 +47,14 @@ export const DEFAULT_HOLIDAYS_BETWEEN: HolidayItem[] = [
   { from: '2027-01-18', to: '2027-01-31', label: 'نهاية الأسدس الأول: الامتحانات وتسليم النقط (تقديري، يبدأ الأسدس الثاني 2027-02-01)' },
 ];
 
+/**
+ * مستويات أسدسها الأول 17 أسبوعا (العلوم الرياضية: 4 فروض محروسة في الأسدس، المذكرة 142-08):
+ * فترة انتقال أقصر حتى يبقى الأسبوع 17 قبلها ويبدأ الأسدس الثاني في 2027-02-01.
+ */
+export const DEFAULT_HOLIDAYS_BETWEEN_LONG_S1: HolidayItem[] = [
+  { from: '2027-01-25', to: '2027-01-31', label: 'نهاية الأسدس الأول: الامتحانات وتسليم النقط (تقديري، يبدأ الأسدس الثاني 2027-02-01)' },
+];
+
 function readStoredLevel(key: string): SemesterState | null {
   try {
     let raw = localStorage.getItem(STORAGE_PREFIX + key);
@@ -120,7 +128,11 @@ export function createDefaultState(levelKey: string): SemesterState {
       slots: getDefaultSlots(cur.weeklyHours, idx),
     })),
     // السنة الدراسية كاملة: عطل الأسدس الأول، فترة الانتقال، ثم عطل الأسدس الثاني
-    holidays: [...DEFAULT_HOLIDAYS_S1, ...DEFAULT_HOLIDAYS_BETWEEN, ...DEFAULT_HOLIDAYS_S2].map((h) => ({ ...h })),
+    holidays: [
+      ...DEFAULT_HOLIDAYS_S1,
+      ...((cur.s2StartWeek ?? 0) > 17 ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1 : DEFAULT_HOLIDAYS_BETWEEN),
+      ...DEFAULT_HOLIDAYS_S2,
+    ].map((h) => ({ ...h })),
   };
 
   return {
