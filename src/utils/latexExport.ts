@@ -1127,7 +1127,7 @@ export function buildTexCoverAndToc(
 \\vspace*{0.6cm}
 \\begin{center}
   ${logoBlock}
-  {\\arheadfont\\large\\bfseries المملكة المغربية — وزارة التربية الوطنية والتعليم الأولي والرياضة}\\\\[1.5mm]
+  {\\arheadfont\\large\\bfseries المملكة المغربية — وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل}\\\\[1.5mm]
   {\\normalsize \\AcademieAR\\ — \\DirectionAR}\\\\[3.5mm]
   \\begin{tcolorbox}[enhanced, width=0.88\\textwidth, colback=softbg, colframe=navy, boxrule=1.2pt, arc=3mm, halign=center, borderline south={2pt}{0pt}{gold}]
     {\\arheadfont\\large\\bfseries\\textcolor{navy}{\\LyceeAR}}\\\\[1.5mm]
