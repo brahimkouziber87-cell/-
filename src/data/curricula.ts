@@ -81,16 +81,7 @@ export function applyLastDsRule(lv: LevelCurriculum): LevelCurriculum {
   }
   weeks.push([[ds.c, ch]]);
 
-  const chapters = lv.chapters.map((c) => {
-    const idx = weeks
-      .map((w, i) => (w.some(([k, h]) => k === c.id && h > 0) ? i + 1 : 0))
-      .filter(Boolean);
-    if (!idx.length) return c;
-    const a = idx[0];
-    const b = idx[idx.length - 1];
-    return { ...c, w: a === b ? String(a) : `${a} – ${b}` };
-  });
-  return { ...lv, weeks, chapters };
+  return { ...lv, weeks, chapters: recomputeChapterWeeks(lv, weeks) };
 }
 
 /** يعيد حساب أسابيع الدروس (حقل w) من التوزيع الأسبوعي. */
@@ -106,104 +97,10 @@ function recomputeChapterWeeks(lv: LevelCurriculum, weeks: WeekEntry[][]): Level
   });
 }
 
-/**
- * الفرض المحروس لا يُجرى قبل انتهاء آخر درس يغطيه (حقل after):
- * إذا وقع الفرض قبل نهاية ذلك الدرس، يُنقل إلى ما بعد آخر ساعة منه، ويُنقل تصحيحه إلى بداية الأسبوع الموالي.
- * تُعاد تعبئة الأسابيع بالترتيب نفسه دون تجاوز الغلاف الأسبوعي، ولا تُجزأ مدة فرض أو تصحيح على أسبوعين
- * (تتقدم ساعات الدرس الموالي لملء الفراغ). مدد الدروس ومجموع الساعات لا تتغير.
- */
-export function alignDsAfterChapters(lv: LevelCurriculum): LevelCurriculum {
-  const W = lv.weeklyHours;
-  const stream: WeekEntry[] = lv.weeks.flat().map(([k, h]) => [k, h] as WeekEntry);
-  const lastIdxOf = (key: string) => {
-    for (let i = stream.length - 1; i >= 0; i--) if (stream[i][0] === key) return i;
-    return -1;
-  };
-  let moved = false;
-  const dsList = lv.evals.filter((e) => e.type === 'DS');
-  // الفرض الأخير تتكفل به قاعدة الأسبوع الأخير (applyLastDsRule)
-  dsList
-    .slice(0, -1)
-    .forEach((e) => {
-      const gi = stream.findIndex(([k]) => k === e.g);
-      const endCh = lastIdxOf(e.after);
-      if (gi < 0 || endCh < 0 || gi > endCh) return;
-      const gEntry = stream[gi];
-      stream.splice(gi, 1);
-      const ci = stream.findIndex(([k]) => k === e.c);
-      const cEntry = ci >= 0 ? stream.splice(ci, 1)[0] : null;
-      const at = lastIdxOf(e.after) + 1;
-      stream.splice(at, 0, gEntry, ...(cEntry ? [cEntry] : []));
-      moved = true;
-    });
-  if (!moved) return lv;
-
-  // إعادة التعبئة: الأحداث (فروض، تصحيحات) لا تُجزأ؛ التصحيح يبدأ أسبوعا لاحقا لأسبوع الإعطاء
-  const givenOf: Record<string, string> = {};
-  lv.evals.forEach((e) => (givenOf[e.c] = e.g));
-  const weekOfKey: Record<string, number> = {};
-  const weeks: WeekEntry[][] = [[]];
-  let cap = W;
-  const queue = stream.map(([k, h]) => [k, h] as WeekEntry);
-  const push = (k: string, h: number) => {
-    const wk = weeks[weeks.length - 1];
-    const tail = wk[wk.length - 1];
-    if (tail && tail[0] === k && k.startsWith('L')) tail[1] += h;
-    else wk.push([k, h]);
-    weekOfKey[k] = weeks.length - 1;
-    cap -= h;
-  };
-  const newWeek = () => {
-    weeks.push([]);
-    cap = W;
-  };
-  while (queue.length) {
-    if (cap <= 0) newWeek();
-    const head = queue[0];
-    const [k, h] = head;
-    if (k.startsWith('L')) {
-      const take = Math.min(cap, h);
-      push(k, take);
-      head[1] -= take;
-      if (head[1] <= 0) queue.shift();
-      continue;
-    }
-    const g = givenOf[k];
-    const mustWait = g !== undefined && weekOfKey[g] === weeks.length - 1;
-    if (h <= cap && !mustWait) {
-      push(k, h);
-      queue.shift();
-      continue;
-    }
-    // لا مكان للحدث في هذا الأسبوع: تتقدم ساعات أول درس موالٍ لملء الفراغ
-    const nextL = queue.findIndex(([kk, hh]) => kk.startsWith('L') && hh > 0);
-    if (nextL > 0 && cap > 0) {
-      const take = Math.min(cap, queue[nextL][1]);
-      push(queue[nextL][0], take);
-      queue[nextL][1] -= take;
-      if (queue[nextL][1] <= 0) queue.splice(nextL, 1);
-      continue;
-    }
-    newWeek();
-  }
-  // دمج ساعات الدرس نفسه داخل الأسبوع (مثلا L2:1 DM2g:0 L2:4 ← L2:5 DM2g:0)
-  const merged = weeks.map((wk) => {
-    const out: WeekEntry[] = [];
-    wk.forEach(([k, h]) => {
-      const same = k.startsWith('L') ? out.find(([kk]) => kk === k) : undefined;
-      if (same) same[1] += h;
-      else out.push([k, h]);
-    });
-    return out;
-  });
-  return { ...lv, weeks: merged, chapters: recomputeChapterWeeks(lv, merged) };
-}
-
 /** برامج الأسدسين كما في التوزيع الرسمي (تُستعمل لبناء الدفتر السنوي ولترحيل المعطيات القديمة) */
 export const SEMESTER_CURRICULA: Record<string, LevelCurriculum> = Object.fromEntries(
   Object.entries(RAW_CURRICULA).map(([k, raw]) => {
     // مواضع الفروض المحروسة كما في التوزيع الدوري الرسمي (قد يقع فرض وسط درس).
-    // alignDsAfterChapters (نقل الفرض إلى ما بعد نهاية الدرس) متاحة لكنها غير مفعلة.
     const lv = LAST_DS_RULE_SEMESTERS.includes(raw.semester) ? applyLastDsRule(raw) : raw;
     const norm = getTrackNorm(lv.trackCode);
     const dsList = lv.evals.filter((e) => e.type === 'DS');

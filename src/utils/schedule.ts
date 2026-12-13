@@ -11,7 +11,6 @@ import type {
 } from '../types';
 
 export const DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-export const DAYS_FR = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 export const BIN_LABELS = ['[0;5[', '[5;8[', '[8;10[', '[10;12[', '[12;14[', '[14;16[', '[16;20]'];
 
 export function isoDate(d: Date): string {

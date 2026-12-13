@@ -7,7 +7,7 @@ import {
   resolveLevelKey,
 } from '../data/curricula';
 import { mergeSemesterStates } from './annualMigration';
-import type { AppConfig, HolidayItem, SemesterState, StudentRecord } from '../types';
+import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
   detectDaySessionsForState,
   getDefaultSlots,
@@ -92,7 +92,6 @@ function hasStoredSemesterData(annualKey: string): boolean {
 
 export function createDefaultState(levelKey: string): SemesterState {
   const cur = CURRICULA[levelKey] || SEMESTER_CURRICULA[levelKey] || CURRICULA[DEFAULT_LEVEL_KEY];
-  const isS2 = !cur.annual && cur.semester === 2;
 
   const baseConfig: AppConfig = {
     prof: '',
@@ -111,7 +110,7 @@ export function createDefaultState(levelKey: string): SemesterState {
     phone: '',
     email: '',
     scheduleSystem: 'standard',
-    week1: isS2 ? '2027-02-01' : '2026-09-14',
+    week1: '2026-09-14',
     activitiesWeight: 0,
     classes: cur.defaultClasses.map((nom, idx) => ({
       id: idx === 0 ? 'A' : 'B',
@@ -120,11 +119,8 @@ export function createDefaultState(levelKey: string): SemesterState {
       f: '',
       slots: getDefaultSlots(cur.weeklyHours, idx),
     })),
-    holidays: cur.annual
-      ? [...DEFAULT_HOLIDAYS_S1, ...DEFAULT_HOLIDAYS_BETWEEN, ...DEFAULT_HOLIDAYS_S2].map((h) => ({ ...h }))
-      : isS2
-        ? DEFAULT_HOLIDAYS_S2.map((h) => ({ ...h }))
-        : DEFAULT_HOLIDAYS_S1.map((h) => ({ ...h })),
+    // السنة الدراسية كاملة: عطل الأسدس الأول، فترة الانتقال، ثم عطل الأسدس الثاني
+    holidays: [...DEFAULT_HOLIDAYS_S1, ...DEFAULT_HOLIDAYS_BETWEEN, ...DEFAULT_HOLIDAYS_S2].map((h) => ({ ...h })),
   };
 
   return {
@@ -557,27 +553,11 @@ export function detectAllSavedLevelsDaySessions(
   activeState: SemesterState,
   now: Date = new Date()
 ): SavedLevelSessionMatch[] {
-  const activeCur = CURRICULA[activeState.levelKey];
-  const preferredSem = activeCur?.semester ?? 1;
   const savedKeys = getSavedLevelKeys(activeState.levelKey);
 
-  // One representative semester per track (prefer active levelKey, then matching semester)
-  const trackChosen = new Map<string, string>();
-  savedKeys.forEach((k) => {
-    const cur = CURRICULA[k];
-    if (!cur) return;
-    const prev = trackChosen.get(cur.trackCode);
-    if (!prev) {
-      trackChosen.set(cur.trackCode, k);
-    } else if (k === activeState.levelKey) {
-      trackChosen.set(cur.trackCode, k);
-    } else if (prev !== activeState.levelKey && !cur.annual && cur.semester === preferredSem) {
-      trackChosen.set(cur.trackCode, k);
-    }
-  });
-
+  // دفتر سنوي واحد لكل مسلك
   const results: SavedLevelSessionMatch[] = [];
-  trackChosen.forEach((k) => {
+  savedKeys.forEach((k) => {
     const cur = CURRICULA[k];
     if (!cur) return;
     const st = k === activeState.levelKey ? activeState : loadSemesterState(k);
@@ -647,113 +627,6 @@ export function syncInstitutionProfileAcrossSavedLevels(
   return updated;
 }
 
-export function syncClassStudentsToLevel(
-  targetLevelKey: string,
-  sourceClassId: string,
-  sourceClassName: string,
-  sourceStudents: StudentRecord[]
-): {
-  targetLevelKey: string;
-  added: number;
-  updatedCodes: number;
-  matchedClassId: string;
-} {
-  const targetState = loadSemesterState(targetLevelKey);
-  const targetCur = CURRICULA[targetLevelKey];
-  createSafetySnapshot(
-    `قبل نسخ لائحة التلاميذ إلى ${targetCur?.short || targetLevelKey}`,
-    targetLevelKey
-  );
-
-  const normalizedSourceName = sourceClassName.trim().toLowerCase();
-  const matchedClass =
-    targetState.config.classes.find((c) => c.id === sourceClassId) ||
-    targetState.config.classes.find(
-      (c) => c.nom.trim().toLowerCase() === normalizedSourceName
-    ) ||
-    targetState.config.classes[0];
-
-  const matchedClassId = matchedClass?.id || sourceClassId;
-  const existingInTarget = targetState.students.filter(
-    (s) => s.classId === matchedClassId
-  );
-
-  const byCode = new Map<string, number>();
-  const byName = new Map<string, number>();
-  const nextStudents = targetState.students.map((st, idx) => {
-    if (st.classId === matchedClassId) {
-      if (st.massarCode.trim()) byCode.set(st.massarCode.trim().toLowerCase(), idx);
-      if (st.fullName.trim()) byName.set(st.fullName.trim().toLowerCase(), idx);
-    }
-    return st;
-  });
-
-  let added = 0;
-  let updatedCodes = 0;
-
-  sourceStudents.forEach((src, i) => {
-    const codeKey = src.massarCode.trim().toLowerCase();
-    const nameKey = src.fullName.trim().toLowerCase();
-    if (!codeKey && !nameKey) return;
-
-    const existingIdx =
-      (codeKey ? byCode.get(codeKey) : undefined) ??
-      (nameKey ? byName.get(nameKey) : undefined);
-
-    if (existingIdx !== undefined) {
-      const prevStudent = nextStudents[existingIdx];
-      let patched = false;
-      const updatedRec = { ...prevStudent };
-      if (!prevStudent.massarCode.trim() && src.massarCode.trim()) {
-        updatedRec.massarCode = src.massarCode.trim();
-        patched = true;
-      }
-      if (!prevStudent.internalId && src.internalId) {
-        updatedRec.internalId = src.internalId;
-        patched = true;
-      }
-      if (!prevStudent.birthDate && src.birthDate) {
-        updatedRec.birthDate = src.birthDate;
-        patched = true;
-      }
-      if (patched) {
-        nextStudents[existingIdx] = updatedRec;
-        updatedCodes++;
-      }
-      return;
-    }
-
-    const fresh: StudentRecord = {
-      id: `ST_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-      classId: matchedClassId,
-      massarCode: src.massarCode.trim(),
-      fullName: src.fullName.trim(),
-      ...(src.internalId ? { internalId: src.internalId } : {}),
-      ...(src.birthDate ? { birthDate: src.birthDate } : {}),
-      grades: {},
-      note: '',
-    };
-    const newIndex = nextStudents.length;
-    nextStudents.push(fresh);
-    if (codeKey) byCode.set(codeKey, newIndex);
-    if (nameKey) byName.set(nameKey, newIndex);
-    added++;
-  });
-
-  if (added > 0 || updatedCodes > 0 || existingInTarget.length === 0) {
-    saveSemesterState({
-      ...targetState,
-      students: nextStudents,
-    });
-  }
-
-  return {
-    targetLevelKey,
-    added,
-    updatedCodes,
-    matchedClassId,
-  };
-}
 
 /**
  * أرشيف JSON لكل المستويات. includePapers: إدراج صفحات أوراق الفروض (من IndexedDB) حتى تكون النسخة
