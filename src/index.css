@@ -1273,3 +1273,10 @@ table.print-layout-frame > tfoot > tr > td {
   font-size: calc(var(--print-cell-size) * 0.82) !important;
   line-height: 1.28 !important;
 }
+
+/* رقم الدرس في الطباعة الاقتصادية: دائرة بإطار أسود بدل التعبئة الذهبية */
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver .print-lesson-num {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.2pt solid #0f172a;
+}

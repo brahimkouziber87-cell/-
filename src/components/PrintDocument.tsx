@@ -885,6 +885,40 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     </div>
   );
 
+  // رأس الدرس: الرقم في دائرة بلون الإبراز، العنوان وتحته الترجمة، والأسابيع والغلاف الزمني في الجهة المقابلة
+  const LessonBand = ({
+    n,
+    title,
+    sub,
+    meta,
+  }: {
+    n: number | string;
+    title: string;
+    sub?: string;
+    meta: string[];
+  }) => (
+    <div className="print-head-font bg-teal-900 text-white rounded border-b-2 border-amber-500 flex items-center gap-3 px-3 py-1.5 mb-2 print-exact avoid-break">
+      <span className="print-lesson-num shrink-0 w-8 h-8 rounded-full bg-amber-500 text-teal-950 font-bold flex items-center justify-center font-mono-num text-[length:calc(var(--print-base-size)*1.15)] print-exact">
+        {n}
+      </span>
+      <div className="flex-1 min-w-0">
+        <div className="font-bold leading-snug text-[length:calc(var(--print-base-size)*1.08)]">
+          <MathText text={title} />
+        </div>
+        {sub && (
+          <div className="ltr-inline text-right font-normal leading-snug text-teal-100 text-[length:calc(var(--print-base-size)*0.82)]">
+            <MathText text={sub} />
+          </div>
+        )}
+      </div>
+      <div className="shrink-0 text-left leading-snug font-normal text-[length:calc(var(--print-base-size)*0.82)]">
+        {meta.map((m) => (
+          <div key={m}>{m}</div>
+        ))}
+      </div>
+    </div>
+  );
+
   // Timetable cell lookup [dayIndex 1..6][colIndex] -> class name(s) across all included classes
   const toPrintMins = (hhmm: string) => {
     const m = hhmm.match(/^(\d{1,2}):(\d{2})$/);
@@ -1839,21 +1873,35 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     anchorId,
                     <>
                       {renderPageHeader(curLv)}
-                      <SectionBand
-                        ar={`الدرس ${ch.n} : ${langMode === 'biof' ? ch.fr : ch.ar} · الأسابيع ${ch.w} · الغلاف الرسمي: ${ch.h} س${partLabel}`}
-                        fr={`Chapitre ${ch.n} : ${ch.fr}${partLabel}`}
+                      <LessonBand
+                        n={ch.n}
+                        title={`${langMode === 'biof' ? `Chapitre ${ch.n} : ${ch.fr}` : `الدرس ${ch.n} : ${ch.ar}`}${partLabel}`}
+                        sub={langMode === 'bilingual' ? `Chapitre ${ch.n} : ${ch.fr}` : undefined}
+                        meta={
+                          langMode === 'biof'
+                            ? [`Semaines ${ch.w}`, `Volume horaire : ${ch.h} h`]
+                            : [`الأسابيع ${ch.w}`, `الغلاف الرسمي: ${ch.h} س`]
+                        }
                       />
                       {slice.isFirst && capList.length > 0 && (
-                        <div className="text-[length:calc(var(--print-base-size)*0.91)] border border-slate-300 bg-slate-50 p-1.5 mb-2 print-exact avoid-break">
-                          <strong>
-                            {langMode === 'biof' ? 'Capacités attendues : ' : 'القدرات المنتظرة (التوجيهات التربوية): '}
-                          </strong>
-                          {capList.map((cap, ci) => (
-                            <span key={ci} className={langMode === 'biof' ? 'ltr-inline' : ''}>
-                              {ci > 0 ? ' · ' : ''}
-                              <MathText text={cap} />
-                            </span>
-                          ))}
+                        <div className="text-[length:calc(var(--print-base-size)*0.91)] border border-slate-300 bg-slate-50 rounded px-2.5 py-1.5 mb-2 print-exact avoid-break">
+                          <div className="print-head-font font-bold text-teal-950 mb-0.5">
+                            {langMode === 'biof' ? 'Capacités attendues' : 'القدرات المنتظرة (التوجيهات التربوية)'}
+                          </div>
+                          {/* نقاط واضحة في عمودين بدل فقرة متصلة */}
+                          <ul
+                            dir={langMode === 'biof' ? 'ltr' : 'rtl'}
+                            className="grid grid-cols-2 gap-x-5 gap-y-0.5 list-none m-0 p-0"
+                          >
+                            {capList.map((cap, ci) => (
+                              <li key={ci} className="flex items-start gap-1.5 leading-snug">
+                                <span className="text-teal-900 font-bold shrink-0">•</span>
+                                <span>
+                                  <MathText text={cap} />
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)]">
@@ -1951,7 +1999,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                           const log = getLogEntry(curState, k.id, it.id);
                                           const txt = [
                                             log.note,
-                                            log.homework ? `واجب: ${log.homework}` : '',
+                                            log.homework ? `✎ واجب: ${log.homework}` : '',
                                           ]
                                             .filter(Boolean)
                                             .join(' — ');
@@ -2036,7 +2084,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     {formatSessionDurationAR(Number(fs.duration) || 1)})
                                   </td>
                                   <td className="border border-slate-400 p-1">
-                                    {fs.homework || ''}
+                                    {fs.homework ? `✎ ${fs.homework}` : ''}
                                   </td>
                                   {curCfg.classes.map((k) => (
                                     <td
