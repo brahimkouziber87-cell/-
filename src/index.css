@@ -347,6 +347,8 @@
 .a4-preview-sheet,
 #print-area {
   --print-font: "Amiri", "IBM Plex Sans Arabic", serif;
+  /* خط العناوين مقترن بخط النص، بنفس أزواج تصدير LaTeX (أميري + IBM Plex، نوتو نسخ + القاهرة) */
+  --print-head-font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   /* سلم أحجام الطباعة (المرحلة أ): الحجم القياسي 13px ≈ 10 نقاط على الورق، والجداول 12px ≈ 9 نقاط.
      كل الأحجام الصغرى في PrintDocument محسوبة نسبةً إلى --print-base-size فتتبع خيار «حجم الكتابة». */
   --print-base-size: 13px;
@@ -370,11 +372,24 @@
 .a4-preview-sheet.print-font-noto_naskh,
 #print-area.print-font-noto_naskh {
   --print-font: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
+  --print-head-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
 }
 
 .a4-preview-sheet.print-font-cairo,
 #print-area.print-font-cairo {
   --print-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+  --print-head-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+}
+
+/* العناوين: أشرطة الأقسام ورؤوس الجداول تأخذ خط العناوين المقترن */
+:is(.a4-preview-sheet, #print-area) .print-head-font,
+:is(.a4-preview-sheet, #print-area) table:not(.print-layout-frame) thead th {
+  font-family: var(--print-head-font);
+}
+
+/* عنوان الغلاف وفواصل الأقسام: خط أميري دائما (الطابع الرسمي) */
+:is(.a4-preview-sheet, #print-area) .print-title-font {
+  font-family: "Amiri", "Traditional Arabic", serif;
 }
 
 .a4-preview-sheet.print-size-sm,
@@ -1243,4 +1258,18 @@ table.print-layout-frame > tfoot > tr > td {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+}
+
+/* الغلاف: جدول معطيات الأستاذ بحجم أكبر من جداول الصفحات الداخلية */
+:is(.a4-preview-sheet, #print-area) table.print-cover-info th,
+:is(.a4-preview-sheet, #print-area) table.print-cover-info td {
+  font-size: calc(var(--print-base-size) * 1.08) !important;
+  line-height: 1.5;
+}
+
+/* بالخطين الكبيرين: الجداول المرجعية الكثيفة أصغر قليلا حتى تبقى في ورقة واحدة مع كل الخطوط */
+:is(.a4-preview-sheet, #print-area):is(.print-size-lg, .print-size-xl) .print-sheet-dense table:not(.print-layout-frame) th,
+:is(.a4-preview-sheet, #print-area):is(.print-size-lg, .print-size-xl) .print-sheet-dense table:not(.print-layout-frame) td {
+  font-size: calc(var(--print-cell-size) * 0.82) !important;
+  line-height: 1.28 !important;
 }
