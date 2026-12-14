@@ -253,7 +253,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                 مرجع الموضوع وسلم التنقيط (ملف/رابط)
               </label>
               <div className="relative">
-                <FileText className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
+                <FileText className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={sharedMeta.subjectRef || ''}
@@ -655,7 +655,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                       <label className="block text-slate-600 mb-1">
                         {evalSpec.type === 'DS' ? 'تاريخ الإنجاز' : 'تاريخ إعطاء الموضوع'}
                         {sugG && (
-                          <span className="text-slate-400 mr-1 font-mono-num">
+                          <span className="text-slate-500 mr-1 font-mono-num">
                             ({formatDateFR(sugG)})
                           </span>
                         )}
@@ -674,7 +674,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                       <label className="block text-slate-600 mb-1">
                         تاريخ التصحيح
                         {sugC && (
-                          <span className="text-slate-400 mr-1 font-mono-num">
+                          <span className="text-slate-500 mr-1 font-mono-num">
                             ({formatDateFR(sugC)})
                           </span>
                         )}
@@ -842,7 +842,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-500">
                       لم تُدخل نقط هذا الفرض بعد.
                     </p>
                   )}

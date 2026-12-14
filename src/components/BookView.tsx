@@ -99,7 +99,8 @@ export const BookView: React.FC<BookViewProps> = ({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [editMode, setEditMode] = useState(false);
-  const [showRosterPanel, setShowRosterPanel] = useState(true);
+  // مطوية افتراضيا: أول درس يظهر دون تمرير طويل؛ تُفتح بزر «إظهار» أو باختيار قسم
+  const [showRosterPanel, setShowRosterPanel] = useState(false);
   const [rosterClassId, setRosterClassId] = useState<string>(state.config.classes[0]?.id || '');
   const [studentQuery, setStudentQuery] = useState('');
   const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(() =>
@@ -366,7 +367,7 @@ export const BookView: React.FC<BookViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
@@ -631,7 +632,7 @@ export const BookView: React.FC<BookViewProps> = ({
               <>
                 <div className="px-4 sm:px-5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
                   <div className="relative flex-1 min-w-[200px] max-w-sm">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={studentQuery}
@@ -644,7 +645,7 @@ export const BookView: React.FC<BookViewProps> = ({
                         type="button"
                         onClick={() => setStudentQuery('')}
                         aria-label="مسح البحث"
-                        className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -703,7 +704,7 @@ export const BookView: React.FC<BookViewProps> = ({
                             <td className="py-2 px-3 font-medium text-slate-900">
                               {st.fullName}
                               {st.internalId && (
-                                <span className="mr-2 text-[11px] font-normal text-slate-400 font-mono-num tabular-nums">
+                                <span className="mr-2 text-[11px] font-normal text-slate-500 font-mono-num tabular-nums">
                                   #{st.internalId}
                                 </span>
                               )}
@@ -1685,7 +1686,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                           </div>
 
                                           {!v.date && sug && (
-                                            <div className="text-[11px] text-slate-400 font-mono-num">
+                                            <div className="text-[11px] text-slate-500 font-mono-num">
                                               مقترح: <span className="ltr-inline">{formatDateFR(sug)}</span>
                                             </div>
                                           )}
@@ -1752,7 +1753,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                                       updateCell(cls.id, it.id, 'sessionHours', '')
                                                     }
                                                     title="الاعتماد التلقائي حسب جدول الحصص الرسمي للقسم"
-                                                    className="p-0.5 text-slate-400 hover:text-teal-800 rounded"
+                                                    className="p-0.5 text-slate-500 hover:text-teal-800 rounded"
                                                   >
                                                     <RotateCcw className="w-3 h-3" />
                                                   </button>

@@ -1422,7 +1422,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 <div className="space-y-3">
                   {groupedPageIndex.map((grp) => (
                     <div key={grp.group} className="space-y-1">
-                      <div className="text-[10.5px] font-bold text-slate-400 px-1.5">
+                      <div className="text-[10.5px] font-bold text-slate-500 px-1.5">
                         {grp.group}
                       </div>
                       {grp.items.map((item) => {
@@ -1440,7 +1440,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                           >
                             <span
                               className={`font-mono-num text-[10.5px] shrink-0 mt-0.5 ${
-                                isActive ? 'text-amber-300' : 'text-slate-400'
+                                isActive ? 'text-amber-300' : 'text-slate-500'
                               }`}
                             >
                               {String(item.pageNumber).padStart(2, '0')}

@@ -1399,7 +1399,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -1467,7 +1467,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <td className="py-2 px-3 font-medium text-slate-900">
                       <div>{st.fullName}</div>
                       {(st.internalId || st.birthDate) && (
-                        <div className="text-[10px] text-slate-400 font-mono-num mt-0.5">
+                        <div className="text-[10px] text-slate-500 font-mono-num mt-0.5">
                           {st.internalId ? `المعرف: ${st.internalId}` : ''}
                           {st.internalId && st.birthDate ? ' · ' : ''}
                           {st.birthDate ? `الازدياد: ${st.birthDate}` : ''}
@@ -1490,7 +1490,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <td
                       className={`py-2 px-2 text-center font-mono-num font-bold ${
                         avg === null
-                          ? 'text-slate-400'
+                          ? 'text-slate-500'
                           : avg < 10
                             ? 'text-red-700 bg-red-50/40'
                             : avg >= 14
@@ -1513,7 +1513,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => deleteStudent(st.id)}
-                        className="text-slate-400 hover:text-red-600 p-1"
+                        className="text-slate-500 hover:text-red-600 p-1"
                         title="حذف التلميذ"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
