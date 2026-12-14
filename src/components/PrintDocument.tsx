@@ -235,7 +235,9 @@ export function getPrintRootClasses(options: PrintOptions): string {
       : options.tableStyle === 'classic_grid'
         ? 'print-table-classic'
         : 'print-table-editorial';
-  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}`;
+  // هوامش أعلى من الرسمية (9 مم): الأوراق الكثيفة تضيق أسطرها قليلا (انظر index.css)
+  const marginsClass = (options.marginPreset === 'wide' || (options.marginPreset === 'custom' && (options.marginY ?? 9) > 9)) ? ' print-margins-tall' : '';
+  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}${marginsClass}`;
 }
 
 export interface SemesterBundle {
@@ -338,7 +340,9 @@ function paginateChapterForA4(
   const defaultContentH = pageHeightMm - 18;
   const headerGainMm = options.showInstitutionHeader === false ? 7 : 0;
   const actualContentH = Math.max(120, pageHeightMm - 2 * margins.marginY + headerGainMm);
-  const marginHMult = Math.min(1.16, Math.max(0.75, actualContentH / defaultContentH));
+  // لا تُرفع السعة فوق المرجع (هوامش رسمية مع الترويسة): تقدير الصفوف تقريبي، وصف التمارين الواحد (~137px)
+  // قد يُدفع خارج الورقة. الهوامش الأوسع فقط تُنقص السعة؛ الضيقة وإخفاء الترويسة يتركان فراغا آمنا.
+  const marginHMult = Math.min(1, Math.max(0.75, actualContentH / defaultContentH));
   const defaultBindSide = options.bindingMode === 'standard' ? 10 : 22;
   const extraSideMm = margins.marginFree - 10 + (margins.effectiveBind - defaultBindSide);
   const marginWMult = extraSideMm > 4 ? Math.max(0.88, 1 - extraSideMm * 0.004) : 1;
@@ -1110,8 +1114,12 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     : [];
   const rosterPageSize = getRosterRowsPerPage(options.density);
   // بالخطين الكبيرين: بطاقة تتبع الفرض والحصيلة الإجمالية تأخذان كثافة الجداول المرجعية حتى تبقى خانة التوقيعات العالية داخل الورقة
+  // الهوامش الأعلى من الرسمية (9 مم) تُنقص ارتفاع الورقة: نفس الكثافة للأوراق الثابتة الطول
+  const tallMargins = resolvePrintMargins(options).marginY > 9;
   const largeTextDenseSheet =
-    options.fontScale === 'lg' || options.fontScale === 'xl' ? { extraClassName: 'print-sheet-dense' } : undefined;
+    options.fontScale === 'lg' || options.fontScale === 'xl' || tallMargins
+      ? { extraClassName: 'print-sheet-dense' }
+      : undefined;
 
   const renderPageFooter = (anchorId: string) => {
     if (!showPageNumbers) return null;
@@ -1743,7 +1751,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       </table>
                       {/* لا خانة توقيعات في لوائح التلاميذ: الورقة كاملة للائحة */}
                     </>,
-                    { extraClassName: 'print-sheet-roster' }
+                    { extraClassName: tallMargins ? 'print-sheet-roster print-sheet-roster-tight' : 'print-sheet-roster' }
                   );
                 });
               })}
@@ -1999,7 +2007,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </tbody>
                 </table>
                 <SignatureBlock isBiof={isBiof} />
-                </>
+                </>,
+                tallMargins && largeTextDenseSheet ? largeTextDenseSheet : undefined
               )}
 
             {/* 5. CHAPTERS & EVALUATIONS IN CHRONOLOGICAL ORDER */}
@@ -2785,7 +2794,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       </table>
                       {/* لا خانة توقيعات في لوائح التلاميذ: الورقة كاملة للائحة */}
                     </>,
-                    { extraClassName: 'print-sheet-roster' }
+                    { extraClassName: tallMargins ? 'print-sheet-roster print-sheet-roster-tight' : 'print-sheet-roster' }
                   );
                 });
               }))}

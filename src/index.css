@@ -1303,3 +1303,17 @@ table.print-layout-frame > tfoot > tr > td {
   border-bottom: 2px dotted #475569;
   transform: translateY(-0.25em);
 }
+
+/* لوائح التلاميذ مع هوامش أعلى من الرسمية: أسطر أضيق حتى يبقى القسم الكامل في ورقة واحدة */
+:is(.a4-preview-sheet, #print-area) .print-sheet-roster-tight table:not(.print-layout-frame) th,
+:is(.a4-preview-sheet, #print-area) .print-sheet-roster-tight table:not(.print-layout-frame) td {
+  line-height: 1.15 !important;
+  padding-top: 0.5px !important;
+  padding-bottom: 0.5px !important;
+}
+
+/* الخطان الكبيران مع هوامش أعلى من الرسمية: أسطر الجداول الكثيفة أضيق حتى تبقى في ورقة واحدة */
+:is(.a4-preview-sheet, #print-area).print-margins-tall:is(.print-size-lg, .print-size-xl) .print-sheet-dense table:not(.print-layout-frame) th,
+:is(.a4-preview-sheet, #print-area).print-margins-tall:is(.print-size-lg, .print-size-xl) .print-sheet-dense table:not(.print-layout-frame) td {
+  line-height: 1.2 !important;
+}
