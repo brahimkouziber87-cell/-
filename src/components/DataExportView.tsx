@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eye,
+  EyeOff,
   FileCode2,
   History,
   Layers,
@@ -25,14 +26,17 @@ import type { LangMode, SemesterState } from '../types';
 import {
   DEFAULT_PRINT_OPTIONS,
   DEFAULT_PRINT_SECTIONS,
+  PRINT_MARGIN_PRESETS,
   PrintDocument,
   buildPrintPageIndex,
   resolveInstitutionLogo,
+  resolvePrintMargins,
   type PrintBindingMode,
   type PrintColorTheme,
   type PrintDensity,
   type PrintFontFamily,
   type PrintFontScale,
+  type PrintMarginPreset,
   type PrintPageFrame,
   type PrintOptions,
   type PrintOrientation,
@@ -142,7 +146,17 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   const [spreadView, setSpreadView] = useState(false);
   const isDuplex = printOptions.bindingMode === 'rtl_duplex';
   const showSpread = isDuplex && spreadView;
+  const margins = resolvePrintMargins(printOptions);
+  const showInstitutionHeader = printOptions.showInstitutionHeader !== false;
   const [showSectionFilter, setShowSectionFilter] = useState(false);
+  const [showMarginEditor, setShowMarginEditor] = useState(
+    () => printOptions.marginPreset === 'custom'
+  );
+  const [marginDraft, setMarginDraft] = useState<{
+    marginY?: string;
+    marginFree?: string;
+    marginBind?: string;
+  }>({});
   const [showAllLevelsPicker, setShowAllLevelsPicker] = useState(false);
   const [showQuickSetupModal, setShowQuickSetupModal] = useState(false);
   const [quickForm, setQuickForm] = useState({
@@ -344,6 +358,71 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         [key]: !printOptions.sections[key],
       },
     });
+  };
+
+  const applyMarginPreset = (nextPreset: PrintMarginPreset) => {
+    setMarginDraft({});
+    if (nextPreset === 'custom') {
+      updatePrintOptions({
+        ...printOptions,
+        marginPreset: 'custom',
+        marginY: margins.marginY,
+        marginFree: margins.marginFree,
+        marginBind: margins.marginBind,
+      });
+      setShowMarginEditor(true);
+      return;
+    }
+    const vals = PRINT_MARGIN_PRESETS[nextPreset];
+    updatePrintOptions({
+      ...printOptions,
+      marginPreset: nextPreset,
+      marginY: vals.marginY,
+      marginFree: vals.marginFree,
+      marginBind: vals.marginBind,
+    });
+  };
+
+  const marginLimits = (field: 'marginY' | 'marginFree' | 'marginBind') =>
+    field === 'marginBind' ? { min: 6, max: 35 } : { min: 4, max: 25 };
+
+  const updateMarginValue = (
+    field: 'marginY' | 'marginFree' | 'marginBind',
+    nextNum: number
+  ) => {
+    if (!Number.isFinite(nextNum)) return;
+    const limits = marginLimits(field);
+    const clamped = Math.round(Math.min(limits.max, Math.max(limits.min, nextNum)) * 10) / 10;
+    updatePrintOptions({
+      ...printOptions,
+      marginPreset: 'custom',
+      marginY: field === 'marginY' ? clamped : margins.marginY,
+      marginFree: field === 'marginFree' ? clamped : margins.marginFree,
+      marginBind: field === 'marginBind' ? clamped : margins.marginBind,
+    });
+  };
+
+  const handleMarginInputChange = (
+    field: 'marginY' | 'marginFree' | 'marginBind',
+    raw: string
+  ) => {
+    setMarginDraft((prev) => ({ ...prev, [field]: raw }));
+    if (raw.trim() === '') return;
+    const parsed = Number(raw);
+    const { min, max } = marginLimits(field);
+    if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+      updateMarginValue(field, parsed);
+    }
+  };
+
+  const commitMarginInput = (field: 'marginY' | 'marginFree' | 'marginBind') => {
+    const raw = marginDraft[field];
+    setMarginDraft((prev) => ({ ...prev, [field]: undefined }));
+    if (raw === undefined || raw.trim() === '') return;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      updateMarginValue(field, parsed);
+    }
   };
 
   const handlePrintNow = () => {
@@ -716,6 +795,30 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
                 <button
                   type="button"
+                  aria-pressed={showInstitutionHeader}
+                  onClick={() =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      showInstitutionHeader: !showInstitutionHeader,
+                    })
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                    showInstitutionHeader
+                      ? 'border-teal-800 bg-teal-50 text-teal-950'
+                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                  title="إظهار أو إخفاء الترويسة الرسمية للمؤسسة أعلى الصفحات الداخلية"
+                >
+                  {showInstitutionHeader ? (
+                    <Eye className="w-3.5 h-3.5 text-teal-800" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5 text-slate-500" />
+                  )}
+                  الترويسة الرسمية: {showInstitutionHeader ? 'ظاهرة' : 'مخفية'}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setShowSectionFilter((v) => !v)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                     showSectionFilter
@@ -866,6 +969,33 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   <option value="booktabs">جداول: Booktabs أكاديمي</option>
                   <option value="classic_grid">جداول: شبكة إدارية كاملة</option>
                 </select>
+
+                <select
+                  aria-label="هوامش الصفحة A4"
+                  value={margins.preset}
+                  onChange={(e) => applyMarginPreset(e.target.value as PrintMarginPreset)}
+                  className="text-xs font-semibold text-teal-950 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
+                >
+                  <option value="official">الهوامش: {PRINT_MARGIN_PRESETS.official.label}</option>
+                  <option value="narrow">الهوامش: {PRINT_MARGIN_PRESETS.narrow.label}</option>
+                  <option value="wide">الهوامش: {PRINT_MARGIN_PRESETS.wide.label}</option>
+                  <option value="custom">
+                    الهوامش: مخصصة ({margins.effectiveBind}/{margins.marginFree}/{margins.marginY} مم)
+                  </option>
+                </select>
+
+                <button
+                  type="button"
+                  aria-expanded={showMarginEditor}
+                  onClick={() => setShowMarginEditor((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                    showMarginEditor || margins.preset === 'custom'
+                      ? 'border-teal-800 bg-teal-50 text-teal-950'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  تخصيص الهوامش (مم)
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -881,6 +1011,11 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       density: 'normal',
                       pageFrame: 'double',
                       tableStyle: 'editorial',
+                      showInstitutionHeader: true,
+                      marginPreset: 'official',
+                      marginY: PRINT_MARGIN_PRESETS.official.marginY,
+                      marginFree: PRINT_MARGIN_PRESETS.official.marginFree,
+                      marginBind: PRINT_MARGIN_PRESETS.official.marginBind,
                     })
                   }
                   className="px-2.5 py-1 text-[11px] font-semibold border border-teal-700/30 bg-teal-50/70 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
@@ -920,9 +1055,158 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   تسليك وجهين + زخرفي
                 </button>
               </div>
+
+              {showMarginEditor && (
+                <div className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold text-teal-950 whitespace-nowrap">
+                      ضبط الهوامش (بالمليمتر):
+                    </span>
+
+                    <div className="inline-flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
+                      <span className="font-semibold">أعلى وأسفل:</span>
+                      <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          aria-label="إنقاص الهامش العلوي والسفلي"
+                          onClick={() => {
+                            setMarginDraft((p) => ({ ...p, marginY: undefined }));
+                            updateMarginValue('marginY', margins.marginY - 1);
+                          }}
+                          className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          min={4}
+                          max={25}
+                          step={1}
+                          aria-label="الهامش العلوي والسفلي بالمليمتر"
+                          value={marginDraft.marginY ?? String(margins.marginY)}
+                          onChange={(e) => handleMarginInputChange('marginY', e.target.value)}
+                          onBlur={() => commitMarginInput('marginY')}
+                          className="w-12 py-1 text-center font-mono-num font-bold bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label="زيادة الهامش العلوي والسفلي"
+                          onClick={() => {
+                            setMarginDraft((p) => ({ ...p, marginY: undefined }));
+                            updateMarginValue('marginY', margins.marginY + 1);
+                          }}
+                          className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="text-[11px] text-slate-500">مم</span>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
+                      <span className="font-semibold">
+                        {printOptions.bindingMode === 'standard' ? 'الجانبان المتماثلان:' : 'الجانب الحر:'}
+                      </span>
+                      <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                        <button
+                          type="button"
+                          aria-label="إنقاص الهامش الجانبي الحر"
+                          onClick={() => {
+                            setMarginDraft((p) => ({ ...p, marginFree: undefined }));
+                            updateMarginValue('marginFree', margins.marginFree - 1);
+                          }}
+                          className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          min={4}
+                          max={25}
+                          step={1}
+                          aria-label="الهامش الجانبي الحر بالمليمتر"
+                          value={marginDraft.marginFree ?? String(margins.marginFree)}
+                          onChange={(e) => handleMarginInputChange('marginFree', e.target.value)}
+                          onBlur={() => commitMarginInput('marginFree')}
+                          className="w-12 py-1 text-center font-mono-num font-bold bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          aria-label="زيادة الهامش الجانبي الحر"
+                          onClick={() => {
+                            setMarginDraft((p) => ({ ...p, marginFree: undefined }));
+                            updateMarginValue('marginFree', margins.marginFree + 1);
+                          }}
+                          className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="text-[11px] text-slate-500">مم</span>
+                    </div>
+
+                    {printOptions.bindingMode !== 'standard' && (
+                      <div className="inline-flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
+                        <span className="font-semibold">هامش التسليك:</span>
+                        <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                          <button
+                            type="button"
+                            aria-label="إنقاص هامش التسليك"
+                            onClick={() => {
+                              setMarginDraft((p) => ({ ...p, marginBind: undefined }));
+                              updateMarginValue('marginBind', margins.marginBind - 1);
+                            }}
+                            className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={6}
+                            max={35}
+                            step={1}
+                            aria-label="هامش التسليك بالمليمتر"
+                            value={marginDraft.marginBind ?? String(margins.marginBind)}
+                            onChange={(e) => handleMarginInputChange('marginBind', e.target.value)}
+                            onBlur={() => commitMarginInput('marginBind')}
+                            className="w-12 py-1 text-center font-mono-num font-bold bg-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label="زيادة هامش التسليك"
+                            onClick={() => {
+                              setMarginDraft((p) => ({ ...p, marginBind: undefined }));
+                              updateMarginValue('marginBind', margins.marginBind + 1);
+                            }}
+                            className="px-2 py-1 text-slate-600 hover:bg-slate-100 font-bold"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <span className="text-[11px] text-slate-500">مم</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500 hidden sm:inline">
+                      ينطبق فورا على المعاينة والطباعة الورقية (A4)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => applyMarginPreset('official')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-teal-900 bg-white border border-teal-700/30 rounded-md hover:bg-teal-50 whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      استعادة الرسمي (22/10/9)
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {isDuplex && (
                 <div className="w-full rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-sky-950">
-                  <strong>الطباعة على الوجهين:</strong> هامش التسليك (22 مم) يمين الصفحات الفردية ويسار الزوجية، ورقم الصفحة
+                  <strong>الطباعة على الوجهين:</strong> هامش التسليك ({margins.effectiveBind} مم) يمين الصفحات الفردية ويسار الزوجية، ورقم الصفحة
                   في الحافة الخارجية، والغلاف وحده على ورقته وكل فاصل يبدأ على وجه. في نافذة الطباعة اختر:{' '}
                   <strong>الطباعة على الوجهين ← القلب على الحافة الطويلة</strong> · المقياس <strong>100%</strong> · الهوامش{' '}
                   <strong>افتراضية</strong> · تفعيل <strong>رسومات الخلفية</strong>. الأوراق المؤطرة بالبرتقالي تتجاوز صفحة
@@ -1028,6 +1312,23 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
                   <div className="flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={showInstitutionHeader}
+                        onChange={(e) =>
+                          updatePrintOptions({
+                            ...printOptions,
+                            showInstitutionHeader: e.target.checked,
+                          })
+                        }
+                        className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+                      />
+                      <span>
+                        إظهار الترويسة الرسمية للمؤسسة أعلى الصفحات الداخلية
+                      </span>
+                    </label>
+
                     <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
                       <input
                         type="checkbox"

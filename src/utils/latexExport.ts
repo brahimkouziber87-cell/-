@@ -199,18 +199,25 @@ export function buildTexData(
     const tot = (Number(cls.g) || 0) + (Number(cls.f) || 0);
     if (tot) set(`CL:${P}:t`, nf(tot));
   });
+  const toTexMins = (hhmm: string) => {
+    const m = (hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  };
   c.classes.forEach((cls) => {
     cls.slots.forEach((s) => {
-      const colIdx = cols.indexOf(s.h);
-      if (colIdx < 0) return;
-      for (let h = 0; h < s.dur; h++) {
-        const slotTime = addHoursToSlot(s.h, h);
-        const targetIdx =
-          state.config.scheduleSystem === 'custom' ? cols.indexOf(slotTime) : colIdx + h;
-        if (targetIdx < 0 || targetIdx >= 8) continue;
-        const key = `${s.d}:${targetIdx + 1}`;
-        et[key] = et[key] ? `${et[key]} / ${cls.nom}` : cls.nom;
-      }
+      const sMin = toTexMins(s.h);
+      const sEnd = sMin >= 0 ? sMin + Math.max(1, Number(s.dur) || 1) * 60 : -1;
+      cols.forEach((colStart, colIdx) => {
+        const cMin = toTexMins(colStart);
+        const matches =
+          sMin >= 0 && cMin >= 0
+            ? sMin < cMin + 60 && cMin < sEnd
+            : colStart === s.h;
+        if (!matches) return;
+        const key = `${s.d}:${colIdx + 1}`;
+        if (!et[key]) et[key] = cls.nom;
+        else if (!et[key].split(' / ').includes(cls.nom)) et[key] = `${et[key]} / ${cls.nom}`;
+      });
     });
   });
   Object.entries(et).forEach(([k, v]) => set(`ET:${k}`, tx(v)));

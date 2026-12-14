@@ -268,7 +268,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                   [{entry.entry.kind}]
                                 </div>
                                 <div className="text-[9.5px] text-slate-600">
-                                  {entry.entry.duration} س
+                                  {formatSessionDurationAR(Number(entry.entry.duration) || 1)}
                                   {entry.chapterTitleAR ? ` · ${entry.chapterTitleAR}` : ''}
                                 </div>
                               </td>

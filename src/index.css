@@ -539,10 +539,10 @@
   top: 0;
   bottom: 0;
   right: 0;
-  width: 15mm;
+  width: clamp(0mm, calc(var(--a4-pad-bind) - 5mm), 15mm);
   background-color: #f8fafc;
-  background-image: radial-gradient(circle at 6mm 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
-  background-size: 15mm 7.5mm;
+  background-image: radial-gradient(circle at calc(100% - min(9mm, 50%)) 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
+  background-size: 100% 7.5mm;
   border-left: 1px dashed #cbd5e1;
   pointer-events: none;
 }
@@ -559,10 +559,10 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 15mm;
+  width: clamp(0mm, calc(var(--a4-pad-bind) - 5mm), 15mm);
   background-color: #f8fafc;
-  background-image: radial-gradient(circle at 9mm 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
-  background-size: 15mm 7.5mm;
+  background-image: radial-gradient(circle at min(9mm, 50%) 4mm, #cbd5e1 1.1mm, transparent 1.25mm);
+  background-size: 100% 7.5mm;
   border-right: 1px dashed #cbd5e1;
   pointer-events: none;
 }
@@ -579,13 +579,15 @@
 }
 
 .print-sheet-content:has(> .print-cover-frame),
-.print-sheet-content:has(> .print-divider-frame) {
+.print-sheet-content:has(> .print-divider-frame),
+.print-sheet-content:has(> .print-blank-note) {
   display: flex;
   flex-direction: column;
 }
 
 .print-sheet-content > .print-cover-frame,
-.print-sheet-content > .print-divider-frame {
+.print-sheet-content > .print-divider-frame,
+.print-sheet-content > .print-blank-note {
   flex: 1 1 auto;
   min-height: 0 !important;
 }
@@ -760,7 +762,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 250mm;
+  min-height: 120mm;
   font: 600 12px/1.4 "IBM Plex Sans Arabic", sans-serif;
   color: #cbd5e1;
 }
@@ -780,8 +782,9 @@
 .a4-spread .a4-preview-sheet {
   display: grid;
   grid-template-columns: repeat(2, var(--a4-w));
-  justify-content: center;
+  justify-content: safe center;
   direction: rtl;
+  column-gap: 4mm;
   row-gap: 8mm;
 }
 
@@ -974,6 +977,7 @@
 .a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/70,
 .a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/40,
 .a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/30,
+.a4-preview-sheet.print-theme-ink-saver .bg-teal-50\/25,
 .a4-preview-sheet.print-theme-ink-saver .bg-sky-50\/60,
 .a4-preview-sheet.print-theme-ink-saver .bg-sky-50\/40,
 .a4-preview-sheet.print-theme-ink-saver .bg-amber-50\/40,
@@ -982,6 +986,7 @@
 #print-area.print-theme-ink-saver .bg-teal-50\/70,
 #print-area.print-theme-ink-saver .bg-teal-50\/40,
 #print-area.print-theme-ink-saver .bg-teal-50\/30,
+#print-area.print-theme-ink-saver .bg-teal-50\/25,
 #print-area.print-theme-ink-saver .bg-sky-50\/60,
 #print-area.print-theme-ink-saver .bg-sky-50\/40,
 #print-area.print-theme-ink-saver .bg-amber-50\/40,
@@ -1135,7 +1140,7 @@ table.print-layout-frame > tfoot > tr > td {
 }
 
 .print-layout-spacer {
-  height: 9mm;
+  height: var(--print-margin-y, 9mm);
   display: block;
 }
 
@@ -1198,32 +1203,32 @@ table.print-layout-frame > tfoot > tr > td {
 
   #print-area.print-orient-landscape .print-cover-frame,
   #print-area.print-orient-landscape .print-divider-frame {
-    min-height: 168mm !important;
+    min-height: 0 !important;
   }
 
-  /* هوامش الصفحة الجانبية أصغر بـ 3.5 مم، تعوضها هذه الحشوة: يبقى المحتوى في مكانه (10 مم / 22 مم للتسليك)
+  /* هوامش الصفحة الجانبية أصغر بـ 3.5 مم، تعوضها هذه الحشوة: يبقى المحتوى في مكانه (10 مم / 22 مم للتسليك أو المخصص)
      ويقع إطار الصفحة داخل المساحة القابلة للطباعة (Chrome يقص ما يتجاوز إلى هوامش @page). */
   .print-page {
     page-break-after: always;
     break-after: page;
     box-sizing: border-box;
-    padding-inline: 3.5mm;
+    padding-inline: var(--print-side-inset, 3.5mm);
   }
 
   /* الوثائق المطبوعة دون أوراق .print-page (التقرير الأسبوعي، الجذاذة): نفس التعويض */
   #print-area:not(:has(.print-page)) {
     box-sizing: border-box;
-    padding-inline: 3.5mm;
+    padding-inline: var(--print-side-inset, 3.5mm);
   }
 
-  /* عمود الورقة = ارتفاع A4 ناقص الفراغين العلوي والسفلي (9 مم لكل منهما)، مع هامش أمان 2 مم
+  /* عمود الورقة = ارتفاع A4 ناقص الفراغين العلوي والسفلي، مع هامش أمان 2 مم
      حتى لا يدفع التقريب التذييلَ إلى صفحة بيضاء زائدة. */
   #print-area .print-sheet-body {
-    min-height: 277mm;
+    min-height: var(--print-body-min-h, 277mm);
   }
 
   #print-area.print-orient-landscape .print-sheet-body {
-    min-height: 190mm;
+    min-height: var(--print-body-min-h, 190mm);
   }
 
   /* لا تُطبع علامات المعاينة */

@@ -45,6 +45,18 @@ export type PrintFontScale = 'sm' | 'md' | 'lg' | 'xl';
 /** قالب تنسيق الجداول المطبوعة A4 */
 export type PrintTableStyle = 'editorial' | 'booktabs' | 'classic_grid';
 
+/** نمط هوامش الصفحة (رسمي / ضيق / واسع / مخصص بالمليمتر) */
+export type PrintMarginPreset = 'official' | 'narrow' | 'wide' | 'custom';
+
+export const PRINT_MARGIN_PRESETS: Record<
+  Exclude<PrintMarginPreset, 'custom'>,
+  { label: string; marginY: number; marginFree: number; marginBind: number }
+> = {
+  official: { label: 'رسمية قياسية (22/10/9 مم)', marginY: 9, marginFree: 10, marginBind: 22 },
+  narrow: { label: 'ضيقة موفرة (16/7/6 مم)', marginY: 6, marginFree: 7, marginBind: 16 },
+  wide: { label: 'واسعة مريحة (25/14/13 مم)', marginY: 13, marginFree: 14, marginBind: 25 },
+};
+
 const DEFAULT_APP_LOGO: string = appIcon;
 
 export function resolveInstitutionLogo(customLogo?: string): string | null {
@@ -79,6 +91,16 @@ export interface PrintOptions {
   sections: PrintSectionsConfig;
   includeBlankRosters: boolean;
   showPageNumbers?: boolean;
+  /** إظهار الترويسة الرسمية للمؤسسة أعلى الصفحات الداخلية */
+  showInstitutionHeader?: boolean;
+  /** نمط الهوامش أو التخصيص اليدوي */
+  marginPreset?: PrintMarginPreset;
+  /** الهامش العلوي والسفلي بالمليمتر (4 إلى 25) */
+  marginY?: number;
+  /** الهامش الجانبي الحر بالمليمتر (4 إلى 25) */
+  marginFree?: number;
+  /** هامش التسليك/التجليد بالمليمتر (6 إلى 35) */
+  marginBind?: number;
   /** إطار الصفحات (الافتراضي: مزدوج) */
   pageFrame?: PrintPageFrame;
   /** عائلة الخط للمطبوع (الافتراضي: أميري) */
@@ -114,11 +136,64 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   sections: DEFAULT_PRINT_SECTIONS,
   includeBlankRosters: false,
   showPageNumbers: true,
+  showInstitutionHeader: true,
+  marginPreset: 'official',
+  marginY: 9,
+  marginFree: 10,
+  marginBind: 22,
   pageFrame: 'double',
   fontFamily: 'amiri',
   fontScale: 'md',
   tableStyle: 'editorial',
 };
+
+function clampMm(value: number | undefined, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, value)) * 10) / 10;
+}
+
+export function resolvePrintMargins(options: PrintOptions): {
+  preset: PrintMarginPreset;
+  marginY: number;
+  marginFree: number;
+  marginBind: number;
+  effectiveBind: number;
+  sideInset: number;
+  pageFreeMm: number;
+  pageBindMm: number;
+  bodyMinHPortraitMm: number;
+  bodyMinHLandscapeMm: number;
+} {
+  const preset: PrintMarginPreset =
+    options.marginPreset === 'narrow' ||
+    options.marginPreset === 'wide' ||
+    options.marginPreset === 'custom'
+      ? options.marginPreset
+      : 'official';
+  const base = preset === 'custom' ? PRINT_MARGIN_PRESETS.official : PRINT_MARGIN_PRESETS[preset];
+  const marginY = preset === 'custom' ? clampMm(options.marginY, 4, 25, 9) : base.marginY;
+  const marginFree = preset === 'custom' ? clampMm(options.marginFree, 4, 25, 10) : base.marginFree;
+  const marginBind = preset === 'custom' ? clampMm(options.marginBind, 6, 35, 22) : base.marginBind;
+  const effectiveBind = options.bindingMode === 'standard' ? marginFree : marginBind;
+  const minSide = Math.min(marginFree, effectiveBind);
+  const sideInset = Math.round(Math.min(3.5, Math.max(0, minSide)) * 100) / 100;
+  const pageFreeMm = Math.round((marginFree - sideInset) * 100) / 100;
+  const pageBindMm = Math.round((effectiveBind - sideInset) * 100) / 100;
+  const bodyMinHPortraitMm = Math.round((297 - 2 * marginY - 2) * 100) / 100;
+  const bodyMinHLandscapeMm = Math.round((210 - 2 * marginY - 2) * 100) / 100;
+  return {
+    preset,
+    marginY,
+    marginFree,
+    marginBind,
+    effectiveBind,
+    sideInset,
+    pageFreeMm,
+    pageBindMm,
+    bodyMinHPortraitMm,
+    bodyMinHLandscapeMm,
+  };
+}
 
 const TOC_ROWS_PER_PAGE = 28;
 
@@ -258,7 +333,19 @@ function paginateChapterForA4(
   const tallFont = (options.fontFamily ?? 'amiri') !== 'amiri';
   const largeScale = options.fontScale === 'lg' || options.fontScale === 'xl';
   const fontFamilyMult = tallFont && largeScale ? 0.94 : 1;
-  const pageCapacity = Math.max(11, densityBase * orientMult * fontScaleMult * fontFamilyMult);
+  const margins = resolvePrintMargins(options);
+  const pageHeightMm = options.orientation === 'landscape' ? 210 : 297;
+  const defaultContentH = pageHeightMm - 18;
+  const headerGainMm = options.showInstitutionHeader === false ? 7 : 0;
+  const actualContentH = Math.max(120, pageHeightMm - 2 * margins.marginY + headerGainMm);
+  const marginHMult = Math.min(1.16, Math.max(0.75, actualContentH / defaultContentH));
+  const defaultBindSide = options.bindingMode === 'standard' ? 10 : 22;
+  const extraSideMm = margins.marginFree - 10 + (margins.effectiveBind - defaultBindSide);
+  const marginWMult = extraSideMm > 4 ? Math.max(0.88, 1 - extraSideMm * 0.004) : 1;
+  const pageCapacity = Math.max(
+    10,
+    densityBase * orientMult * fontScaleMult * fontFamilyMult * marginHMult * marginWMult
+  );
   const capCount = (langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities).length;
   const firstPageOverhead = capCount > 0 ? Math.min(4.2, 1.4 + capCount * 0.55) : 0.4;
   // خانة التوقيعات بارتفاع 112px (توقيع الأستاذ والمفتش والإدارة مع الخاتم)
@@ -796,7 +883,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     if (!isPreview) return;
     const root = previewRootRef.current;
     if (!root) return;
+    let cancelled = false;
     const measure = () => {
+      if (cancelled) return;
       const found: string[] = [];
       root.querySelectorAll<HTMLElement>('.print-page').forEach((el) => {
         const limit = parseFloat(getComputedStyle(el).minHeight) || 0;
@@ -813,8 +902,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     const ro = new ResizeObserver(() => measure());
     root.querySelectorAll('.print-page').forEach((el) => ro.observe(el));
     void document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
-  });
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [isPreview, options, state, curriculum, langMode, allBundles]);
   const isAllClasses =
     options.scope === 'all_classes' && Boolean(allBundles && allBundles.length > 0);
 
@@ -883,7 +975,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
   const institutionLine = [c.lycee, c.direction].map((s) => (s || '').trim()).filter(Boolean);
 
+  const showInstitutionHeader = options.showInstitutionHeader !== false;
+  const margins = resolvePrintMargins(options);
+
   const renderPageHeader = (curLv: BuiltCurriculum['level'], forceSharedAll = false) => {
+    if (!showInstitutionHeader) return null;
     const curSemAR = levelPeriodLabel(curLv);
     return (
       <div className="print-running-header flex items-center justify-between gap-3 border-b-2 border-teal-900 pb-1.5 mb-2.5 text-[length:calc(var(--print-base-size)*0.864)] text-teal-950">
@@ -1117,6 +1213,25 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         })
       : null;
 
+  const dynamicMarginCss = isPreview
+    ? `.a4-preview-sheet { --a4-pad-y: ${margins.marginY}mm; --a4-pad-free: ${margins.marginFree}mm; --a4-pad-bind: ${margins.effectiveBind}mm; }`
+    : `@page { margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-rtl-single { size: A4 portrait; margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-rtl-duplex { size: A4 portrait; margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-rtl-duplex:first { margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-rtl-duplex:left { margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-rtl-duplex:right { margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageBindMm}mm; }
+@page book-ltr-single { size: A4 portrait; margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageBindMm}mm; }
+@page book-standard { size: A4 portrait; margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-landscape-rtl { size: A4 landscape; margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-landscape-rtl-duplex { size: A4 landscape; margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-landscape-rtl-duplex:left { margin: 0mm ${margins.pageBindMm}mm 0mm ${margins.pageFreeMm}mm; }
+@page book-landscape-rtl-duplex:right { margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageBindMm}mm; }
+@page book-landscape-ltr { size: A4 landscape; margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageBindMm}mm; }
+@page book-landscape-standard { size: A4 landscape; margin: 0mm ${margins.pageFreeMm}mm 0mm ${margins.pageFreeMm}mm; }
+#print-area { --print-margin-y: ${margins.marginY}mm; --print-side-inset: ${margins.sideInset}mm; --print-body-min-h: ${margins.bodyMinHPortraitMm}mm; }
+#print-area.print-orient-landscape { --print-body-min-h: ${margins.bodyMinHLandscapeMm}mm; }`;
+
   return (
     <div
       ref={isPreview ? previewRootRef : undefined}
@@ -1128,6 +1243,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
       }
       dir={isBiof ? 'ltr' : 'rtl'}
     >
+      <style media={isPreview ? undefined : 'print'}>{dynamicMarginCss}</style>
       {isPreview && overflowSheets.length > 0 && (
         <div
           role="status"
