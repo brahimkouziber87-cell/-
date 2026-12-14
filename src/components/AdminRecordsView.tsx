@@ -313,7 +313,7 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => deleteMeeting(m.id)}
-                      className="text-slate-400 hover:text-red-600 p-1"
+                      className="text-slate-500 hover:text-red-600 p-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -407,7 +407,7 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => deleteAbsence(a.id)}
-                      className="text-slate-400 hover:text-red-600 p-1"
+                      className="text-slate-500 hover:text-red-600 p-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -416,7 +416,7 @@ export const AdminRecordsView: React.FC<AdminRecordsViewProps> = ({
               ))}
               {state.absences.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-slate-400">
+                  <td colSpan={6} className="py-6 text-center text-slate-500">
                     لا توجد رخص أو تغيبات مسجلة.
                   </td>
                 </tr>

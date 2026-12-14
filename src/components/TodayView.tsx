@@ -839,7 +839,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               قيد الإنجاز
             </button>
           </div>
-          <span className="font-mono-num text-xs text-slate-400 ltr-inline w-20 text-left">
+          <span className="font-mono-num text-xs text-slate-500 ltr-inline w-20 text-left">
             {formatDateFR(sug)}
           </span>
         </div>
@@ -1012,20 +1012,25 @@ export const TodayView: React.FC<TodayViewProps> = ({
           const clsTodaySessions = detectClassSessionsOnDate(state, cls.id, activeDate, nowDate);
           const clsTodayHours = clsTodaySessions.reduce((a, s) => a + s.durationHours, 0);
           const clsHasLive = clsTodaySessions.some((s) => s.status === 'live');
-          const statusColor =
-            p.delayHours > 5
+          // قسم لم يُسجَّل فيه أي درس بعد: لا معنى لعداد «التأخر» (يحسب كل الساعات المنقضية منذ بداية الموسم)
+          const notStarted = p.doneCount === 0 && p.inProgressCount === 0;
+          const statusColor = notStarted
+            ? 'text-slate-600'
+            : p.delayHours > 5
               ? 'text-red-700'
               : p.delayHours > 2
                 ? 'text-amber-700'
                 : 'text-emerald-700';
-          const barColor =
-            p.delayHours > 5
+          const barColor = notStarted
+            ? 'bg-slate-400'
+            : p.delayHours > 5
               ? 'bg-red-600'
               : p.delayHours > 2
                 ? 'bg-amber-500'
                 : 'bg-teal-700';
-          const statusLabel =
-            p.delayHours > 2
+          const statusLabel = notStarted
+            ? 'لم يُسجَّل أي درس بعد'
+            : p.delayHours > 2
               ? `تأخر بـ ${p.delayHours} س`
               : p.delayHours < -2
                 ? `تقدم بـ ${-p.delayHours} س`
@@ -1061,7 +1066,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     ({clsTodayHours} س)
                   </span>
                 ) : (
-                  <span className="text-slate-400">لا توجد حصة مبرمجة في هذا اليوم</span>
+                  <span className="text-slate-500">لا توجد حصة مبرمجة في هذا اليوم</span>
                 )}
               </div>
 

@@ -1453,7 +1453,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                               محفوظ
                             </span>
                           ) : (
-                            <span className="text-[10px] text-slate-400 shrink-0">
+                            <span className="text-[10px] text-slate-500 shrink-0">
                               افتراضي
                             </span>
                           )}
