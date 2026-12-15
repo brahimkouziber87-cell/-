@@ -10,9 +10,11 @@
  */
 
 import { ANNUAL_SOURCES, nullProtoRecord } from './curricula';
+import type { IndexedChapter } from '../types';
 import { DIDACTICS_1BSE } from './didactics/didactics_1bse';
 import { DIDACTICS_2BSE_S2 } from './didactics/didactics_2bse';
 import { DIDACTICS_LSH } from './didactics/didactics_lsh';
+import { DIDACTICS_SM_ECO } from './didactics/didactics_sm_eco';
 import { DIDACTICS_TCS } from './didactics/didactics_tcs';
 
 export interface LessonDidactics {
@@ -242,19 +244,229 @@ export const LESSON_DIDACTICS: Record<string, LessonDidactics> = nullProtoRecord
     ...DIDACTICS_1BSE,
     ...DIDACTICS_2BSE_S1,
     ...DIDACTICS_2BSE_S2,
+    ...DIDACTICS_SM_ECO,
   })
 );
 
+const SHARED_DIDACTIC_LEVEL_ALIASES: Record<string, string> = {
+  TCT_S1: 'TCS_S1',
+  TCT_S2: 'TCS_S2',
+  '2BSTE_S1': '2BSE_S1',
+  '2BSTE_S2': '2BSE_S2',
+  '1BSTE_S1': '1BSE_S1',
+  '1BSTE_S2': '1BSE_S2',
+  '2BSGC_S1': '2BECO_S1',
+  '2BSGC_S2': '2BECO_S2',
+  TCO_S1: 'TCLSH_S1',
+  TCO_S2: 'TCLSH_S2',
+};
+
+const SHARED_1BSM_CHAPTER_ALIASES: Record<string, string> = {
+  '1BSM_S1|L3': '1BSE_S1|L2',
+  '1BSM_S1|L4': '1BSE_S1|L3',
+  '1BSM_S1|L5': '1BSE_S1|L4',
+  '1BSM_S1|L6': '1BSE_S1|L6',
+  '1BSM_S1|L7': '1BSE_S1|L5',
+  '1BSM_S2|L1': '1BSE_S2|L1',
+  '1BSM_S2|L2': '1BSE_S2|L2',
+  '1BSM_S2|L3': '1BSE_S2|L3',
+  '1BSM_S2|L6': '1BSE_S2|L5',
+};
+
+function lookupSemesterDidactics(semKey: string, chId: string): LessonDidactics | null {
+  const direct = LESSON_DIDACTICS[`${semKey}|${chId}`];
+  if (direct) return direct;
+  const smAlias = SHARED_1BSM_CHAPTER_ALIASES[`${semKey}|${chId}`];
+  if (smAlias && LESSON_DIDACTICS[smAlias]) return LESSON_DIDACTICS[smAlias];
+  const levelAlias = SHARED_DIDACTIC_LEVEL_ALIASES[semKey];
+  if (levelAlias && LESSON_DIDACTICS[`${levelAlias}|${chId}`]) {
+    return LESSON_DIDACTICS[`${levelAlias}|${chId}`];
+  }
+  return null;
+}
+
 export function getLessonDidactics(levelKey: string, chapterId: string): LessonDidactics | null {
-  const direct = LESSON_DIDACTICS[`${levelKey}|${chapterId}`];
+  const direct = lookupSemesterDidactics(levelKey, chapterId);
   if (direct) return direct;
   // الدفتر السنوي: دروس الأسدس الأول بمعرفاتها، ودروس الأسدس الثاني أعيد ترقيمها
   const src = ANNUAL_SOURCES[levelKey];
   if (!src) return null;
   const s2Id = Object.keys(src.chapterMap).find((k) => src.chapterMap[k] === chapterId);
-  return (
-    (s2Id ? LESSON_DIDACTICS[`${src.s2}|${s2Id}`] : LESSON_DIDACTICS[`${src.s1}|${chapterId}`]) ?? null
+  return s2Id
+    ? lookupSemesterDidactics(src.s2, s2Id)
+    : lookupSemesterDidactics(src.s1, chapterId);
+}
+
+/**
+ * يبني معطيات ديداكتيكية فرنسية متخصصة (المسالك الدولية BIOF) لكل درس وفق مجاله الرياضي
+ * والتوجيهات التربوية الرسمية (2007) والقدرات المنتظرة للدرس.
+ */
+export function getLessonDidacticsFR(
+  chapter: IndexedChapter,
+  prevChapter: IndexedChapter | null,
+  nextChapter: IndexedChapter | null,
+  levelNameFR: string,
+  diagFrList: string[] = []
+): LessonDidactics {
+  const titleL = `${chapter.fr} ${chapter.sections.map((s) => s.fr).join(' ')}`.toLowerCase();
+  const hasTice = chapter.items.some((it) => it.badge === 'TICE');
+  const secSummary = chapter.sections
+    .slice(0, 3)
+    .map((s) => s.fr.replace(/^[IVX]+\.\s*/, '').trim())
+    .filter(Boolean);
+
+  const prerequisites: string[] = [];
+  const orientations: string[] = [];
+  const extensions: string[] = [];
+  const difficulties: string[] = [];
+  const remediation: string[] = [];
+
+  if (prevChapter) {
+    prerequisites.push(`Acquis structurants du chapitre précédent : « ${prevChapter.fr} »`);
+  }
+  if (diagFrList.length > 0) {
+    prerequisites.push(...diagFrList.slice(0, 2));
+  }
+
+  if (/(continu|limite|dériv|étude de fonction|t\.a\.f|rolle)/.test(titleL)) {
+    prerequisites.push(
+      'Calcul algébrique, factorisation, étude de signe et fonctions de référence des niveaux antérieurs'
+    );
+    orientations.push(
+      `Approcher les notions analytiques graphiquement avant leur institutionnalisation formelle (${levelNameFR})`,
+      'Vérifier explicitement les hypothèses des théorèmes (continuité sur un intervalle, dérivabilité, monotonie stricte pour le T.V.I. ou la bijection)',
+      'Articuler systématiquement le registre algébrique (calcul de limites / dérivées) et l’interprétation géométrique (asymptotes, demi-tangentes, concavité)'
+    );
+    difficulties.push(
+      'Application du T.V.I. ou du théorème de la bijection sans vérifier toutes les hypothèses (continuité, monotonie stricte)',
+      'Erreurs dans la levée des formes indéterminées ou l’oubli du facteur $u\'(x)$ lors de la dérivation d’une fonction composée',
+      'Confusion entre branche parabolique et asymptote oblique ou incohérence entre tableau de variations et courbe $\\mathcal{C}_f$'
+    );
+    remediation.push(
+      'Exiger un canevas rédactionnel fixe listant chaque hypothèse avant la conclusion du théorème',
+      'Proposer des contre-exemples graphiques (fonctions discontinues ou non dérivables en un point) et valider les tracés sur GeoGebra'
+    );
+  } else if (/(logarithm|exponent|primitiv|intégral|différentiel)/.test(titleL)) {
+    prerequisites.push(
+      'Continuité, dérivabilité des fonctions composées et théorème de la fonction réciproque'
+    );
+    orientations.push(
+      'Introduire les nouvelles fonctions et techniques de calcul intégral en s’appuyant sur la continuité et la lecture inverse des dérivées usuelles',
+      'Mettre l’accent sur les limites de référence (croissances comparées), le domaine de validité et l’interprétation géométrique des aires et volumes'
+    );
+    difficulties.push(
+      'Oubli de la condition d’existence ($u(x)>0$ pour $\\ln(u)$) lors de la résolution d’équations ou d’inéquations',
+      'Confusion entre dérivée et primitive, oubli de la constante d’intégration ou du signe de $f(x)-g(x)$ dans un calcul d’aire'
+    );
+    remediation.push(
+      'Imposer la détermination préalable du domaine d’étude en tête de toute résolution',
+      'Systématiser la vérification par dérivation après chaque calcul de primitive ou d’intégration par parties'
+    );
+  } else if (/(suite)/.test(titleL)) {
+    prerequisites.push(
+      'Raisonnement par récurrence, encadrement dans $\\mathbb{R}$ et variations d’une fonction numérique'
+    );
+    orientations.push(
+      'Exploiter les suites arithmétiques et géométriques auxiliaires ainsi que les critères de convergence monotone et d’encadrement',
+      'Pour les suites récurrentes $u_{n+1}=f(u_n)$, articuler encadrement par récurrence, monotonie, convergence puis résolution de $f(\\ell)=\\ell$ sous continuité de $f$'
+    );
+    difficulties.push(
+      'Passage direct à l’équation $f(\\ell)=\\ell$ sans avoir préalablement établi la convergence de la suite $(u_n)$',
+      'Rédaction défectueuse de l’hérédité dans la récurrence ou erreur sur le nombre de termes $n-p+1$ d’une somme'
+    );
+    remediation.push(
+      'Adopter une rédaction-type de la récurrence (initialisation, hypothèse fixée pour un $n$, hérédité, conclusion)',
+      'Visualiser les premiers termes en escalier ou en escargot à l’aide de $\\mathcal{C}_f$ et de la droite $y=x$'
+    );
+  } else if (/(complexe)/.test(titleL)) {
+    prerequisites.push(
+      'Calcul trigonométrique, produit scalaire, vecteurs et équations du second degré dans $\\mathbb{R}$'
+    );
+    orientations.push(
+      'Maîtriser le passage entre forme algébrique, trigonométrique et exponentielle $re^{i\\theta}$ (formules de Moivre et d’Euler)',
+      'Traduire les configurations géométriques (distances, angles orientés, alignement, orthogonalité, transformations) en écritures complexes'
+    );
+    difficulties.push(
+      'Détermination erronée de l’argument selon le quadrant ou écriture abusive du radical $\\sqrt{\\Delta}$ pour un complexe non réel positif',
+      'Inversion de l’ordre des affixes dans le quotient $\\frac{z_C-z_A}{z_B-z_A}$ associé à l’angle $(\\overrightarrow{AB},\\overrightarrow{AC})$'
+    );
+    remediation.push(
+      'Représenter systématiquement le point image dans le plan complexe avant tout calcul de module et d’argument',
+      'Dresser un tableau de correspondance entre relations complexes et propriétés géométriques'
+    );
+  } else if (/(arithmét|structure|algébrique|ensemble|logique)/.test(titleL)) {
+    prerequisites.push(
+      'Propriétés des entiers, divisibilité, connecteurs logiques et modes de raisonnement mathématique'
+    );
+    orientations.push(
+      'Développer la rigueur démonstrative : quantificateurs $\\forall$ et $\\exists$, contraposée, absurde, disjonction des cas et récurrence',
+      'Illustrer les concepts arithmétiques (division euclidienne, congruences, Bézout, Gauss) et algébriques par des exemples structurants'
+    );
+    difficulties.push(
+      'Inversion de l’ordre des quantificateurs ou négation incorrecte d’une implication $P\\Rightarrow Q$',
+      'Application du théorème de Gauss ou simplification d’une congruence sans vérifier l’hypothèse $\\mathrm{pgcd}(a,n)=1$'
+    );
+    remediation.push(
+      'Vérifier explicitement les conditions de primalité ou de stabilité avant d’invoquer tout théorème arithmétique ou algébrique',
+      'Recourir à des contre-exemples numériques ciblés pour corriger les représentations erronées'
+    );
+  } else if (/(probabil|dénombre|statist)/.test(titleL)) {
+    prerequisites.push(
+      'Opérations sur les ensembles finis, arbres de choix, pourcentages et sommes finies'
+    );
+    orientations.push(
+      'Modéliser rigoureusement l’expérience aléatoire ou la situation de dénombrement (tirages simultanés, successifs avec ou sans remise)',
+      'Exploiter les arbres pondérés, les probabilités conditionnelles, la formule des probabilités totales et les variables aléatoires (loi binomiale)'
+    );
+    difficulties.push(
+      'Confusion entre tirage avec ordre ($A_n^p$, $n^p$) et sans ordre ($C_n^p$), ou entre événements incompatibles et événements indépendants',
+      'Confusion entre probabilité conditionnelle $P_A(B)$ et probabilité de l’intersection $P(A\\cap B)$'
+    );
+    remediation.push(
+      'Traduire systématiquement l’énoncé par un arbre pondéré en vérifiant que la somme des branches issues d’un nœud vaut $1$',
+      'Utiliser un tableau comparatif des modèles d’urnes et vérifier la cohérence de la loi de probabilité ($\\sum p_i = 1$)'
+    );
+  } else {
+    prerequisites.push(
+      'Calcul vectoriel, repérage analytique, trigonométrie et configurations géométriques fondamentales'
+    );
+    orientations.push(
+      `Respecter les orientations pédagogiques officielles (${levelNameFR}) en privilégiant une situation-problème de découverte`,
+      'Articuler l’outil vectoriel, le produit scalaire / vectoriel et le repérage analytique pour caractériser droites, plans, cercles ou sphères'
+    );
+    difficulties.push(
+      'Confusion entre représentation paramétrique et équation cartésienne, ou erreurs de signes dans les coordonnées vectorielles',
+      'Difficulté de visualisation spatiale ou d’orientation des angles dans le plan'
+    );
+    remediation.push(
+      'S’appuyer systématiquement sur une figure codée (et une simulation dynamique GeoGebra 2D/3D) avant la mise en équation',
+      'Vérifier les résultats analytiques (appartenance d’un point, orthogonalité d’un vecteur normal) par substitution directe'
+    );
+  }
+
+  if (secSummary.length > 0) {
+    orientations.push(`Progression structurée autour des axes : ${secSummary.join(' · ')}`);
+  }
+  if (hasTice) {
+    orientations.push(
+      'Intégrer l’outil informatique (GeoGebra / Tableur / Calculatrice) pour conjecturer, visualiser et valider les résultats'
+    );
+  }
+
+  if (nextChapter) {
+    extensions.push(`Prolongement direct dans le programme : « ${nextChapter.fr} »`);
+  }
+  extensions.push(
+    'Réinvestissement dans les problèmes de synthèse, les devoirs surveillés (Note 142-08) et les applications en Physique-Chimie / SVT / Économie'
   );
+
+  return {
+    prerequisites,
+    orientations,
+    extensions,
+    difficulties,
+    remediation,
+  };
 }
 
 export function formatDidacticList(items: string[]): string {

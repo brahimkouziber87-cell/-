@@ -12,6 +12,7 @@ import {
   formatDateFR,
   formatHoursLabel,
   formatSessionDurationAR,
+  getChapterFreeSessions,
   getLogEntry,
   getLoggedItemHours,
   getSessionDisplayHours,
@@ -201,6 +202,8 @@ export interface PrintSectionsConfig {
 
 export interface PrintOptions {
   scope: PrintScope;
+  /** تصفية الطباعة على قسم منفرد واحد ('ALL' لجميع أقسام المستوى، أو معرّف القسم لطباعة دفتر قسم مستقل للنظارة) */
+  classFilterId?: string;
   bindingMode: PrintBindingMode;
   orientation: PrintOrientation;
   colorTheme: PrintColorTheme;
@@ -248,6 +251,7 @@ export const DEFAULT_PRINT_SECTIONS: PrintSectionsConfig = {
 
 export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   scope: 'semester',
+  classFilterId: 'ALL',
   bindingMode: 'rtl_single',
   orientation: 'portrait',
   colorTheme: 'official',
@@ -532,12 +536,46 @@ function paginateChapterForA4(
 
 const isDuplexBinding = (options: PrintOptions) => options.bindingMode === 'rtl_duplex';
 
+export function filterBundleByClassOption(
+  bundle: SemesterBundle,
+  options: PrintOptions
+): SemesterBundle {
+  if (
+    options.scope !== 'semester' ||
+    !options.classFilterId ||
+    options.classFilterId === 'ALL'
+  ) {
+    return bundle;
+  }
+  const matched = bundle.state.config.classes.filter(
+    (cls) => cls.id === options.classFilterId
+  );
+  if (matched.length === 0) return bundle;
+  return {
+    ...bundle,
+    state: {
+      ...bundle.state,
+      config: {
+        ...bundle.state.config,
+        classes: matched,
+      },
+      freeSessions: bundle.state.freeSessions.filter(
+        (fs) => fs.classId === options.classFilterId
+      ),
+      students: bundle.state.students.filter(
+        (st) => st.classId === options.classFilterId
+      ),
+    },
+  };
+}
+
 export function buildPrintPageIndex(
   primary: SemesterBundle,
   options: PrintOptions = DEFAULT_PRINT_OPTIONS,
   allBundles?: SemesterBundle[],
   langMode: LangMode = 'bilingual'
 ): PrintPageIndexEntry[] {
+  const effectivePrimary = filterBundleByClassOption(primary, options);
   const sec = options.sections;
   const pages: PrintPageIndexEntry[] = [];
   const bundles: Array<{ bundle: SemesterBundle; prefix: string; tag: string; groupLabel: string }> =
@@ -553,10 +591,10 @@ export function buildPrintPageIndex(
         })
       : [
             {
-              bundle: primary,
+              bundle: effectivePrimary,
               prefix: 's',
-              tag: levelPeriodLabel(primary.curriculum.level),
-              groupLabel: primary.curriculum.level.annual ? 'محتوى الدفتر' : 'محتوى الأسدس',
+              tag: levelPeriodLabel(effectivePrimary.curriculum.level),
+              groupLabel: effectivePrimary.curriculum.level.annual ? 'محتوى الدفتر' : 'محتوى الأسدس',
             },
           ];
 
@@ -665,7 +703,7 @@ export function buildPrintPageIndex(
       if (kind === 'L' && sec.lessons) {
         const ch = cur.chapters.find((cItem) => cItem.n === ref);
         if (ch) {
-          const chFree = st.freeSessions.filter((fs) => fs.chapterId === ch.id);
+          const chFree = getChapterFreeSessions(st, cur, ch.id);
           const slices = paginateChapterForA4(ch, chFree, st, options, langMode);
           slices.forEach((slice) => {
             const suffix = slices.length > 1 ? ` (${slice.partIdx + 1}/${slices.length})` : '';
@@ -1010,7 +1048,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   allBundles,
 }) => {
   const sec = options.sections;
-  const primaryBundle: SemesterBundle = { state, curriculum };
+  const primaryBundle: SemesterBundle = filterBundleByClassOption(
+    { state, curriculum },
+    options
+  );
 
   // المعاينة: كشف الأوراق التي يتجاوز محتواها صفحة A4 (ستُطبع على أكثر من صفحة فيختل الترقيم)
   const previewRootRef = useRef<HTMLDivElement | null>(null);
@@ -1050,7 +1091,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     ? allBundles.map((b) => ({ bundle: b, prefix: b.curriculum.level.key }))
     : [{ bundle: primaryBundle, prefix: 's' }];
 
-  const c = state.config;
+  const c = primaryBundle.state.config;
   const lv = curriculum.level;
 
   // Deduplicated classes across all included tracks (so S1+S2 of the same track doesn't duplicate class rows)
@@ -2187,7 +2228,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 if (!sec.lessons) return null;
                 const ch = curCurriculum.chapters.find((cItem) => cItem.n === ref);
                 if (!ch) return null;
-                const chFree = curState.freeSessions.filter((fs) => fs.chapterId === ch.id);
+                const chFree = getChapterFreeSessions(curState, curCurriculum, ch.id);
                 const capList =
                   langMode === 'biof' && ch.capacitiesFR.length > 0 ? ch.capacitiesFR : ch.capacities;
                 const slices = paginateChapterForA4(ch, chFree, curState, options, langMode);

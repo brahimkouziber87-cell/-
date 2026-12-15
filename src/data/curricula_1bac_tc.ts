@@ -1733,7 +1733,7 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
   cover: 'السنة الأولى من سلك الباكالوريا — شعبة الآداب والعلوم الإنسانية (تحضير للامتحان الجهوي)',
   coverFR: r`1\textsuperscript{ère} Bac Lettres et Sciences Humaines`,
   weeklyHours: 2,
-  coefficient: 2,
+  coefficient: 1,
   dsCount: 2,
   dsDurationHours: 1,
   dmCount: 2,

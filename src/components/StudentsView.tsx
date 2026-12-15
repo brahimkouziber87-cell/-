@@ -21,6 +21,7 @@ import {
   exportClassToExcel,
   findBestClassMatch,
   MassarFileTooLargeError,
+  remapSheetForAnnualSemester,
   reparseMassarSheetWithMapping,
   type MassarColumnMapping,
   type MassarParsedSheet,
@@ -76,6 +77,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     analysis: MassarWorkbookAnalysis;
     selectedSheetIdx: number;
     sheetClassMap: Record<number, string>;
+    targetSemester: 1 | 2;
     mergeUpdateGrades: boolean;
     syncGenderStats: boolean;
     showColumnMapper: boolean;
@@ -129,7 +131,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     targetClassId: string,
     imported: StudentRecord[],
     mode: 'merge' | 'replace',
-    mergeUpdateGrades: boolean
+    mergeUpdateGrades: boolean,
+    activeImportSemester: 1 | 2 = gradeSemester
   ): { nextStudents: StudentRecord[]; added: number; updated: number } => {
     const normalizedImported = imported.map((s) => ({
       ...s,
@@ -137,12 +140,53 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     }));
 
     if (mode === 'replace') {
+      // في الدفتر السنوي: استبدال لائحة القسم في أحد الأسدسين يحتفظ بنقط الأسدس الآخر للتلاميذ المطابقين
+      const preservedOtherSemKeys = isAnnual
+        ? new Set(
+            curriculum.level.evals
+              .filter((e) => (e.semester ?? 1) !== activeImportSemester)
+              .map((e) => e.id)
+          )
+        : null;
+
+      const prevClassStudents = allStudents.filter((s) => s.classId === targetClassId);
+      const prevByCode = new Map<string, StudentRecord>();
+      const prevByName = new Map<string, StudentRecord>();
+      if (preservedOtherSemKeys && preservedOtherSemKeys.size > 0) {
+        prevClassStudents.forEach((prevSt) => {
+          if (prevSt.massarCode.trim()) {
+            prevByCode.set(prevSt.massarCode.trim().toLowerCase(), prevSt);
+          }
+          if (prevSt.fullName.trim()) {
+            prevByName.set(prevSt.fullName.trim().toLowerCase(), prevSt);
+          }
+        });
+      }
+
+      const safeReplaced = normalizedImported.map((imp) => {
+        if (!preservedOtherSemKeys || preservedOtherSemKeys.size === 0) return imp;
+        const codeKey = imp.massarCode.trim().toLowerCase();
+        const nameKey = imp.fullName.trim().toLowerCase();
+        const matchedPrev =
+          (codeKey ? prevByCode.get(codeKey) : undefined) ??
+          (nameKey ? prevByName.get(nameKey) : undefined);
+        if (!matchedPrev) return imp;
+        const mergedGrades: Record<string, number | ''> = { ...imp.grades };
+        preservedOtherSemKeys.forEach((k) => {
+          const oldVal = matchedPrev.grades[k];
+          if (typeof oldVal === 'number' && mergedGrades[k] === undefined) {
+            mergedGrades[k] = oldVal;
+          }
+        });
+        return { ...imp, grades: mergedGrades };
+      });
+
       return {
         nextStudents: [
           ...allStudents.filter((s) => s.classId !== targetClassId),
-          ...normalizedImported,
+          ...safeReplaced,
         ],
-        added: normalizedImported.length,
+        added: safeReplaced.length,
         updated: 0,
       };
     }
@@ -244,7 +288,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         targetClassId,
         sheet.students,
         mode,
-        importPreview.mergeUpdateGrades
+        importPreview.mergeUpdateGrades,
+        importPreview.targetSemester
       );
       summary = { added: res.added, updated: res.updated };
 
@@ -310,7 +355,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           targetClassId,
           sheet.students,
           mode,
-          importPreview.mergeUpdateGrades
+          importPreview.mergeUpdateGrades,
+          importPreview.targetSemester
         );
         runningStudents = res.nextStudents;
         totalAdded += res.added;
@@ -370,15 +416,33 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         sheetClassMap[idx] = matched;
       });
 
-      const hasAnyGender = analysis.sheets.some((s) => s.detectedColumns.hasGender);
+      const detectedSem = analysis.sheets.find((s) => s.detectedSemester)?.detectedSemester;
+      const effectiveSem: 1 | 2 = isAnnual ? (detectedSem ?? gradeSemester) : 1;
+      if (isAnnual && effectiveSem !== gradeSemester) {
+        setGradeSemester(effectiveSem);
+      }
+
+      const remappedSheets = isAnnual
+        ? analysis.sheets.map((sh, idx) =>
+            remapSheetForAnnualSemester(
+              sh,
+              effectiveSem,
+              curriculum.level.evals,
+              sheetClassMap[idx] || activeClassId
+            )
+          )
+        : analysis.sheets;
+
+      const hasAnyGender = remappedSheets.some((s) => s.detectedColumns.hasGender);
 
       setImportPreview({
-        analysis,
+        analysis: { ...analysis, sheets: remappedSheets },
         selectedSheetIdx: analysis.defaultSelectedIdx,
         sheetClassMap,
+        targetSemester: effectiveSem,
         mergeUpdateGrades: true,
         syncGenderStats: hasAnyGender,
-        showColumnMapper: analysis.sheets.some((s) => s.students.length === 0),
+        showColumnMapper: remappedSheets.some((s) => s.students.length === 0),
       });
     } catch (err) {
       onToast(
@@ -409,6 +473,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           formatDetected: sheet.formatDetected,
           detectedClassName: sheet.detectedClassName,
           detectedLevelName: sheet.detectedLevelName,
+          detectedSemester: sheet.detectedSemester,
         }
       );
       const nextSheets = prev.analysis.sheets.map((s, sIdx) =>
@@ -890,6 +955,45 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <span className="text-[11px] text-slate-500">
                       · المستوى (D9): <strong className="text-slate-800">{activeSheet.detectedLevelName}</strong>
                     </span>
+                  )}
+                  {isAnnual && (
+                    <div className="inline-flex items-center gap-1.5 mr-1 pl-2 border-r border-slate-200 pr-2.5">
+                      <span className="font-semibold text-slate-700">أسدس النقط:</span>
+                      <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-md">
+                        {([1, 2] as const).map((sem) => (
+                          <button
+                            key={sem}
+                            type="button"
+                            onClick={() => {
+                              setGradeSemester(sem);
+                              setImportPreview((prev) => {
+                                if (!prev || prev.targetSemester === sem) return prev;
+                                const nextSheets = prev.analysis.sheets.map((sh, sIdx) =>
+                                  remapSheetForAnnualSemester(
+                                    sh,
+                                    sem,
+                                    curriculum.level.evals,
+                                    prev.sheetClassMap[sIdx] || activeClassId
+                                  )
+                                );
+                                return {
+                                  ...prev,
+                                  targetSemester: sem,
+                                  analysis: { ...prev.analysis, sheets: nextSheets },
+                                };
+                              });
+                            }}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold transition-colors ${
+                              importPreview.targetSemester === sem
+                                ? 'bg-teal-800 text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {sem === 1 ? 'الأسدس 1' : 'الأسدس 2'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
 

@@ -2,6 +2,7 @@ import type { BuiltCurriculum } from '../data/curricula';
 import type {
   ClassConfig,
   EvalRecord,
+  FreeSessionEntry,
   GradeStats,
   HolidayItem,
   IndexedItem,
@@ -110,6 +111,72 @@ export function isHoliday(state: SemesterState, dateStr: string): boolean {
   );
 }
 
+const ISO_DATE_CHECK = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * يتحقق مما إذا كان التاريخ يقع ضمن رخصة إدارية / مرضية / تكوين مستمر مسجلة في السجلات الإدارية.
+ */
+export function isJustifiedAbsenceDate(state: SemesterState, dateStr: string): boolean {
+  if (!ISO_DATE_CHECK.test(dateStr)) return false;
+  return (state.absences || []).some((a) => {
+    const from = (a.from || '').trim();
+    if (!ISO_DATE_CHECK.test(from)) return false;
+    const rawTo = (a.to || '').trim();
+    const to = ISO_DATE_CHECK.test(rawTo) && rawTo >= from ? rawTo : from;
+    return dateStr >= from && dateStr <= to;
+  });
+}
+
+/**
+ * يُلحق كل حصة مستقلة (freeSession) بدرس واحد حصراً في المقرر:
+ * - إن كان لها chapterId صالح في المقرر الحالي تُنسب إليه.
+ * - إن كانت بلا chapterId (دعم عام، تحضير وطني شامل، تغيب/تعليق...) تُنسب زمنياً إلى آخر درس سُجلت فيه حصة للقسم قبل أو في نفس تاريخها، وإلا لأول درس في المقرر.
+ * وبذلك لا تسقط أي حصة مستقلة من العرض أو الطباعة الرسمية A4 أو تصدير XeLaTeX.
+ */
+export function getChapterFreeSessions(
+  state: SemesterState,
+  curriculum: BuiltCurriculum,
+  chapterId: string
+): FreeSessionEntry[] {
+  if (!state.freeSessions.length || !curriculum.chapters.length) return [];
+  const activeClassIds = new Set(state.config.classes.map((c) => c.id));
+  const fallbackFirstId = curriculum.chapters[0].id;
+
+  const resolveEffectiveChapterId = (fs: FreeSessionEntry): string => {
+    if (fs.chapterId && curriculum.chapterMap[fs.chapterId]) {
+      return fs.chapterId;
+    }
+    let bestChapterId: string | null = null;
+    let bestDate = '';
+    for (const it of curriculum.items) {
+      const log = state.real[`${fs.classId}|${it.id}`];
+      if (log?.date && log.date <= fs.date && log.date >= bestDate) {
+        bestDate = log.date;
+        bestChapterId = it.ch;
+      }
+    }
+    if (bestChapterId && curriculum.chapterMap[bestChapterId]) {
+      return bestChapterId;
+    }
+    for (const it of curriculum.items) {
+      for (const cls of state.config.classes) {
+        const log = state.real[`${cls.id}|${it.id}`];
+        if (log?.date && log.date <= fs.date && log.date >= bestDate) {
+          bestDate = log.date;
+          bestChapterId = it.ch;
+        }
+      }
+    }
+    return bestChapterId && curriculum.chapterMap[bestChapterId]
+      ? bestChapterId
+      : fallbackFirstId;
+  };
+
+  return state.freeSessions.filter(
+    (fs) => activeClassIds.has(fs.classId) && resolveEffectiveChapterId(fs) === chapterId
+  );
+}
+
 export interface ScheduledHourSlot {
   date: string;
   h: string;
@@ -143,7 +210,7 @@ export function computeClassSlots(
       const d = new Date(mon);
       d.setDate(d.getDate() + s.d - 1);
       const t = isoDate(d);
-      if (!isHoliday(state, t) && !lostDates.has(t)) {
+      if (!isHoliday(state, t) && !isJustifiedAbsenceDate(state, t) && !lostDates.has(t)) {
         wk.push({ date: t, h: s.h, dur: Number(s.dur) || 1 });
       }
     });
@@ -300,14 +367,14 @@ export function findDateForClassSlot(
       .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
       .map((fs) => fs.date)
   );
-  if (!isHoliday(state, candidateIso) && !lostDates.has(candidateIso)) {
+  if (!isHoliday(state, candidateIso) && !isJustifiedAbsenceDate(state, candidateIso) && !lostDates.has(candidateIso)) {
     return candidateIso;
   }
   for (let weekShift = 1; weekShift <= 4; weekShift++) {
     const next = new Date(candidate);
     next.setDate(next.getDate() + weekShift * 7);
     const nextIso = isoDate(next);
-    if (!isHoliday(state, nextIso) && !lostDates.has(nextIso)) return nextIso;
+    if (!isHoliday(state, nextIso) && !isJustifiedAbsenceDate(state, nextIso) && !lostDates.has(nextIso)) return nextIso;
   }
   return candidateIso;
 }
@@ -955,7 +1022,7 @@ export function detectClassSessionsOnDate(
   now: Date = new Date(),
   precomputedSlots?: ScheduledHourSlot[]
 ): DetectedClassSession[] {
-  if (isHoliday(state, dateStr)) return [];
+  if (isHoliday(state, dateStr) || isJustifiedAbsenceDate(state, dateStr)) return [];
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length) return [];
 
@@ -1060,7 +1127,7 @@ export function findNextScheduledClassSession(
     const d = new Date(base);
     d.setDate(d.getDate() + offset);
     const iso = isoDate(d);
-    if (isHoliday(state, iso) || lostDates.has(iso)) continue;
+    if (isHoliday(state, iso) || isJustifiedAbsenceDate(state, iso) || lostDates.has(iso)) continue;
     const daySlots = cls.slots
       .filter((s) => Number(s.d) === d.getDay())
       .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));

@@ -9,11 +9,99 @@ import { CURRICULA_2BAC } from './curricula_2bac';
 import { CURRICULA_LSH } from './curricula_lsh';
 import { getTrackNorm } from './norms';
 
-const RAW_CURRICULA: Record<string, LevelCurriculum> = {
+const BASE_RAW_CURRICULA: Record<string, LevelCurriculum> = {
   ...CURRICULA_2BAC,
   ...CURRICULA_1BAC_TC,
   // TCLSH_S1 و 1BLSH_S1 حسب التوزيع الدوري الرسمي (5 دروس و 4 دروس)
   ...CURRICULA_LSH,
+};
+
+function deriveSharedTrackSemesters(
+  base: Record<string, LevelCurriculum>,
+  sourceTrack: string,
+  target: {
+    trackCode: string;
+    nameAR: string;
+    nameFR: string;
+    short: string;
+    cover: string;
+    coverFR: string;
+    coefficient: number;
+    filePrefix: string;
+    defaultClasses: string[];
+  }
+): Record<string, LevelCurriculum> {
+  const out: Record<string, LevelCurriculum> = {};
+  ([1, 2] as const).forEach((sem) => {
+    const src = base[`${sourceTrack}_S${sem}`];
+    if (!src) return;
+    const semAR = sem === 1 ? 'الأسدس الأول' : 'الأسدس الثاني';
+    const semFR = sem === 1 ? 'Semestre I' : 'Semestre II';
+    const key = `${target.trackCode}_S${sem}`;
+    out[key] = {
+      ...src,
+      key,
+      legacyKey: undefined,
+      trackCode: target.trackCode,
+      name: `${target.nameAR} — ${semAR}`,
+      nameFR: `${target.nameFR} — ${semFR}`,
+      short: `${target.short} · S${sem}`,
+      cover: target.cover,
+      coverFR: target.coverFR,
+      coefficient: target.coefficient,
+      file: `${target.filePrefix}_S${sem}`,
+      defaultClasses: [...target.defaultClasses],
+    };
+  });
+  return out;
+}
+
+const RAW_CURRICULA: Record<string, LevelCurriculum> = {
+  ...BASE_RAW_CURRICULA,
+  ...deriveSharedTrackSemesters(BASE_RAW_CURRICULA, '2BECO', {
+    trackCode: '2BSGC',
+    nameAR: 'الثانية باكالوريا علوم التدبير المحاسباتي',
+    nameFR: '2ème Bac Sciences de Gestion Comptable',
+    short: '2BAC SGC',
+    cover: 'السنة الثانية من سلك الباكالوريا — مسلك علوم التدبير المحاسباتي',
+    coverFR: String.raw`2\textsuperscript{ème} Bac Sciences de Gestion Comptable`,
+    coefficient: 4,
+    filePrefix: 'cahier_textes_2BAC_SGC',
+    defaultClasses: ['2BAC SGC1', '2BAC SGC2'],
+  }),
+  ...deriveSharedTrackSemesters(BASE_RAW_CURRICULA, '2BSE', {
+    trackCode: '2BSTE',
+    nameAR: 'الثانية باكالوريا علوم وتكنولوجيات كهربائية وميكانيكية',
+    nameFR: '2ème Bac Sciences et Technologies (STE / STM)',
+    short: '2BAC STE/STM',
+    cover: 'السنة الثانية من سلك الباكالوريا — شعبة العلوم والتكنولوجيات (STE / STM)',
+    coverFR: String.raw`2\textsuperscript{ème} Bac Sciences et Technologies (STE / STM)`,
+    coefficient: 7,
+    filePrefix: 'cahier_textes_2BAC_STE',
+    defaultClasses: ['2BAC STE1', '2BAC STM1'],
+  }),
+  ...deriveSharedTrackSemesters(BASE_RAW_CURRICULA, '1BSE', {
+    trackCode: '1BSTE',
+    nameAR: 'الأولى باكالوريا علوم وتكنولوجيات كهربائية وميكانيكية',
+    nameFR: '1ère Bac Sciences et Technologies (STE / STM)',
+    short: '1BAC STE/STM',
+    cover: 'السنة الأولى من سلك الباكالوريا — شعبة العلوم والتكنولوجيات (STE / STM)',
+    coverFR: String.raw`1\textsuperscript{ère} Bac Sciences et Technologies (STE / STM)`,
+    coefficient: 6,
+    filePrefix: 'cahier_textes_1BAC_STE',
+    defaultClasses: ['1BAC STE1', '1BAC STM1'],
+  }),
+  ...deriveSharedTrackSemesters(BASE_RAW_CURRICULA, 'TCLSH', {
+    trackCode: 'TCO',
+    nameAR: 'جذع مشترك التعليم الأصيل',
+    nameFR: "Tronc Commun de l'Enseignement Originel",
+    short: 'TCO',
+    cover: 'الجذع المشترك للتعليم الأصيل',
+    coverFR: "Tronc Commun de l'Enseignement Originel",
+    coefficient: 2,
+    filePrefix: 'cahier_textes_TCO',
+    defaultClasses: ['TCO1', 'TCO2'],
+  }),
 };
 
 /**

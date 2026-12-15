@@ -22,6 +22,7 @@ export interface MassarParsedSheet {
   formatDetected: 'notescc' | 'generic';
   detectedClassName: string;
   detectedLevelName: string;
+  detectedSemester?: 1 | 2;
   students: StudentRecord[];
   rawRows: unknown[][];
   mapping: MassarColumnMapping;
@@ -94,6 +95,23 @@ function isMassarCodePattern(val: string): boolean {
 
 function isGenericSheetName(name: string): boolean {
   return /^(sheet|feuil|feuille|ورقة|notescc)\s*\d*$/i.test(name.trim());
+}
+
+function detectSemesterFromRows(rows: unknown[][]): 1 | 2 | undefined {
+  for (let i = 0; i < Math.min(rows.length, 16); i++) {
+    const row = rows[i] || [];
+    for (let j = 0; j < row.length; j++) {
+      const cell = normalizeDigits(cleanText(row[j]));
+      if (!cell) continue;
+      if (/(?:الدورة|الأسدوس|الأسدس|semestre)\s*(?:[:：\-]?\s*)?(?:الثانية|الثاني|2\b|ii\b)/i.test(cell)) {
+        return 2;
+      }
+      if (/(?:الدورة|الأسدوس|الأسدس|semestre)\s*(?:[:：\-]?\s*)?(?:الأولى|الاولى|الأول|الاول|1\b|i\b)/i.test(cell)) {
+        return 1;
+      }
+    }
+  }
+  return undefined;
 }
 
 function detectClassNameFromRows(rows: unknown[][], sheetName: string): string {
@@ -218,6 +236,10 @@ function detectGradeColumnsFromHeader(
       [2, /(?:الثاني|2ème|2eme|2e|\bii\b)/i],
       [3, /(?:الثالث|3ème|3eme|3e|\biii\b)/i],
       [4, /(?:الرابع|4ème|4eme|4e|\biv\b)/i],
+      [5, /(?:الخامس|5ème|5eme|5e|\bv\b)/i],
+      [6, /(?:السادس|6ème|6eme|6e|\bvi\b)/i],
+      [7, /(?:السابع|7ème|7eme|7e|\bvii\b)/i],
+      [8, /(?:الثامن|8ème|8eme|8e|\bviii\b)/i],
     ];
 
     if (isHomework) {
@@ -230,7 +252,7 @@ function detectGradeColumnsFromHeader(
     }
 
     if (
-      /(?:\bds\s*\d|\bcc\s*\d|\bc\s*[1-4]\b|devoir|محروس|الفرض|فرض|المراقبة|مراقبة|contr[oô]le|\bnote\s*\d|النقطة)/i.test(
+      /(?:\bds\s*\d|\bcc\s*\d|\bc\s*[1-8]\b|devoir|محروس|الفرض|فرض|المراقبة|مراقبة|contr[oô]le|\bnote\s*\d|النقطة)/i.test(
         norm
       )
     ) {
@@ -263,12 +285,14 @@ export function reparseMassarSheetWithMapping(
     formatDetected?: 'notescc' | 'generic';
     detectedClassName?: string;
     detectedLevelName?: string;
+    detectedSemester?: 1 | 2;
   }
 ): MassarParsedSheet {
   const formatDetected = options?.formatDetected ?? 'generic';
   const detectedClassName =
     options?.detectedClassName || detectClassNameFromRows(rows, sheetName);
   const detectedLevelName = options?.detectedLevelName || '';
+  const detectedSemester = options?.detectedSemester ?? detectSemesterFromRows(rows);
 
   const {
     headerRowIdx,
@@ -373,6 +397,7 @@ export function reparseMassarSheetWithMapping(
     formatDetected,
     detectedClassName,
     detectedLevelName,
+    ...(detectedSemester ? { detectedSemester } : {}),
     students,
     rawRows: rows,
     mapping,
@@ -787,6 +812,71 @@ function normClassMatchToken(str: string): string {
     .toLowerCase()
     .replace(/[\s\-_./\\()]+/g, '')
     .trim();
+}
+
+export function remapSheetForAnnualSemester(
+  sheet: MassarParsedSheet,
+  targetSemester: 1 | 2,
+  levelEvals: ReadonlyArray<{ id: string; type: 'DS' | 'DM'; semester?: 1 | 2 }>,
+  defaultClassId: string
+): MassarParsedSheet {
+  const s1Ds = levelEvals.filter((e) => e.type === 'DS' && (e.semester ?? 1) === 1).map((e) => e.id);
+  const s2Ds = levelEvals.filter((e) => e.type === 'DS' && e.semester === 2).map((e) => e.id);
+  const s1Dm = levelEvals.filter((e) => e.type === 'DM' && (e.semester ?? 1) === 1).map((e) => e.id);
+  const s2Dm = levelEvals.filter((e) => e.type === 'DM' && e.semester === 2).map((e) => e.id);
+
+  if (!s2Ds.length && !s2Dm.length) return sheet;
+
+  const currentCols = sheet.mapping.gradeCols;
+  const currentKeys = Object.keys(currentCols);
+  if (!currentKeys.length) return sheet;
+
+  const keyMap: Record<string, string> = {};
+  if (targetSemester === 2) {
+    const alreadyHasS2 = currentKeys.some((k) => s2Ds.includes(k) || s2Dm.includes(k));
+    if (!alreadyHasS2) {
+      s1Ds.forEach((fromKey, idx) => {
+        if (s2Ds[idx]) keyMap[fromKey] = s2Ds[idx];
+      });
+      s1Dm.forEach((fromKey, idx) => {
+        if (s2Dm[idx]) keyMap[fromKey] = s2Dm[idx];
+      });
+    }
+  } else {
+    const alreadyHasS1 = currentKeys.some((k) => s1Ds.includes(k) || s1Dm.includes(k));
+    if (!alreadyHasS1) {
+      s2Ds.forEach((fromKey, idx) => {
+        if (s1Ds[idx]) keyMap[fromKey] = s1Ds[idx];
+      });
+      s2Dm.forEach((fromKey, idx) => {
+        if (s1Dm[idx]) keyMap[fromKey] = s1Dm[idx];
+      });
+    }
+  }
+
+  if (!Object.keys(keyMap).length) return sheet;
+
+  const nextGradeCols: Record<string, number> = {};
+  Object.entries(currentCols).forEach(([k, colIdx]) => {
+    nextGradeCols[keyMap[k] || k] = colIdx;
+  });
+
+  return reparseMassarSheetWithMapping(
+    sheet.rawRows,
+    sheet.sheetName,
+    defaultClassId,
+    {
+      ...sheet.mapping,
+      gradeCols: nextGradeCols,
+    },
+    sheet.warnings,
+    {
+      formatDetected: sheet.formatDetected,
+      detectedClassName: sheet.detectedClassName,
+      detectedLevelName: sheet.detectedLevelName,
+      detectedSemester: sheet.detectedSemester,
+    }
+  );
 }
 
 export function findBestClassMatch(

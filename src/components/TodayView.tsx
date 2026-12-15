@@ -58,6 +58,13 @@ import {
 } from '../utils/sessionLatex';
 import { MathText } from './MathText';
 import { triggerDownload } from '../utils/download';
+import {
+  buildMassarSessionCard,
+  formatExerciseRef,
+  formatMassarSessionCard,
+  MATH_SNIPPETS,
+  TEXTBOOK_REFS,
+} from '../utils/massarText';
 
 interface TodayViewProps {
   state: SemesterState;
@@ -430,6 +437,48 @@ export const TodayView: React.FC<TodayViewProps> = ({
       ...prev,
       [itemId]: (status ?? '') as LogStatus,
     }));
+  };
+
+  const [refBook, setRefBook] = useState('Maxi Maths');
+  const [refEx, setRefEx] = useState('');
+  const [refPage, setRefPage] = useState('');
+  const exerciseRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const insertAtCursor = (
+    el: HTMLTextAreaElement | null,
+    current: string,
+    setter: (v: string) => void,
+    snippet: string
+  ) => {
+    const start = el?.selectionStart ?? current.length;
+    const end = el?.selectionEnd ?? current.length;
+    setter(current.slice(0, start) + snippet + current.slice(end));
+  };
+
+  const handleCopyMassarCard = async () => {
+    const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
+    const picked = candidateItems.filter((it) => {
+      const isDue = dueItems.some((d) => d.id === it.id);
+      const st = it.id in selectedItems ? selectedItems[it.id] || null : isDue ? 'done' : null;
+      return st === 'done' || st === 'in_progress';
+    });
+    const ch = picked[0] ? curriculum.chapterMap[picked[0].ch] : undefined;
+    const next = findNextScheduledClassSession(state, activeClassId, activeDate);
+    const card = buildMassarSessionCard({
+      chapterTitle: ch ? `${ch.n} — ${ch.ar}` : '',
+      items: picked,
+      exercises: exerciseNote,
+      homework: homeworkNote,
+      nextDateLabel: next ? `${next.dayName} ${formatDateFR(next.date)}` : '',
+    });
+    const text = formatMassarSessionCard(card);
+    try {
+      await navigator.clipboard.writeText(text);
+      onToast('تم نسخ بطاقة «مسار» (نوع الحصة + المضمون + الواجب) بصيغة نصية نظيفة');
+    } catch {
+      triggerDownload(`massar_${activeDate}.txt`, text);
+      onToast('تعذر النسخ للحافظة؛ تم تنزيل البطاقة كملف نصي');
+    }
   };
 
   const sessionLatexResult = useMemo(() => {
@@ -1599,6 +1648,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <textarea
                 rows={2}
                 value={exerciseNote}
+                ref={exerciseRef}
                 onChange={(e) => setExerciseNote(e.target.value)}
                 placeholder="مثال: تمرين 2 و 3 من السلسلة 1 — نشاط تطبيقي على السبورة"
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-700"
@@ -1618,7 +1668,86 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-semibold text-slate-600">إدراج رياضي:</span>
+            {MATH_SNIPPETS.map((m) => (
+              <button
+                key={m.tex}
+                type="button"
+                title={m.tex}
+                onClick={() =>
+                  insertAtCursor(exerciseRef.current, exerciseNote, setExerciseNote, `$${m.tex}$`)
+                }
+                className="px-2 py-0.5 border border-slate-300 bg-white rounded hover:bg-teal-50 ltr-inline font-mono-num"
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-semibold text-slate-600">مرجع تمرين:</span>
+            <select
+              value={refBook}
+              onChange={(e) => setRefBook(e.target.value)}
+              className="border border-slate-300 rounded px-1.5 py-0.5 bg-white"
+            >
+              {TEXTBOOK_REFS.map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.refs.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <input
+              value={refEx}
+              onChange={(e) => setRefEx(e.target.value)}
+              placeholder="رقم التمارين: 14, 17"
+              className="w-32 border border-slate-300 rounded px-1.5 py-0.5"
+            />
+            <input
+              value={refPage}
+              onChange={(e) => setRefPage(e.target.value)}
+              placeholder="ص"
+              className="w-14 border border-slate-300 rounded px-1.5 py-0.5"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const ref = formatExerciseRef(refBook, refEx, refPage);
+                setExerciseNote((v) => (v.trim() ? `${v.trim()} ؛ ${ref}` : ref));
+                setRefEx('');
+              }}
+              className="px-2 py-0.5 bg-teal-800 text-white rounded font-semibold hover:bg-teal-900"
+            >
+              + إضافة للتمارين
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const ref = formatExerciseRef(refBook, refEx, refPage);
+                setHomeworkNote((v) => (v.trim() ? `${v.trim()} ؛ ${ref}` : ref));
+                setRefEx('');
+              }}
+              className="px-2 py-0.5 border border-teal-800 text-teal-900 rounded font-semibold hover:bg-teal-50"
+            >
+              + إضافة للواجب
+            </button>
+          </div>
+
           <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleCopyMassarCard}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border border-teal-800 text-teal-900 bg-white rounded-lg hover:bg-teal-50 transition-colors"
+              title="ينسخ نوع الحصة ومضمونها والعمل المطلوب بصيغة نصية نظيفة للصق في دفتر النصوص الرقمي بمسار"
+            >
+              <Copy className="w-4 h-4" />
+              نسخ بطاقة «مسار»
+            </button>
             <button
               type="button"
               onClick={handleConfirmSession}

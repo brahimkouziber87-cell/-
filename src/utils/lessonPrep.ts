@@ -7,7 +7,11 @@ import type {
   LessonPrepSheetData,
   SemesterState,
 } from '../types';
-import { formatDidacticList, getLessonDidactics } from '../data/lessonDidactics';
+import {
+  formatDidacticList,
+  getLessonDidactics,
+  getLessonDidacticsFR,
+} from '../data/lessonDidactics';
 import { formatDateFR, getLogEntry, isoDate } from './schedule';
 import { texifyInlineMath, texifyMathAware, wrapFrenchWithMath } from './texHelpers';
 
@@ -112,8 +116,21 @@ export function generateLessonPrepSheet(
       ? curriculum.chapters[resolvedIdx + 1]
       : null;
 
-  // معطيات ديدكتيكية خاصة بالدرس (عربية) — تحل محل الصيغ العامة عند توفرها
-  const didactics = langVariant === 'biof' ? null : getLessonDidactics(curriculum.level.key, chapter.id);
+  // معطيات ديدكتيكية خاصة بالدرس (عربية أو فرنسية BIOF) — تحل محل الصيغ العامة عند توفرها
+  const diagFrItems = curriculum.level.diagnosticItems
+    .slice(3, 6)
+    .map((d) => d.fr)
+    .filter(Boolean);
+  const didactics =
+    langVariant === 'biof'
+      ? getLessonDidacticsFR(
+          chapter,
+          prevChapter,
+          nextChapter,
+          curriculum.level.nameFR,
+          diagFrItems
+        )
+      : getLessonDidactics(curriculum.level.key, chapter.id);
 
   // Prerequisites
   const diagSummary = curriculum.level.diagnosticItems
@@ -238,7 +255,9 @@ export function generateLessonPrepSheet(
       : `احترام التوجيهات التربوية لمادة الرياضيات بالتعليم الثانوي التأهيلي (${curriculum.level.name})، الانطلاق من وضعيات بنائية دالة، إكساب المتعلمين دقة الصياغة والبرهان الرياضي، والانتقال المتدرج من البسيط نحو التوليف${hasTice ? ' مع إدماج تكنولوجيا المعلومات (GeoGebra)' : ''}.`;
 
   const difficultiesRemediation = didactics
-    ? `الصعوبات المحتملة:\n${formatDidacticList(didactics.difficulties)}\nسبل المعالجة:\n${formatDidacticList(didactics.remediation)}`
+    ? langVariant === 'biof'
+      ? `Difficultés probables :\n${formatDidacticList(didactics.difficulties)}\nPistes de remédiation :\n${formatDidacticList(didactics.remediation)}`
+      : `الصعوبات المحتملة:\n${formatDidacticList(didactics.difficulties)}\nسبل المعالجة:\n${formatDidacticList(didactics.remediation)}`
     : langVariant === 'biof'
       ? '• Difficultés probables : erreurs de calcul algébrique, confusion dans les conditions d’application des théorèmes, mauvaise lecture graphique.\n• Remédiation : proposer des contre-exemples ciblés, expliciter les hypothèses avant toute application et guider par des schémas.'
       : '• الصعوبات المحتملة: أخطاء في الحساب الجبري والتعميل، خلط في شروط تطبيق المبرهنات، وصعوبة التأويل الهندسي/المبياني.\n• سبل المعالجة: اعتماد أمثلة مضادة لتصحيح التمثلات، إبراز الشروط اللازمة قبل التطبيق، وتبسيط المفاهيم عبر التمثيل المبياني والتمارين الموجهة.';

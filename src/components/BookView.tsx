@@ -30,6 +30,7 @@ import {
   formatDateFR,
   formatHoursLabel,
   formatSessionDurationAR,
+  getChapterFreeSessions,
   getLogEntry,
   getLoggedItemHours,
   getOfficialClassDateHours,
@@ -770,8 +771,10 @@ export const BookView: React.FC<BookViewProps> = ({
                 isItemCompleted(getLogEntry(state, firstClassId, it.id))
               ).length
             : 0;
-          const chapterFreeSessions = state.freeSessions.filter(
-            (fs) => fs.chapterId === chapter.id
+          const chapterFreeSessions = getChapterFreeSessions(
+            state,
+            curriculum,
+            chapter.id
           );
 
           const isEditingThisChapter = editingChapterId === chapter.id;

@@ -9,6 +9,7 @@ import {
   formatDateFR,
   formatHoursLabel,
   formatSessionDurationAR,
+  getChapterFreeSessions,
   getLogEntry,
   getLoggedItemHours,
   getSessionDisplayHours,
@@ -339,7 +340,7 @@ export function buildTexData(
 
   // Per-chapter logged totals (items + chapter free sessions)
   curriculum.chapters.forEach((ch) => {
-    const chFree = state.freeSessions.filter((fs) => fs.chapterId === ch.id);
+    const chFree = getChapterFreeSessions(state, curriculum, ch.id);
     picked.forEach((cls, i) => {
       const P = pos[i];
       const doneCnt = ch.items.filter((it) =>
@@ -1824,7 +1825,7 @@ ${rows.join('\n')}
       if (kind === 'L') {
         const ch = curriculum.chapters.find((c) => c.n === ref);
         if (!ch) return '';
-        const chFree = state.freeSessions.filter((fs) => fs.chapterId === ch.id);
+        const chFree = getChapterFreeSessions(state, curriculum, ch.id);
         const freeTex = chFree
           .map((fs) => {
             const clsPos = picked.findIndex((k) => k.id === fs.classId);

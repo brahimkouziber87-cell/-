@@ -836,6 +836,35 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                     جميع الأقسام والمستويات
                   </button>
                 </div>
+
+                {printOptions.scope === 'semester' && state.config.classes.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-1.5 mr-1 pl-1 border-r border-slate-200 pr-2.5 text-xs">
+                    <span className="font-semibold text-slate-600">القسم المطبوع:</span>
+                    <select
+                      aria-label="تخصيص الطباعة لقسم منفرد أو جميع أقسام المستوى"
+                      value={
+                        printOptions.classFilterId &&
+                        state.config.classes.some((c) => c.id === printOptions.classFilterId)
+                          ? printOptions.classFilterId
+                          : 'ALL'
+                      }
+                      onChange={(e) =>
+                        updatePrintOptions({
+                          ...printOptions,
+                          classFilterId: e.target.value,
+                        })
+                      }
+                      className="border border-teal-300 bg-teal-50/50 text-teal-950 font-semibold rounded-lg px-2.5 py-1.5 text-xs"
+                    >
+                      <option value="ALL">جميع أقسام المستوى (مشترك)</option>
+                      {state.config.classes.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          دفتر قسم منفرد: {cls.nom}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Quick Institution Setup + Zoom + Section Customizer */}

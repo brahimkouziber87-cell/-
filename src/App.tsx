@@ -182,13 +182,17 @@ const NAV_ITEMS: NavItemDef[] = NAV_GROUPS.flatMap((g) => g.items);
 const TRACK_GROUP_ORDER: Array<{ code: string; label: string }> = [
   { code: '2BSE', label: 'الثانية باكالوريا علوم تجريبية (2BAC SE)' },
   { code: '2BSM', label: 'الثانية باكالوريا علوم رياضية (2BAC SM)' },
+  { code: '2BSTE', label: 'الثانية باكالوريا علوم وتكنولوجيات (2BAC STE/STM)' },
+  { code: '2BECO', label: 'الثانية باكالوريا علوم اقتصادية (2BAC ÉCO)' },
+  { code: '2BSGC', label: 'الثانية باكالوريا علوم التدبير المحاسباتي (2BAC SGC)' },
   { code: '1BSM', label: 'الأولى باكالوريا علوم رياضية (1BAC SM)' },
   { code: '1BSE', label: 'الأولى باكالوريا علوم تجريبية (1BAC SE)' },
+  { code: '1BSTE', label: 'الأولى باكالوريا علوم وتكنولوجيات (1BAC STE/STM)' },
   { code: '1BLSH', label: 'الأولى باكالوريا آداب وعلوم إنسانية (1BAC LSH)' },
   { code: 'TCS', label: 'الجذع المشترك العلمي (TCS)' },
   { code: 'TCT', label: 'الجذع المشترك التكنولوجي (TCT)' },
   { code: 'TCLSH', label: 'جذع مشترك آداب وعلوم إنسانية (TC LSH)' },
-  { code: '2BECO', label: 'الثانية باكالوريا علوم اقتصادية (2BAC ÉCO)' },
+  { code: 'TCO', label: 'جذع مشترك التعليم الأصيل (TCO)' },
 ];
 
 interface AppSidebarProps {
