@@ -92,7 +92,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
       </div>
 
       {/* Summary Identity & Quantitative Overview */}
-      <table className="w-full border-collapse text-[10.5px]">
+      <table className="print-grid-table w-full border-collapse text-[10.5px]">
         <tbody>
           <tr>
             <td className="border border-slate-400 p-1.5 w-1/2">
@@ -131,7 +131,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
             if (report.classFilter === 'ALL' && cs.entries.length === 0) return null;
             return (
               <div key={cs.classId} className="space-y-1.5">
-                <div className="bg-slate-100 border border-slate-300 px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-teal-950 print-exact">
+                <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-teal-950 print-exact">
                   <span>
                     القسم: <span className="ltr-inline">{cs.className}</span>
                   </span>
@@ -144,7 +144,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                 <table className="w-full border-collapse text-[10px]">
                   <thead>
                     <tr className="bg-teal-900 text-white print-exact">
-                      <th className="border border-slate-400 p-1.5 w-[13%] text-center">التاريخ</th>
+                      <th className="border border-slate-400 p-1.5 w-[13%] text-center whitespace-nowrap">التاريخ</th>
                       <th className="border border-slate-400 p-1.5 w-[18%] text-right">
                         الدرس / النوع
                       </th>
@@ -196,14 +196,14 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                 <td
                                   rowSpan={dateRowSpan > 1 ? dateRowSpan : undefined}
                                   className={`border border-slate-400 p-1.5 text-center tabular-nums align-middle ${
-                                    dateRowSpan > 1 ? 'bg-teal-50/25 print-exact' : ''
+                                    dateRowSpan > 1 ? 'print-merged-date' : ''
                                   }`}
                                 >
-                                  <div className="font-semibold">{entry.dayName}</div>
-                                  <div className="ltr-inline font-mono-num text-[9.5px]">
+                                  <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
+                                  <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
                                     {formatDateFR(entry.date)}
                                   </div>
-                                  <div className="text-[8.5px] font-semibold text-teal-900 mt-0.5">
+                                  <div className="text-[8.5px] font-semibold text-teal-900 mt-0.5 whitespace-nowrap">
                                     {formatSessionDurationAR(entry.sessionHours)}
                                   </div>
                                 </td>
@@ -258,8 +258,8 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                               className="align-top bg-amber-50/35 print-exact"
                             >
                               <td className="border border-slate-400 p-1.5 text-center tabular-nums">
-                                <div className="font-semibold">{entry.dayName}</div>
-                                <div className="ltr-inline font-mono-num text-[9.5px]">
+                                <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
+                                <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
                                   {formatDateFR(entry.date)}
                                 </div>
                               </td>
@@ -295,8 +295,8 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                               className="align-top bg-sky-50/40 print-exact"
                             >
                               <td className="border border-slate-400 p-1.5 text-center tabular-nums">
-                                <div className="font-semibold">{entry.dayName}</div>
-                                <div className="ltr-inline font-mono-num text-[9.5px]">
+                                <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
+                                <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
                                   {formatDateFR(entry.date)}
                                 </div>
                               </td>
@@ -318,8 +318,8 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                         return (
                           <tr key={`D-${idx}`} className="align-top bg-teal-50/30 print-exact">
                             <td className="border border-slate-400 p-1.5 text-center tabular-nums">
-                              <div className="font-semibold">{entry.dayName}</div>
-                              <div className="ltr-inline font-mono-num text-[9.5px]">
+                              <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
+                              <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
                                 {formatDateFR(entry.date)}
                               </div>
                             </td>
@@ -351,7 +351,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
       )}
 
       {/* Signatures Block */}
-      <table className="w-full border-collapse text-[10px]">
+      <table className="print-sig-table w-full border-collapse text-[10px] avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="border border-slate-400 py-1 px-2 w-1/3">توقيع الأستاذ(ة)</th>

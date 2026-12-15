@@ -243,7 +243,7 @@ function buildPackageReadme(
 - **المؤسسة:** ${cfg.lycee || '—'} ${cfg.lyceeFR ? `(${cfg.lyceeFR})` : ''}
 - **الأستاذ(ة):** ${cfg.prof || '—'} ${cfg.profFR ? `(${cfg.profFR})` : ''}
 - **الموسم الدراسي:** ${cfg.annee || '—'}
-- **إعدادات الإخراج:** نمط الجداول \`${layoutOptions.tableStyle ?? 'editorial_booktabs'}\` · الإطار \`${layoutOptions.pageFrame ?? 'double'}\` · الخط \`${layoutOptions.fontPreset ?? 'amiri_ibm'}\` (\`${layoutOptions.fontSizePt ?? 10}pt\`) · التسليك \`${layoutOptions.bindingMode ?? 'rtl_single'}\`
+- **إعدادات الإخراج:** حزمة العربية \`${layoutOptions.arabicEngine ?? 'arabxetex_polyglossia'}\` (أرقام \`${layoutOptions.arabicNumerals ?? 'maghrib'}\`) · خريطة الألوان \`${layoutOptions.headerPalette ?? 'men_official'}\` · نمط الجداول \`${layoutOptions.tableStyle ?? 'editorial_booktabs'}\` · الإطار \`${layoutOptions.pageFrame ?? 'double'}\` · الخط \`${layoutOptions.fontPreset ?? 'amiri_ibm'}\` (\`${layoutOptions.fontSizePt ?? 10}pt\`) · التسليك \`${layoutOptions.bindingMode ?? 'rtl_single'}\`
 
 ## المستويات والأقسام المضمَّنة
 ${levelsList}
@@ -443,11 +443,14 @@ export function buildFullLatexPackageZip(
     layoutOptions
   );
 
-  const mainTex = `% !TEX TS-program = xelatex
+  const mainTex = `% !TEX program = xelatex
+% !TEX TS-program = xelatex
+% !TEX encoding = UTF-8 Unicode
 % ==============================================================================
 % دفتر النصوص الرسمي الكامل -- مادة الرياضيات (التعليم الثانوي التأهيلي بالمغرب)
 % ملف رئيسي جامع (${bundles.length} مستوى / ${meta.allClassNames.length} أقسام)
-% متوافق مع التوجيهات التربوية والمذكرة الوزارية 142-08
+% متوافق مع التوجيهات التربوية والمذكرة الوزارية 142-08 والهوية البصرية للوزارة
+% حزمة العربية: ${layoutOptions.arabicEngine ?? 'arabxetex_polyglossia'} | خريطة الألوان: ${layoutOptions.headerPalette ?? 'men_official'}
 % طريقة التجميع: xelatex main.tex (مرتين لتحديث الفهرس وأرقام الصفحات)
 % ==============================================================================
 \\documentclass[${docClassOpts}]{article}

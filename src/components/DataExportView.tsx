@@ -13,6 +13,7 @@ import {
   Layers,
   ListOrdered,
   Package,
+  Palette,
   Printer,
   RotateCcw,
   SlidersHorizontal,
@@ -26,6 +27,8 @@ import type { LangMode, SemesterState } from '../types';
 import {
   DEFAULT_PRINT_OPTIONS,
   DEFAULT_PRINT_SECTIONS,
+  PRINT_HEADER_PALETTES,
+  PRINT_HEADER_PALETTE_LIST,
   PRINT_MARGIN_PRESETS,
   PrintDocument,
   buildPrintPageIndex,
@@ -36,6 +39,7 @@ import {
   type PrintDensity,
   type PrintFontFamily,
   type PrintFontScale,
+  type PrintHeaderPalette,
   type PrintMarginPreset,
   type PrintPageFrame,
   type PrintOptions,
@@ -49,6 +53,8 @@ import {
   buildStandalonePairTex,
   buildTexData,
   buildTexTemplate,
+  type TexArabicEngine,
+  type TexArabicNumerals,
   type TexFontPreset,
   type TexFontSizePt,
   type TexTableStyle,
@@ -148,6 +154,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   const showSpread = isDuplex && spreadView;
   const margins = resolvePrintMargins(printOptions);
   const showInstitutionHeader = printOptions.showInstitutionHeader !== false;
+  const activeHeaderPalette: PrintHeaderPalette =
+    printOptions.headerPalette && printOptions.headerPalette in PRINT_HEADER_PALETTES
+      ? printOptions.headerPalette
+      : 'men_official';
   const [showSectionFilter, setShowSectionFilter] = useState(false);
   const [showMarginEditor, setShowMarginEditor] = useState(
     () => printOptions.marginPreset === 'custom'
@@ -173,9 +183,13 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   });
   const [activeAnchorId, setActiveAnchorId] = useState<string>('');
   const [showTexCodeModal, setShowTexCodeModal] = useState(false);
+  const [texPreviewTarget, setTexPreviewTarget] = useState<'complete' | 'pair'>('complete');
   const [latexClassA, setLatexClassA] = useState(state.config.classes[0]?.id || '');
   const [latexClassB, setLatexClassB] = useState(state.config.classes[1]?.id || '');
   const [texTableStyle, setTexTableStyle] = useState<TexTableStyle>('editorial_booktabs');
+  const [texArabicEngine, setTexArabicEngine] = useState<TexArabicEngine>('arabxetex_polyglossia');
+  const [texArabicNumerals, setTexArabicNumerals] = useState<TexArabicNumerals>('maghrib');
+  const [texEnableHarfBuzz, setTexEnableHarfBuzz] = useState(true);
   const [texFontPreset, setTexFontPreset] = useState<TexFontPreset>('amiri_ibm');
   const [texFontSizePt, setTexFontSizePt] = useState<TexFontSizePt>(10);
   const [texArabicScale, setTexArabicScale] = useState<number>(1.08);
@@ -459,8 +473,16 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     () => ({
       bindingMode: printOptions.bindingMode,
       colorTheme: printOptions.colorTheme,
+      headerPalette: activeHeaderPalette,
+      showInstitutionHeader,
+      marginY: margins.marginY,
+      marginFree: margins.marginFree,
+      marginBind: margins.effectiveBind,
       pageFrame: printOptions.pageFrame,
       tableStyle: texTableStyle,
+      arabicEngine: texArabicEngine,
+      arabicNumerals: texArabicNumerals,
+      enableArabicHarfBuzz: texEnableHarfBuzz,
       fontPreset: texFontPreset,
       fontSizePt: texFontSizePt,
       arabicScale: texArabicScale,
@@ -474,8 +496,16 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
     [
       printOptions.bindingMode,
       printOptions.colorTheme,
+      activeHeaderPalette,
+      showInstitutionHeader,
+      margins.marginY,
+      margins.marginFree,
+      margins.effectiveBind,
       printOptions.pageFrame,
       texTableStyle,
+      texArabicEngine,
+      texArabicNumerals,
+      texEnableHarfBuzz,
       texFontPreset,
       texFontSizePt,
       texArabicScale,
@@ -630,8 +660,68 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
   const standaloneTexPreview = useMemo(() => {
     if (!showTexCodeModal) return '';
+    if (texPreviewTarget === 'complete') {
+      return buildCompleteBookStandaloneTex(texPackageBundles, texLayoutOptions);
+    }
     return buildStandalonePairTex(state, curriculum, selectedIds, texLayoutOptions);
-  }, [showTexCodeModal, state, curriculum, selectedIds, texLayoutOptions]);
+  }, [
+    showTexCodeModal,
+    texPreviewTarget,
+    texPackageBundles,
+    state,
+    curriculum,
+    selectedIds,
+    texLayoutOptions,
+  ]);
+
+  const paletteSwatchClasses: Record<PrintHeaderPalette, { primary: string; accent: string }> = {
+    men_official: { primary: 'bg-[#006233]', accent: 'bg-[#C1272D]' },
+    men_emerald: { primary: 'bg-[#134E4A]', accent: 'bg-[#D97706]' },
+    men_aref_blue: { primary: 'bg-[#0F3D5E]', accent: 'bg-[#C89D3C]' },
+    men_royal_burgundy: { primary: 'bg-[#7F1D1D]', accent: 'bg-[#C89D3C]' },
+    men_diplomatic_slate: { primary: 'bg-[#1E293B]', accent: 'bg-[#006233]' },
+  };
+
+  const renderMinistryPaletteStrip = (compact = false) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+        <Palette className="w-3.5 h-3.5 text-teal-800 shrink-0" />
+        خريطة ألوان ترويسات الوزارة:
+      </span>
+      {PRINT_HEADER_PALETTE_LIST.map((pal) => {
+        const isSelected = printOptions.colorTheme !== 'ink_saver' && activeHeaderPalette === pal.id;
+        const swatch = paletteSwatchClasses[pal.id];
+        return (
+          <button
+            key={pal.id}
+            type="button"
+            title={pal.description}
+            aria-pressed={isSelected}
+            onClick={() =>
+              updatePrintOptions({
+                ...printOptions,
+                colorTheme: 'official',
+                headerPalette: pal.id,
+              })
+            }
+            className={`inline-flex items-center gap-1.5 ${
+              compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
+            } rounded-md border font-semibold transition-colors whitespace-nowrap ${
+              isSelected
+                ? 'border-teal-900 bg-teal-50 text-teal-950 ring-1 ring-teal-800/30'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span className="inline-flex items-center -space-x-1 rtl:space-x-reverse shrink-0">
+              <span className={`w-3 h-3 rounded-full border border-white shadow-2xs ${swatch.primary}`} />
+              <span className={`w-3 h-3 rounded-full border border-white shadow-2xs ${swatch.accent}`} />
+            </span>
+            <span>{pal.shortLabel}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const handleCopyFullTex = async () => {
     try {
@@ -1008,6 +1098,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       bindingMode: 'rtl_single',
                       orientation: 'portrait',
                       colorTheme: 'official',
+                      headerPalette: 'men_official',
                       density: 'normal',
                       pageFrame: 'double',
                       tableStyle: 'editorial',
@@ -1018,9 +1109,9 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       marginBind: PRINT_MARGIN_PRESETS.official.marginBind,
                     })
                   }
-                  className="px-2.5 py-1 text-[11px] font-semibold border border-teal-700/30 bg-teal-50/70 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                  className="px-2.5 py-1 text-[11px] font-semibold border border-emerald-800/30 bg-emerald-50/70 text-emerald-950 rounded-md hover:bg-emerald-100 whitespace-nowrap"
                 >
-                  رسمي ملون
+                  الهوية الرسمية للوزارة
                 </button>
                 <button
                   type="button"
@@ -1045,6 +1136,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       bindingMode: 'rtl_duplex',
                       orientation: 'portrait',
                       colorTheme: 'official',
+                      headerPalette: activeHeaderPalette,
                       density: 'normal',
                       pageFrame: 'moroccan',
                       tableStyle: 'booktabs',
@@ -1054,6 +1146,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 >
                   تسليك وجهين + زخرفي
                 </button>
+              </div>
+
+              <div className="w-full pt-1 border-t border-slate-200/70">
+                {renderMinistryPaletteStrip(true)}
               </div>
 
               {showMarginEditor && (
@@ -1508,6 +1604,12 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             <p className="text-sm text-slate-600 leading-relaxed">
               يُنتج الدفتر كاملا وجاهزا للمعاينة والطباعة — للأسدس الحالي أو للسنة الدراسية كاملة أو لجميع الأقسام والمستويات — وفق معايير وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل والمذكرة 142-08: صفحة الغلاف بشعارك الشخصي، البطاقة المهنية وجدول الحصص، التوزيع الدوري، التقويم التشخيصي، الدروس والقدرات المنتظرة والحصص المستقلة، بطاقات الفروض، لوائح التلاميذ، السجلات الإدارية، وحصيلة الأسدس.
             </p>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+              {renderMinistryPaletteStrip(false)}
+              <p className="text-[11px] text-slate-600">
+                {PRINT_HEADER_PALETTES[activeHeaderPalette].description} — تُطبَّق تلقائياً على صفحة الغلاف والترويسات الجارية وعناوين الدروس والجداول وملفات XeLaTeX.
+              </p>
+            </div>
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <button
                 type="button"
@@ -1540,16 +1642,71 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </h2>
         </div>
         <p className="text-sm text-slate-600">
-          يولّد القالب الرسمي <span className="ltr-inline font-mono text-xs">{curriculum.level.file}.tex</span> بحزم LaTeX متقدمة متوافقة مع التوجيهات التربوية والمذكرة 142-08: جداول <span className="ltr-inline font-mono text-xs">booktabs</span> أو <span className="ltr-inline font-mono text-xs">tabularray</span>، بطاقات قدرات الدروس ومواصفات الفروض، مبيانات <span className="ltr-inline font-mono text-xs">pgfplots</span>، ألسنة الفهرسة الجانبية، الترويسة الجارية وفواصل الطباعة على الوجهين.
+          يولّد ملف <span className="ltr-inline font-mono text-xs">.tex</span> كاملاً ومستقلاً قابلاً للترجمة الفورية عبر <span className="ltr-inline font-mono text-xs">XeLaTeX</span> (في Overleaf أو TeXstudio أو TeX Live)، مع دعم حزم التنسيق العربية المتقدمة (<span className="ltr-inline font-mono text-xs">ArabXeTeX / ArabTeX</span> و<span className="ltr-inline font-mono text-xs">Polyglossia</span> و<span className="ltr-inline font-mono text-xs">Babel RTL</span>)، خريطة ألوان ترويسات وزارة التربية الوطنية، جداول <span className="ltr-inline font-mono text-xs">booktabs</span>/<span className="ltr-inline font-mono text-xs">tabularray</span>، ومبيانات <span className="ltr-inline font-mono text-xs">pgfplots</span>.
         </p>
 
         {/* Advanced XeLaTeX Packages & Table Templates */}
         <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="font-bold text-slate-800">
-              خيارات القالب المتقدم، الخطوط، حجم الكتابة والجداول (XeLaTeX)
+              خيارات حزم التنسيق العربية المتقدمة، الهوية اللونية، الخطوط والجداول (XeLaTeX)
             </span>
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-arabic-engine" className="font-semibold text-slate-700 whitespace-nowrap">
+                  حزمة العربية:
+                </label>
+                <select
+                  id="tex-arabic-engine"
+                  value={texArabicEngine}
+                  onChange={(e) => setTexArabicEngine(e.target.value as TexArabicEngine)}
+                  className="border border-teal-700/40 rounded-md px-2 py-1 bg-white text-teal-950 font-semibold"
+                >
+                  <option value="arabxetex_polyglossia">ArabXeTeX (ArabTeX) + Polyglossia (موصى به)</option>
+                  <option value="polyglossia_bidi">Polyglossia + Bidi القياسي</option>
+                  <option value="babel_rtl">Babel RTL الحديث لـ XeLaTeX</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-arabic-numerals" className="font-semibold text-slate-700 whitespace-nowrap">
+                  الأرقام:
+                </label>
+                <select
+                  id="tex-arabic-numerals"
+                  value={texArabicNumerals}
+                  onChange={(e) => setTexArabicNumerals(e.target.value as TexArabicNumerals)}
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
+                >
+                  <option value="maghrib">مغربية رسمية (0–9)</option>
+                  <option value="mashriq">مشرقية (٠–٩)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="tex-header-palette" className="font-semibold text-slate-700 whitespace-nowrap">
+                  خريطة ألوان الوزارة:
+                </label>
+                <select
+                  id="tex-header-palette"
+                  value={activeHeaderPalette}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      colorTheme: 'official',
+                      headerPalette: e.target.value as PrintHeaderPalette,
+                    })
+                  }
+                  className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
+                >
+                  {PRINT_HEADER_PALETTE_LIST.map((pal) => (
+                    <option key={pal.id} value={pal.id}>
+                      {pal.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="flex items-center gap-1.5">
                 <label htmlFor="tex-table-style" className="font-semibold text-slate-700 whitespace-nowrap">
                   الجداول:
@@ -1615,7 +1772,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }
                   className="border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-800 font-medium"
                 >
-                  <option value="double">مزدوج رسمي (أخضر + ذهبي)</option>
+                  <option value="double">مزدوج رسمي (هوية الوزارة)</option>
                   <option value="moroccan">مغربي مزخرف بالزوايا</option>
                   <option value="academic">أكاديمي ثلاثي الخطوط</option>
                   <option value="single">بسيط نظيف</option>
@@ -1643,6 +1800,15 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-2 border-t border-slate-200/80">
+            <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={texEnableHarfBuzz}
+                onChange={(e) => setTexEnableHarfBuzz(e.target.checked)}
+                className="accent-teal-800 w-3.5 h-3.5 shrink-0"
+              />
+              <span>تشكيل وربط خطي عربي متقدم (HarfBuzz OpenType)</span>
+            </label>
             <label className="flex items-center gap-2 text-slate-700 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -1824,19 +1990,19 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
-              onClick={handleDownloadFullLatexPackageZip}
+              onClick={handleDownloadCompleteStandaloneTex}
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold bg-teal-900 text-white rounded-lg hover:bg-teal-950 shadow-xs"
             >
-              <Package className="w-4 h-4" />
-              تنزيل الحزمة الاحترافية الكاملة (.zip)
+              <FileCode2 className="w-4 h-4" />
+              تنزيل ملف .tex كامل قابل للترجمة الفورية (XeLaTeX)
             </button>
             <button
               type="button"
-              onClick={handleDownloadCompleteStandaloneTex}
+              onClick={handleDownloadFullLatexPackageZip}
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-teal-700 text-teal-950 bg-white rounded-lg hover:bg-teal-50"
             >
-              <FileCode2 className="w-4 h-4 text-teal-800" />
-              ملف موحد شامل لجميع الأقسام (.tex)
+              <Package className="w-4 h-4 text-teal-800" />
+              تنزيل الحزمة الاحترافية الكاملة (.zip)
             </button>
           </div>
         </div>
@@ -2075,16 +2241,50 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
               <div className="min-w-0">
                 <h3 className="text-sm font-bold text-slate-900">
-                  معاينة الشيفرة الكاملة لـ XeLaTeX ({curriculum.level.file}_complet.tex)
+                  معاينة الشيفرة الكاملة لـ XeLaTeX (
+                  {texPreviewTarget === 'complete'
+                    ? `${curriculum.level.file}_integral.tex`
+                    : `${curriculum.level.file}_complet.tex`}
+                  )
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  جاهز للتجميع في Overleaf أو TeXstudio بمحرك XeLaTeX وحزم AMS Math
+                  ملف واحد مستقل قابل للترجمة الفورية عبر XeLaTeX ·{' '}
+                  {texArabicEngine === 'arabxetex_polyglossia'
+                    ? 'ArabXeTeX (ArabTeX) + Polyglossia'
+                    : texArabicEngine === 'babel_rtl'
+                      ? 'Babel RTL'
+                      : 'Polyglossia + Bidi'}{' '}
+                  · {PRINT_HEADER_PALETTES[activeHeaderPalette].shortLabel}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-0.5 p-0.5 bg-white border border-slate-300 rounded-lg text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setTexPreviewTarget('complete')}
+                    className={`px-2 py-1 rounded font-semibold whitespace-nowrap ${
+                      texPreviewTarget === 'complete'
+                        ? 'bg-teal-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    الملف الشامل
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTexPreviewTarget('pair')}
+                    className={`px-2 py-1 rounded font-semibold whitespace-nowrap ${
+                      texPreviewTarget === 'pair'
+                        ? 'bg-teal-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    الثنائية المختارة
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={handleCopyFullTex}
@@ -2096,8 +2296,12 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    triggerDownload(`${curriculum.level.file}_complet.tex`, standaloneTexPreview);
-                    onToast('تم تنزيل الملف الموحد (.tex)');
+                    const name =
+                      texPreviewTarget === 'complete'
+                        ? `${curriculum.level.file}_integral_${isoDate(new Date())}.tex`
+                        : `${curriculum.level.file}_complet.tex`;
+                    triggerDownload(name, standaloneTexPreview);
+                    onToast('تم تنزيل ملف XeLaTeX الكامل الجاهز للترجمة الفورية');
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-900 text-white hover:bg-teal-950 whitespace-nowrap"
                 >

@@ -80,7 +80,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </div>
 
       {/* Pedagogical Identity Table */}
-      <table className="w-full border-collapse text-[10.5px]">
+      <table className="print-grid-table w-full border-collapse text-[10.5px]">
         <tbody>
           <tr>
             <td className="border border-slate-400 p-1.5 w-1/2">
@@ -120,7 +120,11 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </table>
 
       {/* Expected Capacities & Pedagogical Guidelines */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      <div
+        className={`grid gap-2.5 avoid-break ${
+          isPreview ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
+        }`}
+      >
         <div className="border border-slate-400 rounded p-2 bg-teal-50/40 print-exact">
           <div className="font-bold text-teal-950 mb-1">
             الكفايات والقدرات المنتظرة (التوجيهات التربوية):
@@ -148,7 +152,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
 
       {/* Didactic Scenario Table */}
       <div>
-        <div className="font-bold text-teal-950 mb-1">
+        <div className="print-table-heading font-bold text-teal-950 mb-1">
           سيناريو التدبير الديداكتيكي وسيرورة الحصة / الدرس:
         </div>
         <table className="w-full border-collapse text-[10px]">
@@ -157,7 +161,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
               <th className="border border-slate-400 p-1.5 w-[16%] text-right">المقطع / المرحلة</th>
               <th className="border border-slate-400 p-1.5 w-[31%] text-right">المضامين والأنشطة الديداكتيكية</th>
               <th className="border border-slate-400 p-1.5 w-[28%] text-right">الأدوار البيداغوجية (الأستاذ / المتعلم)</th>
-              <th className="border border-slate-400 p-1.5 w-[8%] text-center">المدة</th>
+              <th className="border border-slate-400 p-1.5 w-[8%] text-center whitespace-nowrap">المدة</th>
               <th className="border border-slate-400 p-1.5 w-[17%] text-right">التقويم والتتبع</th>
             </tr>
           </thead>
@@ -178,7 +182,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
                     <strong className="text-sky-900">المتعلم:</strong> {row.studentRole}
                   </div>
                 </td>
-                <td className="border border-slate-400 p-1.5 text-center font-mono-num tabular-nums">
+                <td className="border border-slate-400 p-1.5 text-center font-mono-num tabular-nums whitespace-nowrap">
                   {row.durationMin} د
                 </td>
                 <td className="border border-slate-400 p-1.5 leading-relaxed">
@@ -191,7 +195,11 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </div>
 
       {/* Difficulties & Remediation + Exercises/Homework */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      <div
+        className={`grid gap-2.5 avoid-break ${
+          isPreview ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2'
+        }`}
+      >
         <div className="border border-slate-400 rounded p-2">
           <div className="font-bold text-teal-950 mb-1">
             الصعوبات والأخطاء المتوقعة وسبل المعالجة:
@@ -211,7 +219,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </div>
 
       {/* Signatures Block */}
-      <table className="w-full border-collapse text-[10px]">
+      <table className="print-sig-table w-full border-collapse text-[10px] avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="border border-slate-400 py-1 px-2 w-1/3">توقيع الأستاذ(ة)</th>

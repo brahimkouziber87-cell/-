@@ -3,6 +3,7 @@ import type {
   ClassConfig,
   EvalRecord,
   GradeStats,
+  HolidayItem,
   IndexedItem,
   LessonLogEntry,
   SemesterState,
@@ -86,6 +87,21 @@ export function doSlotsOverlap(a: TimeSlot, b: TimeSlot): boolean {
   const endA = startA + Math.max(1, Number(a.dur) || 1) * 60;
   const endB = startB + Math.max(1, Number(b.dur) || 1) * 60;
   return startA < endB && startB < endA;
+}
+
+export function sortHolidaysByDate(holidays: HolidayItem[]): HolidayItem[] {
+  return [...holidays].sort((a, b) => {
+    const aFrom = (a.from || '').trim();
+    const bFrom = (b.from || '').trim();
+    if (!aFrom && !bFrom) return 0;
+    if (!aFrom) return 1;
+    if (!bFrom) return -1;
+    const cmpFrom = aFrom.localeCompare(bFrom);
+    if (cmpFrom !== 0) return cmpFrom;
+    const aTo = (a.to || aFrom).trim();
+    const bTo = (b.to || bFrom).trim();
+    return aTo.localeCompare(bTo);
+  });
 }
 
 export function isHoliday(state: SemesterState, dateStr: string): boolean {

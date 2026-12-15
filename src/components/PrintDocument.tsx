@@ -17,6 +17,7 @@ import {
   getSessionDisplayHours,
   getSharedEvalMeta,
   isItemCompleted,
+  sortHolidaysByDate,
   weekRangeLabel,
 } from '../utils/schedule';
 import { MathText } from './MathText';
@@ -30,6 +31,122 @@ export type PrintBindingMode = 'rtl_single' | 'rtl_duplex' | 'ltr_single' | 'sta
 export type PrintOrientation = 'portrait' | 'landscape';
 
 export type PrintColorTheme = 'official' | 'ink_saver';
+
+/** خريطة ألوان ترويسات الطباعة الرسمية المتوافقة مع الهوية البصرية لوزارة التربية الوطنية */
+export type PrintHeaderPalette =
+  | 'men_official'
+  | 'men_emerald'
+  | 'men_aref_blue'
+  | 'men_royal_burgundy'
+  | 'men_diplomatic_slate';
+
+export interface PrintHeaderPaletteSpec {
+  id: PrintHeaderPalette;
+  label: string;
+  shortLabel: string;
+  description: string;
+  primary: string;
+  accent: string;
+  soft: string;
+  textDark: string;
+  rgbPrimary: [number, number, number];
+  rgbSecondary: [number, number, number];
+  rgbAccent: [number, number, number];
+  rgbSoft: [number, number, number];
+  rgbRowAlt: [number, number, number];
+  rgbLine: [number, number, number];
+}
+
+export const PRINT_HEADER_PALETTES: Record<PrintHeaderPalette, PrintHeaderPaletteSpec> = {
+  men_official: {
+    id: 'men_official',
+    label: 'الهوية البصرية للوزارة (أخضر ملكي وأحمر مغربي)',
+    shortLabel: 'هوية الوزارة (أخضر/أحمر)',
+    description: 'الأخضر الملكي الرسمي (#006233) مع شريط الأحمر المغربي (#C1272D) والذهبي المؤسساتي',
+    primary: '#006233',
+    accent: '#C1272D',
+    soft: '#ECFDF5',
+    textDark: '#064E3B',
+    rgbPrimary: [0, 98, 51],
+    rgbSecondary: [193, 39, 45],
+    rgbAccent: [200, 157, 60],
+    rgbSoft: [236, 253, 245],
+    rgbRowAlt: [246, 252, 249],
+    rgbLine: [172, 198, 185],
+  },
+  men_emerald: {
+    id: 'men_emerald',
+    label: 'الأخضر الزمردي والذهبي (الكلاسيكي)',
+    shortLabel: 'زمردي وذهبي',
+    description: 'الأخضر الزمردي التربوي (#134E4A) مع خط الإبراز الذهبي (#D97706)',
+    primary: '#134E4A',
+    accent: '#D97706',
+    soft: '#F0FDFA',
+    textDark: '#042F2E',
+    rgbPrimary: [13, 92, 87],
+    rgbSecondary: [2, 119, 189],
+    rgbAccent: [194, 106, 6],
+    rgbSoft: [236, 248, 246],
+    rgbRowAlt: [246, 250, 250],
+    rgbLine: [176, 194, 204],
+  },
+  men_aref_blue: {
+    id: 'men_aref_blue',
+    label: 'الأزرق المؤسساتي والذهبي (الأكاديميات AREF)',
+    shortLabel: 'أزرق أكاديمي وذهبي',
+    description: 'الأزرق المؤسساتي العميق (#0F3D5E) المعتمد بالأكاديميات الجهوية مع الذهبي (#C89D3C)',
+    primary: '#0F3D5E',
+    accent: '#C89D3C',
+    soft: '#F0F9FF',
+    textDark: '#0C2D48',
+    rgbPrimary: [15, 61, 94],
+    rgbSecondary: [29, 98, 148],
+    rgbAccent: [200, 157, 60],
+    rgbSoft: [240, 249, 255],
+    rgbRowAlt: [247, 251, 254],
+    rgbLine: [174, 196, 214],
+  },
+  men_royal_burgundy: {
+    id: 'men_royal_burgundy',
+    label: 'العنابي الملكي والذهبي (المذكرات الرسمية)',
+    shortLabel: 'عنابي ملكي وذهبي',
+    description: 'الأحمر العنابي الرسمي (#7F1D1D) للمذكرات والتقارير التفتيشية مع الذهبي (#C89D3C)',
+    primary: '#7F1D1D',
+    accent: '#C89D3C',
+    soft: '#FEF2F2',
+    textDark: '#450A0A',
+    rgbPrimary: [127, 29, 29],
+    rgbSecondary: [153, 27, 27],
+    rgbAccent: [200, 157, 60],
+    rgbSoft: [254, 242, 242],
+    rgbRowAlt: [253, 248, 248],
+    rgbLine: [212, 180, 180],
+  },
+  men_diplomatic_slate: {
+    id: 'men_diplomatic_slate',
+    label: 'الأردوازي الرسمي والأخضر الملكي',
+    shortLabel: 'أردوازي وأخضر ملكي',
+    description: 'الرمادي الدبلوماسي الداكن (#1E293B) مع لمسة الأخضر الملكي (#006233)',
+    primary: '#1E293B',
+    accent: '#006233',
+    soft: '#F8FAFC',
+    textDark: '#0F172A',
+    rgbPrimary: [30, 41, 59],
+    rgbSecondary: [0, 98, 51],
+    rgbAccent: [0, 118, 62],
+    rgbSoft: [241, 245, 249],
+    rgbRowAlt: [248, 250, 252],
+    rgbLine: [176, 188, 200],
+  },
+};
+
+export const PRINT_HEADER_PALETTE_LIST: PrintHeaderPaletteSpec[] = [
+  PRINT_HEADER_PALETTES.men_official,
+  PRINT_HEADER_PALETTES.men_emerald,
+  PRINT_HEADER_PALETTES.men_aref_blue,
+  PRINT_HEADER_PALETTES.men_royal_burgundy,
+  PRINT_HEADER_PALETTES.men_diplomatic_slate,
+];
 
 export type PrintDensity = 'normal' | 'compact';
 
@@ -87,6 +204,8 @@ export interface PrintOptions {
   bindingMode: PrintBindingMode;
   orientation: PrintOrientation;
   colorTheme: PrintColorTheme;
+  /** خريطة ألوان الترويسات الرسمية المتوافقة مع الهوية البصرية لوزارة التربية الوطنية */
+  headerPalette?: PrintHeaderPalette;
   density: PrintDensity;
   sections: PrintSectionsConfig;
   includeBlankRosters: boolean;
@@ -132,6 +251,7 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   bindingMode: 'rtl_single',
   orientation: 'portrait',
   colorTheme: 'official',
+  headerPalette: 'men_official',
   density: 'normal',
   sections: DEFAULT_PRINT_SECTIONS,
   includeBlankRosters: false,
@@ -224,6 +344,11 @@ export function getPrintRootClasses(options: PrintOptions): string {
     options.orientation === 'landscape' ? 'print-orient-landscape' : 'print-orient-portrait';
   const themeClass =
     options.colorTheme === 'ink_saver' ? 'print-theme-ink-saver' : 'print-theme-official';
+  const paletteKey: PrintHeaderPalette =
+    options.headerPalette && options.headerPalette in PRINT_HEADER_PALETTES
+      ? options.headerPalette
+      : 'men_official';
+  const paletteClass = `print-palette-${paletteKey.replace(/_/g, '-')}`;
   const densityClass =
     options.density === 'compact' ? 'print-density-compact' : 'print-density-normal';
   const frameClass = `print-frame-${options.pageFrame ?? 'double'}`;
@@ -236,8 +361,8 @@ export function getPrintRootClasses(options: PrintOptions): string {
         ? 'print-table-classic'
         : 'print-table-editorial';
   // هوامش أعلى من الرسمية (9 مم): الأوراق الكثيفة تضيق أسطرها قليلا (انظر index.css)
-  const marginsClass = (options.marginPreset === 'wide' || (options.marginPreset === 'custom' && (options.marginY ?? 9) > 9)) ? ' print-margins-tall' : '';
-  return `${bindingClass} ${orientClass} ${themeClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}${marginsClass}`;
+  const marginsClass = resolvePrintMargins(options).marginY > 9 ? ' print-margins-tall' : '';
+  return `${bindingClass} ${orientClass} ${themeClass} ${paletteClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}${marginsClass}`;
 }
 
 export interface SemesterBundle {
@@ -565,14 +690,21 @@ export function buildPrintPageIndex(
             const meta = getSharedEvalMeta(st, ev.id);
             const paper = meta.subjectPaper;
             if (paper && paper.includeInPrint !== false) {
+              const dmInlineImg = ev.type === 'DM' && sec.evals && paper.pages.length > 0;
+              const dmInlineTxt =
+                ev.type === 'DM' &&
+                sec.evals &&
+                paper.pages.length === 0 &&
+                Boolean(paper.textContent?.trim());
               paper.pages.forEach((_, pIdx) => {
+                if (dmInlineImg && pIdx === 0) return;
                 pages.push({
                   anchorId: `print-sec-${prefix}-EP-${ev.id}-${idx}-p${pIdx}`,
                   title: `موضوع ${ev.id} — صفحة ${pIdx + 1}/${paper.pages.length}`,
                   group: groupLabel,
                 });
               });
-              if (paper.textContent?.trim()) {
+              if (paper.textContent?.trim() && !dmInlineTxt) {
                 pages.push({
                   anchorId: `print-sec-${prefix}-EP-${ev.id}-${idx}-txt`,
                   title: `نص موضوع ${ev.id} (صيغة رياضية)`,
@@ -716,7 +848,7 @@ function formatHourRangeLabel(start: string): string {
 }
 
 const SignatureBlock: React.FC<{ isBiof?: boolean }> = ({ isBiof = false }) => (
-  <table className="w-full border-collapse mt-4 text-[length:calc(var(--print-base-size)*0.91)] avoid-break">
+  <table className="print-sig-table w-full border-collapse mt-4 text-[length:calc(var(--print-base-size)*0.91)] avoid-break">
     <thead>
       <tr className="bg-teal-50 text-teal-950 print-exact">
         <th className="border border-slate-400 py-1.5 px-2 w-1/3">
@@ -1115,7 +1247,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
   const rosterPageSize = getRosterRowsPerPage(options.density);
   // بالخطين الكبيرين: بطاقة تتبع الفرض والحصيلة الإجمالية تأخذان كثافة الجداول المرجعية حتى تبقى خانة التوقيعات العالية داخل الورقة
   // الهوامش الأعلى من الرسمية (9 مم) تُنقص ارتفاع الورقة: نفس الكثافة للأوراق الثابتة الطول
-  const tallMargins = resolvePrintMargins(options).marginY > 9;
+  const tallMargins = margins.marginY > 9;
   const largeTextDenseSheet =
     options.fontScale === 'lg' || options.fontScale === 'xl' || tallMargins
       ? { extraClassName: 'print-sheet-dense' }
@@ -1457,7 +1589,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           ar="البطاقة المهنية وبنية الأقسام وجدول الحصص الأسبوعي"
           fr="Fiche Professionnelle, Structure & Emploi du Temps"
         />
-        <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.955)] mb-3">
+        <table className="print-grid-table w-full border-collapse text-[length:calc(var(--print-base-size)*0.955)] mb-3">
           <tbody>
             <tr>
               <td className="border border-slate-400 p-1.5 w-1/2">
@@ -1501,34 +1633,34 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </tbody>
         </table>
 
-        <div className="font-bold text-teal-900 text-xs mb-1">
+        <div className="print-table-heading font-bold text-teal-900 text-xs mb-1">
           أولاً: البنية التربوية للأقسام المسندة ({mergedClassRows.length} أقسام) :
         </div>
         <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-3">
           <thead>
             <tr className="bg-teal-900 text-white print-exact">
-              {isMultiTrack && <th className="border border-slate-400 p-1 w-24">المستوى</th>}
-              <th className="border border-slate-400 p-1">القسم</th>
-              <th className="border border-slate-400 p-1 w-14">ذكور</th>
-              <th className="border border-slate-400 p-1 w-14">إناث</th>
-              <th className="border border-slate-400 p-1 w-14">المجموع</th>
-              <th className="border border-slate-400 p-1">الحصص الأسبوعية المقررة</th>
+              {isMultiTrack && <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">المستوى</th>}
+              <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
+              <th className="border border-slate-400 p-1 w-14 text-center whitespace-nowrap">ذكور</th>
+              <th className="border border-slate-400 p-1 w-14 text-center whitespace-nowrap">إناث</th>
+              <th className="border border-slate-400 p-1 w-14 text-center whitespace-nowrap">المجموع</th>
+              <th className="border border-slate-400 p-1 text-right">الحصص الأسبوعية المقررة</th>
             </tr>
           </thead>
           <tbody>
             {mergedClassRows.map(({ key, trackShort, cls }) => (
               <tr key={key}>
                 {isMultiTrack && (
-                  <td className="border border-slate-400 p-1 text-center font-semibold ltr-inline bg-slate-50/70">
+                  <td className="border border-slate-400 p-1 text-center font-semibold ltr-inline whitespace-nowrap bg-slate-50/70">
                     {trackShort}
                   </td>
                 )}
-                <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
+                <td className="border border-slate-400 p-1 font-bold ltr-inline text-center whitespace-nowrap">
                   {cls.nom}
                 </td>
-                <td className="border border-slate-400 p-1 text-center font-mono-num">{cls.g ?? ''}</td>
-                <td className="border border-slate-400 p-1 text-center font-mono-num">{cls.f ?? ''}</td>
-                <td className="border border-slate-400 p-1 text-center font-mono-num font-bold">
+                <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">{cls.g ?? ''}</td>
+                <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">{cls.f ?? ''}</td>
+                <td className="border border-slate-400 p-1 text-center font-mono-num font-bold whitespace-nowrap">
                   {(Number(cls.g) || 0) + (Number(cls.f) || 0) || ''}
                 </td>
                 <td className="border border-slate-400 p-1">
@@ -1545,15 +1677,15 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </tbody>
         </table>
 
-        <div className="font-bold text-teal-900 text-xs mb-1">
+        <div className="print-table-heading font-bold text-teal-900 text-xs mb-1">
           ثانياً: جدول الحصص الأسبوعي الرسمي ({c.scheduleSystem === 'continuous' ? 'التوقيت المستمر' : c.scheduleSystem === 'custom' ? 'توقيت مخصص' : 'التوقيت الاعتيادي 08:00-12:00 / 14:00-18:00'}) :
         </div>
-        <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-3 avoid-break">
+        <table className="print-grid-table table-fixed w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-3 avoid-break">
           <thead>
             <tr className="bg-teal-900 text-white print-exact">
-              <th className="border border-slate-400 p-1 w-16">اليوم</th>
+              <th className="border border-slate-400 p-1 w-16 text-center whitespace-nowrap">اليوم</th>
               {scheduleCols.map((col, idx) => (
-                <th key={`${col}-${idx}`} className="border border-slate-400 p-1 ltr-inline font-mono-num">
+                <th key={`${col}-${idx}`} className="border border-slate-400 p-1 ltr-inline font-mono-num text-center whitespace-nowrap">
                   {formatHourRangeLabel(col)}
                 </th>
               ))}
@@ -1562,7 +1694,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           <tbody>
             {[1, 2, 3, 4, 5, 6].map((dayIdx) => (
               <tr key={dayIdx}>
-                <td className="border border-slate-400 p-1.5 font-bold bg-teal-50/70 text-teal-950 print-exact">
+                <td className="border border-slate-400 p-1.5 font-bold bg-teal-50/70 text-teal-950 whitespace-nowrap print-exact">
                   {DAYS_AR[dayIdx]}
                 </td>
                 {scheduleCols.map((_, colIdx) => {
@@ -1692,17 +1824,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)]">
                         <thead>
                           <tr className="bg-teal-900 text-white print-exact">
-                            <th className="border border-slate-400 p-1 w-14 text-center">
+                            <th className="border border-slate-400 p-1 w-14 text-center whitespace-nowrap">
                               الرقم الترتيبي
                             </th>
-                            <th className="border border-slate-400 p-1 w-28 text-center">
+                            <th className="border border-slate-400 p-1 w-28 text-center whitespace-nowrap">
                               رقم مسار
                             </th>
                             <th className="border border-slate-400 p-1 text-right">
                               الاسم الكامل
                             </th>
                             {hasBirthDates && (
-                              <th className="border border-slate-400 p-1 w-24 text-center">
+                              <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">
                                 تاريخ الازدياد
                               </th>
                             )}
@@ -1717,17 +1849,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               const st = row.st;
                               return (
                                 <tr key={st.id}>
-                                  <td className="border border-slate-400 p-1 text-center font-mono-num font-bold">
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num font-bold whitespace-nowrap">
                                     {row.num}
                                   </td>
-                                  <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num">
+                                  <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num whitespace-nowrap">
                                     {st.massarCode}
                                   </td>
                                   <td className="border border-slate-400 p-1 font-medium">
                                     {st.fullName}
                                   </td>
                                   {hasBirthDates && (
-                                    <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num">
+                                    <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num whitespace-nowrap">
                                       {st.birthDate || ''}
                                     </td>
                                   )}
@@ -1810,12 +1942,12 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-3">
                         <thead>
                           <tr className="bg-teal-900 text-white print-exact">
-                            <th className="border border-slate-400 p-1 w-9">ش</th>
-                            <th className="border border-slate-400 p-1">المضمون العلمي</th>
-                            <th className="border border-slate-400 p-1 w-12">س</th>
-                            <th className="border border-slate-400 p-1">محطات التقويم</th>
+                            <th className="border border-slate-400 p-1 w-9 text-center whitespace-nowrap">ش</th>
+                            <th className="border border-slate-400 p-1 text-right">المضمون العلمي</th>
+                            <th className="border border-slate-400 p-1 w-12 text-center whitespace-nowrap">س</th>
+                            <th className="border border-slate-400 p-1 text-right">محطات التقويم</th>
                             {curCfg.classes.map((k) => (
-                              <th key={k.id} className="border border-slate-400 p-1 ltr-inline">
+                              <th key={k.id} className="border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap">
                                 {k.nom}
                               </th>
                             ))}
@@ -1826,7 +1958,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             const wi = slice.startIdx + localIdx;
                             return (
                               <tr key={wi}>
-                                <td className="border border-slate-400 p-1 text-center font-bold">{wi + 1}</td>
+                                <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">{wi + 1}</td>
                                 <td className="border border-slate-400 p-1">
                                   {wk
                                     .filter(([k]) => k.startsWith('L') || k === 'RV')
@@ -1841,7 +1973,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     )
                                     .join(' + ')}
                                 </td>
-                                <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                                   {wk
                                     .filter(([k]) => k.startsWith('L') || k === 'RV')
                                     .map(([, h]) => h)
@@ -1854,7 +1986,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     .join(' · ')}
                                 </td>
                                 {curCfg.classes.map((k) => (
-                                  <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                  <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                                     {weekRangeLabel(curState, k.id, wi + 1)}
                                   </td>
                                 ))}
@@ -1866,25 +1998,25 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                       {slice.showHolidays && curCfg.holidays.length > 0 && (
                         <div className="mb-2 avoid-break">
-                          <div className="font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.91)] mb-1">
+                          <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.91)] mb-1">
                             العطل وأيام التوقف المعتمدة في برمجة الحصص ({curCfg.holidays.length}) :
                           </div>
                           <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)]">
                             <thead>
                               <tr className="bg-teal-50 text-teal-950 print-exact">
-                                <th className="border border-slate-400 p-1 w-9 text-center">ر.ت</th>
+                                <th className="border border-slate-400 p-1 w-9 text-center whitespace-nowrap">ر.ت</th>
                                 <th className="border border-slate-400 p-1 text-right">العطلة أو التوقف المعتمد</th>
                                 <th className="border border-slate-400 p-1 w-44 text-center">الفترة الزمنية</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {curCfg.holidays.map((h, hIdx) => (
+                              {sortHolidaysByDate(curCfg.holidays).map((h, hIdx) => (
                                 <tr key={`${h.from}-${hIdx}`}>
                                   <td className="border border-slate-400 p-1 text-center font-mono-num">
                                     {hIdx + 1}
                                   </td>
                                   <td className="border border-slate-400 p-1">{h.label}</td>
-                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                                     {formatDateFR(h.from)}
                                     {h.to && h.to !== h.from ? ` → ${formatDateFR(h.to)}` : ''}
                                   </td>
@@ -1916,10 +2048,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-3">
                   <thead>
                     <tr className="bg-teal-900 text-white print-exact">
-                      <th className="border border-slate-400 p-1">المحاور والمكتسبات القبلية</th>
-                      <th className="border border-slate-400 p-1 w-1/4">أنشطة الدعم المنجزة</th>
+                      <th className="border border-slate-400 p-1 text-right">المحاور والمكتسبات القبلية</th>
+                      <th className="border border-slate-400 p-1 w-1/4 text-right">أنشطة الدعم المنجزة</th>
                       {curCfg.classes.map((k) => (
-                        <th key={k.id} className="border border-slate-400 p-1 ltr-inline w-24">
+                        <th key={k.id} className="border border-slate-400 p-1 ltr-inline w-24 text-center whitespace-nowrap">
                           {k.nom}
                         </th>
                       ))}
@@ -1952,7 +2084,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             .join(' | ')}
                         </td>
                         {curCfg.classes.map((k) => (
-                          <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                          <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                             {formatDateFR(curState.diagnostic.dates[`${k.id}|${item.id}`])}
                           </td>
                         ))}
@@ -1961,17 +2093,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </tbody>
                 </table>
 
-                <div className="font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
+                <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
                   تفييء المتعلمين وخطة التدخل والدعم الوقائي :
                 </div>
                 <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
                   <thead>
                     <tr className="bg-teal-50 text-teal-950 print-exact">
-                      <th className="border border-slate-400 p-1 w-24 text-center">القسم</th>
-                      <th className="border border-slate-400 p-1 w-16 text-center">التحكم</th>
-                      <th className="border border-slate-400 p-1 w-20 text-center">طور التحكم</th>
-                      <th className="border border-slate-400 p-1 w-16 text-center">التعثر</th>
-                      <th className="border border-slate-400 p-1 w-20 text-center">مؤشر التحكم</th>
+                      <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">القسم</th>
+                      <th className="border border-slate-400 p-1 w-16 text-center whitespace-nowrap">التحكم</th>
+                      <th className="border border-slate-400 p-1 w-20 text-center whitespace-nowrap">طور التحكم</th>
+                      <th className="border border-slate-400 p-1 w-16 text-center whitespace-nowrap">التعثر</th>
+                      <th className="border border-slate-400 p-1 w-20 text-center whitespace-nowrap">مؤشر التحكم</th>
                       <th className="border border-slate-400 p-1 text-right">خطة التدخل والدعم الوقائي</th>
                     </tr>
                   </thead>
@@ -1985,7 +2117,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       const pct = tot > 0 ? Math.round((100 * m) / tot) : null;
                       return (
                         <tr key={k.id}>
-                          <td className="border border-slate-400 p-1 text-center font-bold ltr-inline">
+                          <td className="border border-slate-400 p-1 text-center font-bold ltr-inline whitespace-nowrap">
                             {k.nom}
                           </td>
                           <td className="border border-slate-400 p-1 text-center font-mono-num">
@@ -2104,10 +2236,21 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)]">
                         <thead>
                           <tr className="bg-teal-900 text-white print-exact">
-                            <th className="border border-slate-400 p-1">فقرات وعناصر الدرس المنجزة</th>
-                            <th className="border border-slate-400 p-1 w-1/4">التمارين والواجبات</th>
+                            <th className="border border-slate-400 p-1 text-right">فقرات وعناصر الدرس المنجزة</th>
+                            <th
+                              className={`border border-slate-400 p-1 text-right ${
+                                curCfg.classes.length >= 4 ? 'w-[22%]' : 'w-1/4'
+                              }`}
+                            >
+                              التمارين والواجبات
+                            </th>
                             {curCfg.classes.map((k) => (
-                              <th key={k.id} className="border border-slate-400 p-1 ltr-inline w-24">
+                              <th
+                                key={k.id}
+                                className={`border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap ${
+                                  curCfg.classes.length >= 4 ? 'w-[76px]' : 'w-24'
+                                }`}
+                              >
                                 {k.nom}
                               </th>
                             ))}
@@ -2253,15 +2396,15 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                           key={k.id}
                                           rowSpan={spanCount > 1 ? spanCount : undefined}
                                           className={`border border-slate-400 p-1 text-center font-mono-num align-middle ${
-                                            spanCount > 1 ? 'bg-teal-50/25 print-exact' : ''
+                                            spanCount > 1 ? 'print-merged-date' : ''
                                           }`}
                                         >
                                           <div className="leading-tight space-y-0.5">
-                                            <div className="ltr-inline">
+                                            <div className="ltr-inline whitespace-nowrap">
                                               {formatDateFR(curInfo.date)}
                                               {hasInProgress ? ' (ج)' : ''}
                                             </div>
-                                            <div className="text-[length:calc(var(--print-base-size)*0.773)] font-semibold text-teal-900">
+                                            <div className="text-[length:calc(var(--print-base-size)*0.773)] font-semibold text-teal-900 whitespace-nowrap">
                                               {sessionDurationText}
                                             </div>
                                           </div>
@@ -2290,8 +2433,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     >
                                       {k.id === fs.classId ? (
                                         <div className="leading-tight space-y-0.5">
-                                          <div className="ltr-inline">{formatDateFR(fs.date)}</div>
-                                          <div className="text-[length:calc(var(--print-base-size)*0.773)] font-semibold text-teal-900">
+                                          <div className="ltr-inline whitespace-nowrap">{formatDateFR(fs.date)}</div>
+                                          <div className="text-[length:calc(var(--print-base-size)*0.773)] font-semibold text-teal-900 whitespace-nowrap">
                                             {formatSessionDurationAR(Number(fs.duration) || 1)}
                                           </div>
                                         </div>
@@ -2306,7 +2449,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           })()}
 
                           {slice.isLast && (
-                            <tr className="bg-teal-50/80 font-bold text-teal-950 print-exact">
+                            <tr className="print-total-row bg-teal-50/80 font-bold text-teal-950 print-exact">
                               <td className="border border-slate-400 p-1">
                                 المجموع المنجز بالدرس (الغلاف الرسمي: {formatHoursLabel(ch.h)} س)
                               </td>
@@ -2339,7 +2482,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                 return (
                                   <td
                                     key={k.id}
-                                    className="border border-slate-400 p-1 text-center font-mono-num text-[length:calc(var(--print-base-size)*0.773)]"
+                                    className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap text-[length:calc(var(--print-base-size)*0.773)]"
                                   >
                                     {totalChHours > 0
                                       ? `${doneCnt}/${ch.items.length} · ${formatHoursLabel(totalChHours)} س`
@@ -2368,6 +2511,26 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   attachedPaper.includeInPrint !== false &&
                   (attachedPaper.pages.length > 0 || attachedPaper.textContent?.trim())
               );
+              // الفرض المنزلي: يُضمَّن موضوعه مباشرة في مكانه داخل البطاقة مع حذف جدول التوقيعات لربح المساحة
+              const dmInlineImage = Boolean(
+                ev.type === 'DM' && sec.evals && hasEmbeddedPaper && attachedPaper && attachedPaper.pages.length > 0
+              );
+              const dmInlineText = Boolean(
+                ev.type === 'DM' &&
+                  sec.evals &&
+                  hasEmbeddedPaper &&
+                  attachedPaper &&
+                  attachedPaper.pages.length === 0 &&
+                  attachedPaper.textContent?.trim()
+              );
+              const dmImgMaxHClass =
+                options.orientation === 'landscape'
+                  ? curCfg.classes.length > 3 || tallMargins
+                    ? 'max-h-[66mm]'
+                    : 'max-h-[82mm]'
+                  : curCfg.classes.length > 3 || tallMargins
+                    ? 'max-h-[140mm]'
+                    : 'max-h-[168mm]';
               const firstRec = curState.ev[`${curCfg.classes[0]?.id || 'A'}|${ev.id}`] || {};
               const notifyDate = firstRec.notifyDate || firstMeta.notifyDate;
               const adminDate = firstRec.adminDate || firstMeta.adminDate;
@@ -2440,19 +2603,19 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <thead>
                         <tr className="bg-teal-50 text-teal-950 print-exact">
                           <th className="border border-slate-400 p-1 text-right">المكون / المحور</th>
-                          <th className="border border-slate-400 p-1 w-24">نسبة الأهمية</th>
-                          <th className="border border-slate-400 p-1 w-24">النقطة (/20)</th>
-                          <th className="border border-slate-400 p-1 w-32">التمارين الموافقة</th>
+                          <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">نسبة الأهمية</th>
+                          <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">النقطة (/20)</th>
+                          <th className="border border-slate-400 p-1 w-32 text-center whitespace-nowrap">التمارين الموافقة</th>
                         </tr>
                       </thead>
                       <tbody>
                         {ev.comp.map(([compName, pct]) => (
                           <tr key={compName}>
                             <td className="border border-slate-400 p-1">{compName}</td>
-                            <td className="border border-slate-400 p-1 text-center font-bold ltr-inline">
+                            <td className="border border-slate-400 p-1 text-center font-bold ltr-inline whitespace-nowrap">
                               {pct}%
                             </td>
-                            <td className="border border-slate-400 p-1 text-center font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                               {firstMeta.compPoints?.[compName] ?? ''}
                             </td>
                             <td className="border border-slate-400 p-1 text-center">
@@ -2468,18 +2631,18 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
                     <thead>
                       <tr className="bg-teal-900 text-white print-exact">
-                        <th className="border border-slate-400 p-1">القسم</th>
-                        <th className="border border-slate-400 p-1">تاريخ الإنجاز</th>
-                        <th className="border border-slate-400 p-1">تاريخ التصحيح</th>
-                        <th className="border border-slate-400 p-1">
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">تاريخ الإنجاز</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">تاريخ التصحيح</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">
                           {ev.type === 'DS' ? 'الحاضرون' : 'المسلمون'}
                         </th>
-                        <th className="border border-slate-400 p-1">
+                        <th className="border border-slate-400 p-1 text-center">
                           {ev.type === 'DS' ? 'المتغيبون (م/غ.م) · استدراك' : 'غير المسلمون'}
                         </th>
-                        <th className="border border-slate-400 p-1">أعلى / أدنى</th>
-                        <th className="border border-slate-400 p-1">المعدل</th>
-                        <th className="border border-slate-400 p-1">نسبة النجاح</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">أعلى / أدنى</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">المعدل</th>
+                        <th className="border border-slate-400 p-1 text-center whitespace-nowrap">نسبة النجاح</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2498,28 +2661,28 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                         return (
                           <tr key={k.id}>
-                            <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
+                            <td className="border border-slate-400 p-1 font-bold ltr-inline text-center whitespace-nowrap">
                               {k.nom}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                               {formatDateFR(curState.ev[`${k.id}|${ev.g}`]?.date)}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                               {formatDateFR(curState.ev[`${k.id}|${ev.c}`]?.date)}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                               {st ? st.n : ''}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                               {absLabel}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                               {st ? `${st.max} / ${st.min}` : ''}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">
                               {st ? st.moy.toFixed(2) : ''}
                             </td>
-                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                            <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                               {st ? `${st.succ.toFixed(1)}%` : ''}
                             </td>
                           </tr>
@@ -2533,9 +2696,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)] mb-2 avoid-break">
                         <thead>
                           <tr className="bg-slate-100 print-exact">
-                            <th className="border border-slate-400 p-1">الفئات</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">الفئات</th>
                             {BIN_LABELS.map((b) => (
-                              <th key={b} className="border border-slate-400 p-1 ltr-inline">
+                              <th key={b} className="border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap">
                                 {b}
                               </th>
                             ))}
@@ -2546,11 +2709,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             const st = computeEvalStats(curState, k.id, ev.id);
                             return (
                               <tr key={k.id}>
-                                <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
+                                <td className="border border-slate-400 p-1 font-bold ltr-inline text-center whitespace-nowrap">
                                   {k.nom}
                                 </td>
                                 {BIN_LABELS.map((b, bi) => (
-                                  <td key={b} className="border border-slate-400 p-1 text-center font-mono-num">
+                                  <td key={b} className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                                     {st
                                       ? `${st.bins[bi]} (${Math.round((100 * st.bins[bi]) / st.n)}%)`
                                       : ''}
@@ -2585,9 +2748,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
                         <thead>
                           <tr className="bg-teal-50 print-exact">
-                            <th className="border border-slate-400 p-1 w-20">التمرين</th>
-                            <th className="border border-slate-400 p-1">الصعوبات والأخطاء المرصودة</th>
-                            <th className="border border-slate-400 p-1">أنشطة الدعم والمعالجة</th>
+                            <th className="border border-slate-400 p-1 w-20 text-center whitespace-nowrap">التمرين</th>
+                            <th className="border border-slate-400 p-1 text-right">الصعوبات والأخطاء المرصودة</th>
+                            <th className="border border-slate-400 p-1 text-right">أنشطة الدعم والمعالجة</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2596,7 +2759,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             [1, 2, 3, 4].map((ex) => ({ ex, difficulties: '', remediation: '' }))
                           ).map((ex) => (
                             <tr key={ex.ex}>
-                              <td className="border border-slate-400 p-1 text-center font-bold">
+                              <td className="border border-slate-400 p-1 text-center font-bold whitespace-nowrap">
                                 التمرين {ex.ex}
                               </td>
                               <td className="border border-slate-400 p-1">{ex.difficulties}</td>
@@ -2615,48 +2778,105 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       : '....................................................................................'}
                   </div>
 
-                  {hasEmbeddedPaper && attachedPaper ? (
-                    <div className="border border-teal-800/40 bg-teal-50/50 rounded p-2.5 text-center text-teal-950 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break print-exact">
-                      <strong>موضوع {ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} مضمَّن مباشرة في الصفحة الموالية:</strong>{' '}
-                      <span className="ltr-inline font-mono-num">{attachedPaper.fileName}</span>{' '}
-                      {attachedPaper.pages.length > 0 && `(${attachedPaper.pages.length} صفحة)`}
-                    </div>
+                  {ev.type === 'DM' ? (
+                    dmInlineImage && attachedPaper ? (
+                      <div className="print-dm-inline-box border border-slate-300 rounded bg-white p-1.5 mt-1 flex flex-col flex-1 min-h-0">
+                        <div className="flex items-center justify-between gap-2 text-[length:calc(var(--print-base-size)*0.82)] text-teal-950 border-b border-slate-200 pb-1 mb-1.5 px-1">
+                          <span className="font-bold">
+                            موضوع الفرض المنزلي رقم {ev.n} ({ev.id})
+                          </span>
+                          <span className="text-slate-600 ltr-inline font-mono-num">
+                            {attachedPaper.fileName}
+                            {attachedPaper.pages.length > 1
+                              ? ` · ص 1/${attachedPaper.pages.length}`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="flex-1 flex items-center justify-center min-h-0">
+                          <img
+                            src={attachedPaper.pages[0]}
+                            alt={`موضوع ${ev.id} صفحة 1`}
+                            className={`w-full ${dmImgMaxHClass} object-contain mx-auto block`}
+                          />
+                        </div>
+                      </div>
+                    ) : dmInlineText && attachedPaper?.textContent?.trim() ? (
+                      <div className="print-dm-inline-box border border-slate-400 rounded p-3 bg-white text-[length:calc(var(--print-base-size)*0.95)] leading-relaxed whitespace-pre-line mt-1 flex-1">
+                        <div className="font-bold text-teal-950 border-b border-slate-200 pb-1 mb-2 text-[length:calc(var(--print-base-size)*0.88)]">
+                          نص موضوع الفرض المنزلي رقم {ev.n} ({ev.id}) :
+                        </div>
+                        <MathText text={attachedPaper.textContent} />
+                      </div>
+                    ) : (
+                      <div
+                        className={`print-dm-inline-box border border-dashed border-slate-400 rounded flex-1 ${
+                          options.orientation === 'landscape' ? 'min-h-[42mm]' : 'min-h-[75mm]'
+                        } flex items-center justify-center text-slate-500 text-[length:calc(var(--print-base-size)*0.91)] mt-1.5`}
+                      >
+                        يُلصق هنا نص موضوع الفرض المنزلي رقم {ev.n}
+                      </div>
+                    )
                   ) : (
-                    <div className="border border-dashed border-slate-400 h-14 flex items-center justify-center text-slate-400 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
-                      يُلصق هنا نص موضوع الفرض وعناصر الإجابة وسلم التنقيط
-                    </div>
+                    <>
+                      {hasEmbeddedPaper && attachedPaper ? (
+                        <div className="border border-teal-800/40 bg-teal-50/50 rounded p-2.5 text-center text-teal-950 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break print-exact">
+                          <strong>موضوع الفرض المحروس مضمَّن مباشرة في الصفحة الموالية:</strong>{' '}
+                          <span className="ltr-inline font-mono-num">{attachedPaper.fileName}</span>{' '}
+                          {attachedPaper.pages.length > 0 && `(${attachedPaper.pages.length} صفحة)`}
+                        </div>
+                      ) : (
+                        <div className="border border-dashed border-slate-400 h-14 flex items-center justify-center text-slate-500 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
+                          يُلصق هنا نص موضوع الفرض وعناصر الإجابة وسلم التنقيط
+                        </div>
+                      )}
+                      <SignatureBlock isBiof={isBiof} />
+                    </>
                   )}
-                  <SignatureBlock isBiof={isBiof} />
                   </>,
-                  largeTextDenseSheet
+                  ev.type === 'DM'
+                    ? {
+                        extraClassName: largeTextDenseSheet
+                          ? 'print-sheet-dense print-sheet-dm'
+                          : 'print-sheet-dm',
+                      }
+                    : largeTextDenseSheet
                 )}
 
                 {/* Embedded Exam Paper Pages (PDF/Image Scans) */}
                 {hasEmbeddedPaper &&
                   attachedPaper?.pages.map((src, pIdx) =>
-                    renderSheet(
-                      `${prefix}-EP-${ev.id}-${idx}-p${pIdx}`,
-                      `print-sec-${prefix}-EP-${ev.id}-${idx}-p${pIdx}`,
-                      <>
-                        {renderPageHeader(curLv)}
-                        <SectionBand
-                          ar={`نص موضوع ${ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} ${ev.n} (${ev.id}) — صفحة ${pIdx + 1}/${attachedPaper.pages.length}`}
-                          fr={`${ev.id} · Page ${pIdx + 1}/${attachedPaper.pages.length}`}
-                        />
-                        <div className="border border-slate-300 rounded bg-white p-1.5 flex items-center justify-center">
-                          <img
-                            src={src}
-                            alt={`موضوع ${ev.id} صفحة ${pIdx + 1}`}
-                            className="w-full max-h-[234mm] object-contain mx-auto block"
-                          />
-                        </div>
-                      </>
-                    )
+                    dmInlineImage && pIdx === 0
+                      ? null
+                      : renderSheet(
+                          `${prefix}-EP-${ev.id}-${idx}-p${pIdx}`,
+                          `print-sec-${prefix}-EP-${ev.id}-${idx}-p${pIdx}`,
+                          <>
+                            {renderPageHeader(curLv)}
+                            <SectionBand
+                              ar={`نص موضوع ${ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} ${ev.n} (${ev.id}) — صفحة ${pIdx + 1}/${attachedPaper.pages.length}`}
+                              fr={`${ev.id} · Page ${pIdx + 1}/${attachedPaper.pages.length}`}
+                            />
+                            <div className="border border-slate-300 rounded bg-white p-1.5 flex items-center justify-center">
+                              <img
+                                src={src}
+                                alt={`موضوع ${ev.id} صفحة ${pIdx + 1}`}
+                                className={`w-full ${
+                                  options.orientation === 'landscape'
+                                    ? 'max-h-[145mm]'
+                                    : tallMargins
+                                      ? 'max-h-[214mm]'
+                                      : 'max-h-[234mm]'
+                                } object-contain mx-auto block`}
+                              />
+                            </div>
+                          </>
+                        )
                   )}
 
                 {/* Embedded Exam Text/LaTeX Content */}
                 {hasEmbeddedPaper &&
                   attachedPaper?.textContent?.trim() &&
+                  !dmInlineText &&
                   renderSheet(
                     `${prefix}-EP-${ev.id}-${idx}-txt`,
                     `print-sec-${prefix}-EP-${ev.id}-${idx}-txt`,
@@ -2669,7 +2889,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <div className="border border-slate-400 rounded p-4 bg-white text-[length:calc(var(--print-base-size)*1)] leading-relaxed whitespace-pre-line mb-3">
                         <MathText text={attachedPaper.textContent} />
                       </div>
-                      <SignatureBlock isBiof={isBiof} />
+                      {ev.type !== 'DM' && <SignatureBlock isBiof={isBiof} />}
                     </>
                   )}
                 </React.Fragment>
@@ -2725,17 +2945,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)]">
                         <thead>
                           <tr className="bg-teal-900 text-white print-exact">
-                            <th className="border border-slate-400 p-1 w-8">ر.ت</th>
-                            <th className="border border-slate-400 p-1">رقم مسار</th>
-                            <th className="border border-slate-400 p-1">الاسم الكامل</th>
+                            <th className="border border-slate-400 p-1 w-8 text-center whitespace-nowrap">ر.ت</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">رقم مسار</th>
+                            <th className="border border-slate-400 p-1 text-right">الاسم الكامل</th>
                             {periodEvalIds.map((id) => (
-                              <th key={id} className="border border-slate-400 p-1 ltr-inline">
+                              <th key={id} className="border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap">
                                 {id}
                               </th>
                             ))}
-                            {curShowAct && <th className="border border-slate-400 p-1">أنشطة</th>}
-                            <th className="border border-slate-400 p-1">المعدل</th>
-                            <th className="border border-slate-400 p-1">ملاحظات</th>
+                            {curShowAct && <th className="border border-slate-400 p-1 text-center whitespace-nowrap">أنشطة</th>}
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">المعدل</th>
+                            <th className="border border-slate-400 p-1 text-right">ملاحظات</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2745,19 +2965,19 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               const avg = computeStudentCCAverage(st, curCfg.activitiesWeight, periodEvalIds);
                               return (
                                 <tr key={st.id}>
-                                  <td className="border border-slate-400 p-1 text-center font-mono-num">
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                                     {row.num}
                                   </td>
-                                  <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num">
+                                  <td className="border border-slate-400 p-1 ltr-inline text-center font-mono-num whitespace-nowrap">
                                     {st.massarCode}
                                   </td>
                                   <td className="border border-slate-400 p-1">{st.fullName}</td>
                                   {periodRosterKeys.map((k) => (
-                                    <td key={k} className="border border-slate-400 p-1 text-center font-mono-num">
+                                    <td key={k} className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                                       {st.grades[k] ?? ''}
                                     </td>
                                   ))}
-                                  <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
+                                  <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">
                                     {avg !== null ? avg.toFixed(2) : ''}
                                   </td>
                                   <td className="border border-slate-400 p-1">{st.note || ''}</td>
@@ -2780,11 +3000,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                             );
                           })}
                           {isLastChunk && (
-                            <tr className="bg-teal-50 font-bold print-exact">
+                            <tr className="print-total-row bg-teal-50 font-bold print-exact">
                               <td colSpan={periodRosterKeys.length + 3} className="border border-slate-400 p-1 text-left">
                                 المعدل العام للمراقبة المستمرة ({list.length > 0 ? `${list.length} تلميذ` : 'نموذج للتعبئة اليدوية'}) :
                               </td>
-                              <td className="border border-slate-400 p-1 text-center font-mono-num">
+                              <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                                 {clsCC !== null ? clsCC.toFixed(2) : '—'}
                               </td>
                               <td className="border border-slate-400 p-1" />
@@ -2813,10 +3033,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-3">
                   <thead>
                     <tr className="bg-teal-900 text-white print-exact">
-                      <th className="border border-slate-400 p-1">الدرس</th>
-                      <th className="border border-slate-400 p-1 w-24">الغلاف الرسمي (س)</th>
+                      <th className="border border-slate-400 p-1 text-right">الدرس</th>
+                      <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">الغلاف الرسمي (س)</th>
                       {curCfg.classes.map((k) => (
-                        <th key={k.id} className="border border-slate-400 p-1 ltr-inline">
+                        <th key={k.id} className="border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap">
                           {k.nom} (المنجز)
                         </th>
                       ))}
@@ -2828,7 +3048,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         <td className="border border-slate-400 p-1">
                           {ch.n}. {langMode === 'biof' ? ch.fr : ch.ar}
                         </td>
-                        <td className="border border-slate-400 p-1 text-center font-mono-num">{ch.h}</td>
+                        <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">{ch.h}</td>
                         {curCfg.classes.map((k) => {
                           const doneH = ch.items.reduce((a, it) => {
                             const log = getLogEntry(curState, k.id, it.id);
@@ -2844,22 +3064,22 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               : a;
                           }, 0);
                           return (
-                            <td key={k.id} className="border border-slate-400 p-1 text-center font-mono-num">
+                            <td key={k.id} className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                               {formatHoursLabel(doneH)}
                             </td>
                           );
                         })}
                       </tr>
                     ))}
-                    <tr className="bg-teal-50 font-bold print-exact">
+                    <tr className="print-total-row bg-teal-50 font-bold print-exact">
                       <td className="border border-slate-400 p-1">المجموع العام ونسبة الإنجاز</td>
-                      <td className="border border-slate-400 p-1 text-center font-mono-num">
+                      <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                         {curCurriculum.totalResourceHours}
                       </td>
                       {curCfg.classes.map((k) => {
                         const p = computeProgress(curState, curCurriculum, k.id);
                         return (
-                          <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num">
+                          <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
                             {formatHoursLabel(p.hours)} h ({p.pct}%)
                           </td>
                         );
@@ -2889,20 +3109,20 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     return (
                       <div key={grp.key} className="mb-3 avoid-break">
                         {grp.title && (
-                          <div className="font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
+                          <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
                             {grp.title} :
                           </div>
                         )}
                         <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)]">
                           <thead>
                             <tr className="bg-teal-50 text-teal-950 print-exact">
-                              <th className="border border-slate-400 p-1">القسم</th>
+                              <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
                               {grp.evals.map((e) => (
-                                <th key={e.id} className="border border-slate-400 p-1 ltr-inline">
+                                <th key={e.id} className="border border-slate-400 p-1 ltr-inline text-center whitespace-nowrap">
                                   {e.id}
                                 </th>
                               ))}
-                              <th className="border border-slate-400 p-1">معدل المراقبة</th>
+                              <th className="border border-slate-400 p-1 text-center whitespace-nowrap">معدل المراقبة</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -2910,18 +3130,18 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               const ccAvg = computeClassCCAverage(curState, k.id, grpIds);
                               return (
                                 <tr key={k.id}>
-                                  <td className="border border-slate-400 p-1 font-bold ltr-inline text-center">
+                                  <td className="border border-slate-400 p-1 font-bold ltr-inline text-center whitespace-nowrap">
                                     {k.nom}
                                   </td>
                                   {grp.evals.map((e) => {
                                     const st = computeEvalStats(curState, k.id, e.id);
                                     return (
-                                      <td key={e.id} className="border border-slate-400 p-1 text-center font-mono-num">
+                                      <td key={e.id} className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
                                         {st ? st.moy.toFixed(2) : ''}
                                       </td>
                                     );
                                   })}
-                                  <td className="border border-slate-400 p-1 text-center font-bold font-mono-num">
+                                  <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">
                                     {ccAvg !== null ? ccAvg.toFixed(2) : ''}
                                   </td>
                                 </tr>
@@ -2958,17 +3178,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           fr="Registre des Réunions, Conseils & Absences"
         />
 
-        <div className="font-bold text-teal-900 text-xs mb-1">
+        <div className="print-table-heading font-bold text-teal-900 text-xs mb-1">
           أولاً: سجل الاجتماعات واللقاءات والمجالس التربوية :
         </div>
         <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-4">
           <thead>
             <tr className="bg-teal-900 text-white print-exact">
-              <th className="border border-slate-400 p-1 w-9">ر.ت</th>
-              <th className="border border-slate-400 p-1 w-24">التاريخ</th>
-              <th className="border border-slate-400 p-1 w-1/4">نوع المجلس / اللقاء</th>
-              <th className="border border-slate-400 p-1">جدول الأعمال والتوصيات والقرارات</th>
-              <th className="border border-slate-400 p-1 w-24">الإمضاء</th>
+              <th className="border border-slate-400 p-1 w-9 text-center whitespace-nowrap">ر.ت</th>
+              <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">التاريخ</th>
+              <th className="border border-slate-400 p-1 w-1/4 text-right">نوع المجلس / اللقاء</th>
+              <th className="border border-slate-400 p-1 text-right">جدول الأعمال والتوصيات والقرارات</th>
+              <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">الإمضاء</th>
             </tr>
           </thead>
           <tbody>
@@ -2985,10 +3205,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 ]
             ).map((m, idx) => (
               <tr key={`${m.id}-${idx}`}>
-                <td className="border border-slate-400 p-1.5 text-center font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center font-mono-num whitespace-nowrap">
                   {idx + 1}
                 </td>
-                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num whitespace-nowrap">
                   {formatDateFR(m.date)}
                 </td>
                 <td className="border border-slate-400 p-1.5 font-semibold">{m.type}</td>
@@ -3001,18 +3221,18 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </tbody>
         </table>
 
-        <div className="font-bold text-teal-900 text-xs mb-1">
+        <div className="print-table-heading font-bold text-teal-900 text-xs mb-1">
           ثانياً: سجل الرخص والتغيبات الإدارية المبررة :
         </div>
         <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.91)] mb-3">
           <thead>
             <tr className="bg-teal-900 text-white print-exact">
-              <th className="border border-slate-400 p-1 w-9">ر.ت</th>
-              <th className="border border-slate-400 p-1 w-1/4">نوع الرخصة / التغيب</th>
-              <th className="border border-slate-400 p-1 w-24">من</th>
-              <th className="border border-slate-400 p-1 w-24">إلى</th>
-              <th className="border border-slate-400 p-1 w-16">الأيام</th>
-              <th className="border border-slate-400 p-1">المرجع الإداري / الوثيقة</th>
+              <th className="border border-slate-400 p-1 w-9 text-center whitespace-nowrap">ر.ت</th>
+              <th className="border border-slate-400 p-1 w-1/4 text-right">نوع الرخصة / التغيب</th>
+              <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">من</th>
+              <th className="border border-slate-400 p-1 w-24 text-center whitespace-nowrap">إلى</th>
+              <th className="border border-slate-400 p-1 w-16 text-center whitespace-nowrap">الأيام</th>
+              <th className="border border-slate-400 p-1 text-right">المرجع الإداري / الوثيقة</th>
             </tr>
           </thead>
           <tbody>
@@ -3021,17 +3241,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               : [{ id: 'EMPTY_A', type: '— لا توجد رخص مسجلة —', from: '', to: '', days: '', reference: '' }]
             ).map((a, idx) => (
               <tr key={`${a.id}-${idx}`}>
-                <td className="border border-slate-400 p-1.5 text-center font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center font-mono-num whitespace-nowrap">
                   {idx + 1}
                 </td>
                 <td className="border border-slate-400 p-1.5">{a.type}</td>
-                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num whitespace-nowrap">
                   {formatDateFR(a.from)}
                 </td>
-                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center ltr-inline font-mono-num whitespace-nowrap">
                   {formatDateFR(a.to)}
                 </td>
-                <td className="border border-slate-400 p-1.5 text-center font-mono-num">
+                <td className="border border-slate-400 p-1.5 text-center font-mono-num whitespace-nowrap">
                   {a.days}
                 </td>
                 <td className="border border-slate-400 p-1.5">{a.reference}</td>

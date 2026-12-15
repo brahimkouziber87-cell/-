@@ -103,7 +103,8 @@ function sanitizeClasses(v: unknown): ClassConfig[] {
 const sanitizeHolidays = (v: unknown): HolidayItem[] =>
   objects(v)
     .map((h) => ({ from: isoDate(h.from), to: isoDate(h.to), label: str(h.label) }))
-    .filter((h) => h.from && h.to);
+    .filter((h) => h.from && h.to)
+    .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 
 export function sanitizeConfig(raw: unknown, def: AppConfig): AppConfig {
   const r = isPlainObject(raw) ? raw : {};

@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   CalendarClock,
   Layers,
   Plus,
@@ -17,6 +18,7 @@ import {
   doSlotsOverlap,
   formatSessionDurationAR,
   getDefaultSlots,
+  sortHolidaysByDate,
 } from '../utils/schedule';
 import {
   getSavedLevelKeys,
@@ -1233,22 +1235,41 @@ export const SetupView: React.FC<SetupViewProps> = ({
               عدّل التواريخ وفق المقرر الوزاري لتنظيم السنة الدراسية؛ يتجاوزها التطبيق آليا عند حساب التواريخ المقترحة.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              onUpdateState((prev) => ({
-                ...prev,
-                config: {
-                  ...prev.config,
-                  holidays: [...prev.config.holidays, { from: '', to: '', label: 'عطلة' }],
-                },
-              }))
-            }
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-50"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            إضافة عطلة
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateState((prev) => ({
+                  ...prev,
+                  config: {
+                    ...prev.config,
+                    holidays: sortHolidaysByDate(prev.config.holidays),
+                  },
+                }));
+                onToast('تم ترتيب العطل تصاعدياً حسب التاريخ');
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-teal-700/30 bg-teal-50/70 text-teal-950 rounded-lg hover:bg-teal-100/80 whitespace-nowrap"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 text-teal-800" />
+              ترتيب حسب التاريخ
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateState((prev) => ({
+                  ...prev,
+                  config: {
+                    ...prev.config,
+                    holidays: [...prev.config.holidays, { from: '', to: '', label: 'عطلة' }],
+                  },
+                }))
+              }
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              إضافة عطلة
+            </button>
+          </div>
         </div>
 
         <div className="space-y-2 text-xs">
@@ -1257,14 +1278,26 @@ export const SetupView: React.FC<SetupViewProps> = ({
               <input
                 type="date"
                 value={h.from}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextFrom = e.target.value;
                   onUpdateState((prev) => ({
                     ...prev,
                     config: {
                       ...prev.config,
                       holidays: prev.config.holidays.map((x, xi) =>
-                        xi === i ? { ...x, from: e.target.value } : x
+                        xi === i
+                          ? { ...x, from: nextFrom, to: x.to || nextFrom }
+                          : x
                       ),
+                    },
+                  }));
+                }}
+                onBlur={() =>
+                  onUpdateState((prev) => ({
+                    ...prev,
+                    config: {
+                      ...prev.config,
+                      holidays: sortHolidaysByDate(prev.config.holidays),
                     },
                   }))
                 }
@@ -1282,6 +1315,15 @@ export const SetupView: React.FC<SetupViewProps> = ({
                       holidays: prev.config.holidays.map((x, xi) =>
                         xi === i ? { ...x, to: e.target.value } : x
                       ),
+                    },
+                  }))
+                }
+                onBlur={() =>
+                  onUpdateState((prev) => ({
+                    ...prev,
+                    config: {
+                      ...prev.config,
+                      holidays: sortHolidaysByDate(prev.config.holidays),
                     },
                   }))
                 }

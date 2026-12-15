@@ -14,6 +14,7 @@ import {
   getSessionDisplayHours,
   getSharedEvalMeta,
   isItemCompleted,
+  sortHolidaysByDate,
   weekRangeLabel,
 } from './schedule';
 import { escapePlainTex, texifyInlineMath } from './texHelpers';
@@ -77,13 +78,41 @@ export type TexFontSizePt = 10 | 11 | 12;
 
 export type TexPageFrame = 'none' | 'single' | 'double' | 'academic' | 'moroccan';
 
+/** حزمة التنسيق العربية المتقدمة في ملف XeLaTeX */
+export type TexArabicEngine = 'arabxetex_polyglossia' | 'polyglossia_bidi' | 'babel_rtl';
+
+/** نظام الأرقام في النص العربي (مغربي 0-9 رسمي أو مشرقي ٠-٩) */
+export type TexArabicNumerals = 'maghrib' | 'mashriq';
+
+/** خريطة الألوان الرسمية لترويسات الطباعة (متوافقة مع الهوية البصرية لوزارة التربية الوطنية) */
+export type TexHeaderPalette =
+  | 'men_official'
+  | 'men_emerald'
+  | 'men_aref_blue'
+  | 'men_royal_burgundy'
+  | 'men_diplomatic_slate';
+
 export interface TexExportLayoutOptions {
   bindingMode?: 'rtl_single' | 'rtl_duplex' | 'ltr_single' | 'standard';
   colorTheme?: 'official' | 'ink_saver';
+  /** خريطة ألوان الترويسات الرسمية المتوافقة مع الهوية البصرية للوزارة */
+  headerPalette?: TexHeaderPalette;
+  /** إظهار الترويسة الجارية أعلى الصفحات الداخلية */
+  showInstitutionHeader?: boolean;
+  /** هوامش الصفحة بالمليمتر (متزامنة اختيارياً مع معاينة الطباعة) */
+  marginY?: number;
+  marginFree?: number;
+  marginBind?: number;
   /** إطار الصفحات الداخلية والغلاف والفواصل (نفس خيار الطباعة من المتصفح) */
   pageFrame?: TexPageFrame;
   /** نمط الجداول: booktabs تحريري أنيق (متوافق 100%)، أو tabularray الحديث، أو الشبكة الكلاسيكية */
   tableStyle?: TexTableStyle;
+  /** حزمة التنسيق العربية المتقدمة (ArabXeTeX/ArabTeX أو Polyglossia+Bidi أو Babel RTL) */
+  arabicEngine?: TexArabicEngine;
+  /** نظام الأرقام العربية: مغربي (0-9) معتمد رسمياً أو مشرقي (٠-٩) */
+  arabicNumerals?: TexArabicNumerals;
+  /** تفعيل محرك التشكيل والربط الخطي العربي المتقدم (HarfBuzz / OpenType Arabic) */
+  enableArabicHarfBuzz?: boolean;
   /** زوج الخطوط العربية والفرنسية في ملف XeLaTeX */
   fontPreset?: TexFontPreset;
   /** حجم الخط الأساسي للوثيقة (10pt / 11pt / 12pt) */
@@ -437,9 +466,14 @@ export function buildTexData(
 function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
   const bindingMode = layoutOptions.bindingMode || 'rtl_single';
   const isInkSaver = layoutOptions.colorTheme === 'ink_saver';
+  const headerPalette: TexHeaderPalette = layoutOptions.headerPalette ?? 'men_official';
+  const showInstitutionHeader = layoutOptions.showInstitutionHeader ?? true;
   const isDuplex = bindingMode === 'rtl_duplex';
   const pageFrame: TexPageFrame = layoutOptions.pageFrame ?? 'double';
   const tableStyle: TexTableStyle = layoutOptions.tableStyle ?? 'editorial_booktabs';
+  const arabicEngine: TexArabicEngine = layoutOptions.arabicEngine ?? 'arabxetex_polyglossia';
+  const arabicNumerals: TexArabicNumerals = layoutOptions.arabicNumerals ?? 'maghrib';
+  const enableArabicHarfBuzz = layoutOptions.enableArabicHarfBuzz ?? true;
   const fontPreset: TexFontPreset = layoutOptions.fontPreset ?? 'amiri_ibm';
   const fontSizePt: TexFontSizePt = layoutOptions.fontSizePt ?? 10;
   const arabicScaleNum = Number(layoutOptions.arabicScale ?? 1.08);
@@ -455,6 +489,14 @@ function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
   const enablePdfAttachments = layoutOptions.enablePdfAttachments ?? true;
   const rectoSectionStarts = layoutOptions.rectoSectionStarts ?? true;
 
+  const clampMmOpt = (v: number | undefined, min: number, max: number, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? Math.round(Math.min(max, Math.max(min, v)) * 10) / 10
+      : fallback;
+  const marginYMm = clampMmOpt(layoutOptions.marginY, 5, 25, 10);
+  const marginFreeMm = clampMmOpt(layoutOptions.marginFree, 5, 25, 10.5);
+  const marginBindMm = clampMmOpt(layoutOptions.marginBind, 8, 35, 22);
+
   const isBooktabs = tableStyle === 'editorial_booktabs';
   const isTabularray = tableStyle === 'tabularray_modern';
   const isClassic = tableStyle === 'classic_grid';
@@ -462,9 +504,14 @@ function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
   return {
     bindingMode,
     isInkSaver,
+    headerPalette,
+    showInstitutionHeader,
     isDuplex,
     pageFrame,
     tableStyle,
+    arabicEngine,
+    arabicNumerals,
+    enableArabicHarfBuzz,
     fontPreset,
     fontSizePt,
     arabicScale,
@@ -476,6 +523,9 @@ function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
     includeEditorialPolish,
     enablePdfAttachments,
     rectoSectionStarts,
+    marginYMm,
+    marginFreeMm,
+    marginBindMm,
     isBooktabs,
     isTabularray,
     isClassic,
@@ -520,14 +570,22 @@ export function buildTexPreamble(
       ? `a4paper,${cfg.fontSizePt}pt,twoside`
       : `a4paper,${cfg.fontSizePt}pt`;
 
+  const topCm = (cfg.marginYMm / 10).toFixed(2);
+  const botCm = (Math.max(0.55, cfg.marginYMm / 10 - 0.08)).toFixed(2);
+  const freeCm = (cfg.marginFreeMm / 10).toFixed(2);
+  const bindCm = (cfg.marginBindMm / 10).toFixed(2);
+  const headOpts = cfg.showInstitutionHeader
+    ? 'includeheadfoot, headheight=17pt, headsep=4mm, footskip=7mm'
+    : 'includefoot, headheight=0pt, headsep=0mm, footskip=7mm';
+
   const geometryOpts =
     cfg.bindingMode === 'rtl_duplex'
-      ? 'inner=2.2cm, outer=1.05cm, top=1.05cm, bottom=0.95cm, includeheadfoot, headheight=17pt, headsep=4mm, footskip=7mm'
+      ? `inner=${bindCm}cm, outer=${freeCm}cm, top=${topCm}cm, bottom=${botCm}cm, ${headOpts}`
       : cfg.bindingMode === 'ltr_single'
-        ? 'left=2.2cm, right=1.05cm, top=1.05cm, bottom=0.95cm, includeheadfoot, headheight=17pt, headsep=4mm, footskip=7mm'
+        ? `left=${bindCm}cm, right=${freeCm}cm, top=${topCm}cm, bottom=${botCm}cm, ${headOpts}`
         : cfg.bindingMode === 'standard'
-          ? 'left=1.05cm, right=1.05cm, top=1.05cm, bottom=0.95cm, includeheadfoot, headheight=17pt, headsep=4mm, footskip=7mm'
-          : 'left=1.05cm, right=2.2cm, top=1.05cm, bottom=0.95cm, includeheadfoot, headheight=17pt, headsep=4mm, footskip=7mm';
+          ? `left=${freeCm}cm, right=${freeCm}cm, top=${topCm}cm, bottom=${botCm}cm, ${headOpts}`
+          : `left=${freeCm}cm, right=${bindCm}cm, top=${topCm}cm, bottom=${botCm}cm, ${headOpts}`;
 
   // Cover & divider frame coordinates (left inset, right inset)
   const coverL = cfg.bindingMode === 'ltr_single' ? '2.0cm' : '0.7cm';
@@ -540,6 +598,13 @@ export function buildTexPreamble(
   const midRule = cfg.isClassic ? '\\hline' : '\\arrayrulecolor{navy}\\midrule[0.65pt]\\arrayrulecolor{black}';
   const botRule = cfg.isClassic ? '\\hline' : '\\arrayrulecolor{navy}\\bottomrule[1.1pt]\\arrayrulecolor{black}';
 
+  const arabicFontFeatures = cfg.enableArabicHarfBuzz
+    ? `Script=Arabic,Language=Arabic,Renderer=HarfBuzz,Scale=${cfg.arabicScale}`
+    : `Script=Arabic,Scale=${cfg.arabicScale}`;
+  const arabicHeadFeatures = cfg.enableArabicHarfBuzz
+    ? `Script=Arabic,Language=Arabic,Renderer=HarfBuzz,Scale=${cfg.headScale}`
+    : `Script=Arabic,Scale=${cfg.headScale}`;
+
   const texFontsBlock = (() => {
     const bodyPrimary =
       cfg.fontPreset === 'ibm_plex'
@@ -551,7 +616,7 @@ export function buildTexPreamble(
             : cfg.fontPreset === 'traditional'
               ? 'Traditional Arabic'
               : 'Amiri';
-    const bodyFallback = bodyPrimary === 'Amiri' ? 'Traditional Arabic' : 'Amiri';
+    const bodyFallback = bodyPrimary === 'Amiri' ? 'Noto Naskh Arabic' : 'Amiri';
     const headPrimary =
       cfg.fontPreset === 'cairo' || cfg.fontPreset === 'noto_naskh'
         ? 'Cairo'
@@ -562,35 +627,59 @@ export function buildTexPreamble(
       cfg.fontPreset === 'ibm_plex' || cfg.fontPreset === 'cairo'
         ? 'TeX Gyre Heros'
         : 'Times New Roman';
-    return `% تدرج الخطوط العربية والفرنسية (${cfg.fontPreset}) بحجم ${cfg.fontSizePt}pt ومقياس عربي ${cfg.arabicScale}
+
+    const setArabicFamily = (fontName: string) =>
+      cfg.arabicEngine === 'babel_rtl'
+        ? `\\babelfont[arabic]{rm}[${arabicFontFeatures}]{${fontName}}%\n  \\newfontfamily\\arabicfont[${arabicFontFeatures}]{${fontName}}%`
+        : `\\setmainfont[${arabicFontFeatures}]{${fontName}}%\n  \\newfontfamily\\arabicfont[${arabicFontFeatures}]{${fontName}}%`;
+
+    const setFrenchFamily = (fontName: string) =>
+      cfg.arabicEngine === 'babel_rtl'
+        ? `\\babelfont[french]{rm}{${fontName}}%\n  \\newfontfamily\\frenchfont{${fontName}}%`
+        : `\\newfontfamily\\frenchfont{${fontName}}%`;
+
+    return `% تدرج آمن للخطوط العربية والفرنسية (${cfg.fontPreset}) بحجم ${cfg.fontSizePt}pt — متوافق مع Overleaf و TeX Live و MiKTeX
 \\IfFontExistsTF{${bodyPrimary}}{%
-  \\setmainfont[Script=Arabic,Scale=${cfg.arabicScale}]{${bodyPrimary}}%
-  \\newfontfamily\\arabicfont[Script=Arabic,Scale=${cfg.arabicScale}]{${bodyPrimary}}%
+  ${setArabicFamily(bodyPrimary)}
 }{%
   \\IfFontExistsTF{${bodyFallback}}{%
-    \\setmainfont[Script=Arabic,Scale=${cfg.arabicScale}]{${bodyFallback}}%
-    \\newfontfamily\\arabicfont[Script=Arabic,Scale=${cfg.arabicScale}]{${bodyFallback}}%
+    ${setArabicFamily(bodyFallback)}
   }{%
-    \\setmainfont[Script=Arabic,Scale=${cfg.arabicScale}]{Traditional Arabic}%
-    \\newfontfamily\\arabicfont[Script=Arabic,Scale=${cfg.arabicScale}]{Traditional Arabic}%
+    \\IfFontExistsTF{Noto Naskh Arabic}{%
+      ${setArabicFamily('Noto Naskh Arabic')}
+    }{%
+      \\IfFontExistsTF{FreeSerif}{%
+        ${setArabicFamily('FreeSerif')}
+      }{%
+        \\IfFontExistsTF{Traditional Arabic}{%
+          ${setArabicFamily('Traditional Arabic')}
+        }{%
+          ${setArabicFamily('DejaVu Sans')}
+        }%
+      }%
+    }%
   }%
 }
 \\IfFontExistsTF{${headPrimary}}{%
-  \\newfontfamily\\arheadfont[Script=Arabic,Scale=${cfg.headScale}]{${headPrimary}}%
+  \\newfontfamily\\arheadfont[${arabicHeadFeatures}]{${headPrimary}}%
 }{%
   \\IfFontExistsTF{Cairo}{%
-    \\newfontfamily\\arheadfont[Script=Arabic,Scale=${cfg.headScale}]{Cairo}%
+    \\newfontfamily\\arheadfont[${arabicHeadFeatures}]{Cairo}%
   }{%
     \\let\\arheadfont\\arabicfont
   }%
 }
 \\IfFontExistsTF{${frenchPrimary}}{%
-  \\newfontfamily\\frenchfont{${frenchPrimary}}%
+  ${setFrenchFamily(frenchPrimary)}
 }{%
-  \\IfFontExistsTF{Times New Roman}{%
-    \\newfontfamily\\frenchfont{Times New Roman}%
+  \\IfFontExistsTF{TeX Gyre Termes}{%
+    ${setFrenchFamily('TeX Gyre Termes')}
   }{%
-    \\newfontfamily\\frenchfont{Latin Modern Roman}%
+    \\IfFontExistsTF{Times New Roman}{%
+      ${setFrenchFamily('Times New Roman')}
+    }{%
+      ${setFrenchFamily('Latin Modern Roman')}
+    }%
   }%
 }
 \\linespread{${cfg.lineSpread}}`;
@@ -774,16 +863,167 @@ export function buildTexPreamble(
   const headerLines = options.asStyPackage
     ? `\\NeedsTeXFormat{LaTeX2e}
 \\ProvidesPackage{preamble_maroc_maths}[2026/09/01 Cahier de Textes Officiel - Mathematiques Maroc (Note 142-08)]`
-    : `% !TEX TS-program = xelatex
+    : `% !TEX program = xelatex
+% !TEX TS-program = xelatex
+% !TEX encoding = UTF-8 Unicode
 % ==============================================================================
 % دفتر النصوص الرسمي -- مادة الرياضيات -- ${lv.name}
-% متوافق مع التوجيهات التربوية والمذكرة الوزارية 142-08
+% ملف كامل وجاهز للترجمة الفورية عبر XeLaTeX (Overleaf / TeX Live / MiKTeX)
+% متوافق مع التوجيهات التربوية والمذكرة الوزارية 142-08 والهوية البصرية للوزارة
+% حزمة العربية: ${cfg.arabicEngine} (${cfg.arabicNumerals}) | الهوية اللونية: ${cfg.headerPalette}
 % نمط الجداول: ${cfg.tableStyle} | الإطار: ${cfg.pageFrame} | الخط: ${cfg.fontPreset} (${cfg.fontSizePt}pt)
-${cfg.isTabularray ? '% ملاحظة: نمط tabularray يتطلب TeX Live 2022+ أو Overleaf.\n' : ''}% ==============================================================================
+${cfg.isTabularray ? '% ملاحظة: نمط tabularray يتطلب TeX Live 2022+ أو Overleaf.\n' : ''}% أمر الترجمة السريعة: xelatex -interaction=nonstopmode <filename>.tex
+% ==============================================================================
 \\documentclass[${docClassOpts}]{article}`;
 
   const pdfTitle = options.pdfTitle || `Cahier de textes -- Mathématiques -- ${lv.nameFR}`;
   const pdfSubject = options.pdfSubject || semFR;
+
+  const arabicEngineBlock = (() => {
+    const numeralOpt = cfg.arabicNumerals === 'mashriq' ? 'mashriq' : 'maghrib';
+    if (cfg.arabicEngine === 'babel_rtl') {
+      const babelDigits = cfg.arabicNumerals === 'mashriq' ? ', mapdigits' : '';
+      return `% محرك التنسيق العربي الحديث: Babel RTL لـ XeLaTeX (متوافق مع الجداول واللوائح والرياضيات)
+${pkg}{fontspec}
+${pkg}[bidi=basic-r, layout=tabular.lists]{babel}
+\\babelprovide[import, main${babelDigits}]{arabic}
+\\babelprovide[import]{french}
+\\providecommand{\\LR}[1]{\\foreignlanguage{french}{#1}}
+\\providecommand{\\textfrench}[1]{\\foreignlanguage{french}{#1}}
+\\providecommand{\\setRL}{\\selectlanguage{arabic}}
+\\newenvironment{LTR}{\\begin{otherlanguage}{french}}{\\end{otherlanguage}}
+\\providecommand{\\ArabVocalise}[1]{#1}
+\\providecommand{\\ArabHighlight}[1]{\\textbf{#1}}
+
+${texFontsBlock}`;
+    }
+    if (cfg.arabicEngine === 'arabxetex_polyglossia') {
+      return `% محرك التنسيق العربي المتقدم: Polyglossia + Bidi + ArabXeTeX (امتداد ArabTeX الرسمي لـ XeLaTeX)
+\\PassOptionsToPackage{RTLdocument}{bidi}
+${pkg}{polyglossia}
+\\setdefaultlanguage[numerals=${numeralOpt}]{arabic}
+\\setotherlanguage{french}
+
+${texFontsBlock}
+% تحميل حزمة ArabXeTeX (النسخة المتوافقة مع XeLaTeX من ArabTeX) بأمان كامل مع بديل تلقائي:
+% تتيح أوامر التشكيل المتقدم \\textarab[fullvoc]{...} و \\ArabVocalise{...} و \\aemph{...} بترميز UTF-8
+\\IfFileExists{arabxetex.sty}{%
+  ${pkg}[utf,novoc]{arabxetex}%
+  \\let\\textarabfont\\arabicfont
+  \\providecommand{\\ArabVocalise}[1]{\\textarab[fullvoc]{#1}}%
+  \\providecommand{\\ArabHighlight}[1]{\\aemph{#1}}%
+}{%
+  \\providecommand{\\textarab}[2][]{#2}%
+  \\providecommand{\\ArabVocalise}[1]{#1}%
+  \\providecommand{\\ArabHighlight}[1]{\\textbf{#1}}%
+}`;
+    }
+    return `% محرك التنسيق العربي القياسي لـ XeLaTeX: Polyglossia + Bidi
+${pkg}{polyglossia}
+\\setdefaultlanguage[numerals=${numeralOpt}]{arabic}
+\\setotherlanguage{french}
+\\providecommand{\\ArabVocalise}[1]{#1}
+\\providecommand{\\ArabHighlight}[1]{\\textbf{#1}}
+
+${texFontsBlock}`;
+  })();
+
+  const texPaletteColors = (() => {
+    if (cfg.isInkSaver) {
+      return `% خريطة ألوان اقتصادية للحبر (أبيض وأسود للطباعة بالليزر)
+\\definecolor{navy}{RGB}{30, 41, 59}
+\\definecolor{tealaccent}{RGB}{51, 65, 85}
+\\definecolor{gold}{RGB}{71, 85, 105}
+\\definecolor{softbg}{RGB}{241, 245, 249}
+\\definecolor{rowalt}{RGB}{248, 250, 252}
+\\definecolor{linegray}{RGB}{148, 163, 184}
+\\definecolor{tagbg}{RGB}{241, 245, 249}
+\\definecolor{taggoldbg}{RGB}{241, 245, 249}
+\\definecolor{taggreenbg}{RGB}{241, 245, 249}
+\\definecolor{taggreen}{RGB}{51, 65, 85}
+\\definecolor{dsbg}{RGB}{248, 250, 252}`;
+    }
+    if (cfg.headerPalette === 'men_official') {
+      return `% خريطة الألوان الرسمية للهوية البصرية لوزارة التربية الوطنية (الأخضر الملكي + الأحمر المغربي + الذهبي)
+\\definecolor{navy}{RGB}{0, 98, 51}
+\\definecolor{tealaccent}{RGB}{193, 39, 45}
+\\definecolor{gold}{RGB}{200, 157, 60}
+\\definecolor{softbg}{RGB}{236, 253, 245}
+\\definecolor{rowalt}{RGB}{246, 252, 249}
+\\definecolor{linegray}{RGB}{172, 198, 185}
+\\definecolor{tagbg}{RGB}{224, 242, 254}
+\\definecolor{taggoldbg}{RGB}{254, 243, 199}
+\\definecolor{taggreenbg}{RGB}{220, 252, 231}
+\\definecolor{taggreen}{RGB}{0, 98, 51}
+\\definecolor{dsbg}{RGB}{254, 242, 242}`;
+    }
+    if (cfg.headerPalette === 'men_aref_blue') {
+      return `% خريطة ألوان الأزرق المؤسساتي والذهبي (الأكاديميات الجهوية للتربية والتكوين AREF)
+\\definecolor{navy}{RGB}{15, 61, 94}
+\\definecolor{tealaccent}{RGB}{29, 98, 148}
+\\definecolor{gold}{RGB}{200, 157, 60}
+\\definecolor{softbg}{RGB}{240, 249, 255}
+\\definecolor{rowalt}{RGB}{247, 251, 254}
+\\definecolor{linegray}{RGB}{174, 196, 214}
+\\definecolor{tagbg}{RGB}{224, 242, 254}
+\\definecolor{taggoldbg}{RGB}{254, 243, 199}
+\\definecolor{taggreenbg}{RGB}{220, 252, 231}
+\\definecolor{taggreen}{RGB}{21, 128, 61}
+\\definecolor{dsbg}{RGB}{240, 249, 255}`;
+    }
+    if (cfg.headerPalette === 'men_royal_burgundy') {
+      return `% خريطة ألوان العنابي الملكي والذهبي (المذكرات والتقارير التفتيشية الرسمية)
+\\definecolor{navy}{RGB}{127, 29, 29}
+\\definecolor{tealaccent}{RGB}{153, 27, 27}
+\\definecolor{gold}{RGB}{200, 157, 60}
+\\definecolor{softbg}{RGB}{254, 242, 242}
+\\definecolor{rowalt}{RGB}{253, 248, 248}
+\\definecolor{linegray}{RGB}{212, 180, 180}
+\\definecolor{tagbg}{RGB}{254, 226, 226}
+\\definecolor{taggoldbg}{RGB}{254, 243, 199}
+\\definecolor{taggreenbg}{RGB}{220, 252, 231}
+\\definecolor{taggreen}{RGB}{21, 128, 61}
+\\definecolor{dsbg}{RGB}{254, 243, 226}`;
+    }
+    if (cfg.headerPalette === 'men_diplomatic_slate') {
+      return `% خريطة ألوان الأردوازي الدبلوماسي والأخضر الملكي
+\\definecolor{navy}{RGB}{30, 41, 59}
+\\definecolor{tealaccent}{RGB}{0, 98, 51}
+\\definecolor{gold}{RGB}{0, 118, 62}
+\\definecolor{softbg}{RGB}{241, 245, 249}
+\\definecolor{rowalt}{RGB}{248, 250, 252}
+\\definecolor{linegray}{RGB}{176, 188, 200}
+\\definecolor{tagbg}{RGB}{224, 242, 254}
+\\definecolor{taggoldbg}{RGB}{254, 243, 199}
+\\definecolor{taggreenbg}{RGB}{220, 252, 231}
+\\definecolor{taggreen}{RGB}{0, 98, 51}
+\\definecolor{dsbg}{RGB}{241, 245, 249}`;
+    }
+    return `% خريطة ألوان الأخضر الزمردي والذهبي (الدفتر التربوي الكلاسيكي)
+\\definecolor{navy}{RGB}{13, 92, 87}
+\\definecolor{tealaccent}{RGB}{2, 119, 189}
+\\definecolor{gold}{RGB}{194, 106, 6}
+\\definecolor{softbg}{RGB}{236, 248, 246}
+\\definecolor{rowalt}{RGB}{246, 250, 250}
+\\definecolor{linegray}{RGB}{176, 194, 204}
+\\definecolor{tagbg}{RGB}{224, 242, 254}
+\\definecolor{taggoldbg}{RGB}{254, 243, 199}
+\\definecolor{taggreenbg}{RGB}{220, 252, 231}
+\\definecolor{taggreen}{RGB}{21, 128, 61}
+\\definecolor{dsbg}{RGB}{254, 243, 226}`;
+  })();
+
+  const runningHeaderTex = cfg.showInstitutionHeader
+    ? `\\renewcommand{\\headrulewidth}{0.75pt}
+\\renewcommand{\\headrule}{\\hbox to\\headwidth{\\color{navy}\\leaders\\hrule height \\headrulewidth\\hfill}${
+        !cfg.isInkSaver && cfg.headerPalette === 'men_official'
+          ? `\\vskip 0.9pt\\hbox to\\headwidth{\\color{tealaccent}\\leaders\\hrule height 0.45pt\\hfill}`
+          : ''
+      }}
+\\fancyhead[${cfg.isDuplex ? 'RO,LE' : 'R'}]{\\footnotesize\\bfseries\\textcolor{navy}{\\LyceeAR}}
+\\fancyhead[C]{\\footnotesize\\textcolor{tealaccent}{\\textbf{\\CurrentSectionAR}}}
+\\fancyhead[${cfg.isDuplex ? 'LO,RE' : 'L'}]{\\footnotesize\\LR{\\textbf{\\AnneeScolaire}}}`
+    : `\\renewcommand{\\headrulewidth}{0pt}`;
 
   return `${headerLines}
 ${pkg}[${geometryOpts}]{geometry}
@@ -818,15 +1058,11 @@ ${cfg.includeCharts ? `${pkg}{pgfplots}\n\\pgfplotsset{compat=1.17}\n` : ''}${cf
 `
   }${pkg}[protrusion=true,expansion=false]{microtype}
 ${printedTocPreamble}
-% فهرس PDF تفاعلي (علامات جانبية) وبيانات الوثيقة؛ يُحمَّل قبل polyglossia/bidi
+% فهرس PDF تفاعلي (علامات جانبية) وبيانات الوثيقة؛ يُحمَّل قبل حزم اللغة العربية/bidi
 ${pkg}[unicode,hidelinks,pdfdisplaydoctitle]{hyperref}
 ${pkg}{bookmark}
 \\hypersetup{pdftitle={${tx(pdfTitle)}}, pdfsubject={${tx(pdfSubject)}}, pdfkeywords={cahier de textes, mathématiques, Maroc, Note 142-08}, pdfstartview=FitH${cfg.isDuplex ? ', pdfpagelayout=TwoPageRight' : ''}}
-${pkg}{polyglossia}
-\\setdefaultlanguage[numerals=maghrib]{arabic}
-\\setotherlanguage{french}
-
-${texFontsBlock}
+${arabicEngineBlock}
 \\tcbset{before upper=\\setRL, before lower=\\setRL}
 
 % اختصارات رياضية معيارية وفق الترميز المغربي المعتمد (المجموعات، المتجهات، المجالات)
@@ -871,31 +1107,7 @@ ${
 `
     : ''
 }
-${
-  cfg.isInkSaver
-    ? `\\definecolor{navy}{RGB}{30, 41, 59}
-\\definecolor{tealaccent}{RGB}{51, 65, 85}
-\\definecolor{gold}{RGB}{71, 85, 105}
-\\definecolor{softbg}{RGB}{241, 245, 249}
-\\definecolor{rowalt}{RGB}{248, 250, 252}
-\\definecolor{linegray}{RGB}{148, 163, 184}
-\\definecolor{tagbg}{RGB}{241, 245, 249}
-\\definecolor{taggoldbg}{RGB}{241, 245, 249}
-\\definecolor{taggreenbg}{RGB}{241, 245, 249}
-\\definecolor{taggreen}{RGB}{51, 65, 85}
-\\definecolor{dsbg}{RGB}{248, 250, 252}`
-    : `\\definecolor{navy}{RGB}{13, 92, 87}
-\\definecolor{tealaccent}{RGB}{2, 119, 189}
-\\definecolor{gold}{RGB}{194, 106, 6}
-\\definecolor{softbg}{RGB}{236, 248, 246}
-\\definecolor{rowalt}{RGB}{246, 250, 250}
-\\definecolor{linegray}{RGB}{176, 194, 204}
-\\definecolor{tagbg}{RGB}{224, 242, 254}
-\\definecolor{taggoldbg}{RGB}{254, 243, 199}
-\\definecolor{taggreenbg}{RGB}{220, 252, 231}
-\\definecolor{taggreen}{RGB}{21, 128, 61}
-\\definecolor{dsbg}{RGB}{254, 243, 226}`
-}
+${texPaletteColors}
 
 \\newcommand{\\AnneeScolaire}{${tx(primaryState.config.annee)}}
 \\newcommand{\\AcademieAR}{${tx(primaryState.config.academie)}}
@@ -914,13 +1126,9 @@ ${
 \\gdef\\CurrentSectionFR{Cahier de Textes (${semShort})}
 \\pagestyle{fancy}
 \\fancyhf{}
-\\renewcommand{\\headrulewidth}{0.75pt}
-\\renewcommand{\\headrule}{\\hbox to\\headwidth{\\color{navy}\\leaders\\hrule height \\headrulewidth\\hfill}}
+${runningHeaderTex}
 \\renewcommand{\\footrulewidth}{0.55pt}
 \\renewcommand{\\footrule}{\\hbox to\\headwidth{\\color{gold}\\leaders\\hrule height \\footrulewidth\\hfill}}
-\\fancyhead[${cfg.isDuplex ? 'RO,LE' : 'R'}]{\\footnotesize\\bfseries\\textcolor{navy}{\\LyceeAR}}
-\\fancyhead[C]{\\footnotesize\\textcolor{tealaccent}{\\textbf{\\CurrentSectionAR}}}
-\\fancyhead[${cfg.isDuplex ? 'LO,RE' : 'L'}]{\\footnotesize\\LR{\\textbf{\\AnneeScolaire}}}
 \\fancyfoot[${cfg.isDuplex ? 'RO,LE' : 'R'}]{\\footnotesize\\ProfAR\\ \\LR{(\\ProfFR)}}
 \\fancyfoot[C]{\\footnotesize\\textcolor{navy}{\\textbf{الرياضيات} \\LR{-- \\LevelNameFR}}}
 \\fancyfoot[${cfg.isDuplex ? 'LO,RE' : 'L'}]{\\footnotesize\\LR{\\textbf{\\thepage\\,/\\,\\pageref{LastPage}}}}
@@ -1085,18 +1293,19 @@ ${
   \\begin{tcolorbox}[enhanced, breakable, colback=softbg, colframe=navy!50, arc=1.5mm, borderline east={2.2pt}{0pt}{gold}]\\textbf{\\footnotesize\\textcolor{navy}{قرارات التعديل البيداغوجي (حصة الدعم : \\CCd{DS#1:remdate}) :}} \\CCor{DS#1:rem}{\\pointilles}\\end{tcolorbox}
   \\vfill\\BlocSignatures\\newpage}
 
-% قالب بطاقة الفرض المنزلي
-\\newcommand{\\CarteDM}[4]{%
+% قالب بطاقة الفرض المنزلي (تضمين الموضوع مباشرة في مكانه دون جدول التوقيعات لربح المساحة)
+\\newcommand{\\CarteDM}[5]{%
   \\BandeauSection{\\faHome\\ بطاقة الفرض المنزلي رقم #1 \\LR{(DM#1)}}{Devoir à la Maison N° #1}
   \\begin{longtable}{${vSep}>{\\raggedleft\\arraybackslash}p{\\halfcolw}${vSep}>{\\raggedleft\\arraybackslash}p{\\halfcolw}${vSep}}${topRule}
   \\rowcolor{white}\\textbf{\\textcolor{navy}{إعطاء الموضوع :}} الأسبوع #2 -- {\\footnotesize\\LR{\\ClasseA}: \\CCd{DM#1g:A} \\quad \\LR{\\ClasseB}: \\CCd{DM#1g:B}} & \\textbf{\\textcolor{navy}{التصحيح (1س) :}} الأسبوع #3 -- {\\footnotesize\\LR{\\ClasseA}: \\CCd{DM#1c:A} \\quad \\LR{\\ClasseB}: \\CCd{DM#1c:B}} \\\\ ${rowSep}
-  \\rowcolor{rowalt}\\multicolumn{2}{${vSep}>{\\raggedleft\\arraybackslash}p{\\dimexpr\\textwidth-2\\tabcolsep-0.8pt\\relax}${vSep}}{\\textbf{\\textcolor{navy}{الدروس المستهدفة :}} #4} \\\\ ${botRule}\\end{longtable}\\vspace{2mm}
+  \\rowcolor{rowalt}\\multicolumn{2}{${vSep}>{\\raggedleft\\arraybackslash}p{\\dimexpr\\textwidth-2\\tabcolsep-0.8pt\\relax}${vSep}}{\\textbf{\\textcolor{navy}{الدروس المستهدفة :}} #4} \\\\ ${botRule}\\end{longtable}\\vspace{1.8mm}
   \\begin{longtable}{${vSep}*{4}{>{\\centering\\arraybackslash}p{\\quartcolw}${vSep}}}${topRule}
   \\rowcolor{navy}\\textcolor{white}{\\textbf{\\scriptsize القسم}} & \\textcolor{white}{\\textbf{\\scriptsize المسلِّمون}} & \\textcolor{white}{\\textbf{\\scriptsize غير المسلِّمين}} & \\textcolor{white}{\\textbf{\\scriptsize معدل القسم}} \\\\* ${midRule}
   \\rowcolor{white}\\LR{\\textbf{\\scriptsize\\ClasseA}} & \\CC{DM#1:A:n} & \\CC{DM#1:A:nosub} & \\textbf{\\CC{DM#1:A:moy}} \\\\* ${rowSep}
-  \\rowcolor{rowalt}\\LR{\\textbf{\\scriptsize\\ClasseB}} & \\CC{DM#1:B:n} & \\CC{DM#1:B:nosub} & \\textbf{\\CC{DM#1:B:moy}} \\\\ ${botRule}\\end{longtable}\\vspace{2mm}
-  \\begin{tcolorbox}[enhanced, breakable, colback=softbg, colframe=navy!50, arc=1.5mm, borderline east={2.2pt}{0pt}{gold}]\\textbf{\\footnotesize\\textcolor{navy}{أبرز الصعوبات وإجراءات المعالجة :}} \\CCor{DM#1:rem}{\\pointilles}\\end{tcolorbox}
-  \\vfill\\BlocSignatures\\newpage}`;
+  \\rowcolor{rowalt}\\LR{\\textbf{\\scriptsize\\ClasseB}} & \\CC{DM#1:B:n} & \\CC{DM#1:B:nosub} & \\textbf{\\CC{DM#1:B:moy}} \\\\ ${botRule}\\end{longtable}\\vspace{1.8mm}
+  \\begin{tcolorbox}[enhanced, breakable, colback=softbg, colframe=navy!50, arc=1.5mm, borderline east={2.2pt}{0pt}{gold}]\\textbf{\\footnotesize\\textcolor{navy}{أبرز الصعوبات وإجراءات المعالجة :}} \\CCor{DM#1:rem}{\\pointilles}\\end{tcolorbox}\\vspace{2mm}
+  #5
+  \\newpage}`;
 }
 
 /**
@@ -1321,10 +1530,11 @@ ${rows}
       ].join('\n')
     : renderPacingTable(lv.weeks, 0);
 
+  const sortedHolidays = sortHolidaysByDate(state.config.holidays);
   const holidaysTableTex =
-    state.config.holidays.length > 0
+    sortedHolidays.length > 0
       ? (() => {
-          const hRows = state.config.holidays
+          const hRows = sortedHolidays
             .map((h, idx) => {
               const range =
                 h.to && h.to !== h.from
@@ -1333,7 +1543,7 @@ ${rows}
               if (cfg.isTabularray) {
                 return `\t${idx + 1} & ${tx(h.label)} & ${range} \\\\`;
               }
-              return `\t${zebraRow(idx)}${idx + 1} & ${tx(h.label)} & ${range} \\\\ ${idx < state.config.holidays.length - 1 ? rowSep : botRule}`;
+              return `\t${zebraRow(idx)}${idx + 1} & ${tx(h.label)} & ${range} \\\\ ${idx < sortedHolidays.length - 1 ? rowSep : botRule}`;
             })
             .join('\n');
           if (cfg.isTabularray) {
@@ -1762,7 +1972,7 @@ ${isSingleClass ? '\\FinTableauLeconUn' : '\\FinTableauLecon'}`;
 
       const attachedTexNote =
         paper && paper.includeInPrint !== false && paper.textContent?.trim()
-          ? `\n\\BandeauSection{نص ${evLabelAR}}{Énoncé -- ${ev.id}}\n\\begin{tcolorbox}[enhanced, breakable, colback=white, colframe=navy!60, arc=1.5mm, borderline east={2.5pt}{0pt}{gold}]\n${texifyMath(paper.textContent)}\n\\end{tcolorbox}\n\\vfill\\BlocSignatures\\newpage`
+          ? `\n\\BandeauSection{نص ${evLabelAR}}{Énoncé -- ${ev.id}}\n\\begin{tcolorbox}[enhanced, breakable, colback=white, colframe=navy!60, arc=1.5mm, borderline east={2.5pt}{0pt}{gold}]\n${texifyMath(paper.textContent)}\n\\end{tcolorbox}\n${ev.type === 'DM' ? '\\newpage' : '\\vfill\\BlocSignatures\\newpage'}`
           : '';
 
       const imagePaths = secOpts.examPageImagePaths?.[ev.id] || [];
@@ -1794,8 +2004,37 @@ ${isSingleClass ? '\\FinTableauLeconUn' : '\\FinTableauLecon'}`;
           : '';
 
       if (ev.type === 'DM') {
+        const hasDmInlineImg =
+          cfg.enablePdfAttachments &&
+          paper &&
+          paper.includeInPrint !== false &&
+          imagePaths.length > 0;
+        const hasDmInlineTxt =
+          !hasDmInlineImg &&
+          Boolean(paper && paper.includeInPrint !== false && paper.textContent?.trim());
+
+        const dmInlineBody = hasDmInlineImg
+          ? `\\IfFileExists{${imagePaths[0]}}{\\begin{center}\\includegraphics[width=0.96\\textwidth, height=0.58\\textheight, keepaspectratio]{${imagePaths[0]}}\\end{center}}{}`
+          : hasDmInlineTxt && paper?.textContent
+            ? `\\begin{tcolorbox}[enhanced, breakable, colback=white, colframe=navy!60, arc=1.5mm, borderline east={2.5pt}{0pt}{gold}, title={\\bfseries\\scriptsize نص ${evLabelAR}}, coltitle=navy, colbacktitle=softbg]\n${texifyMath(paper.textContent)}\n\\end{tcolorbox}`
+            : attachedPdfHint
+              ? `\\begin{tcolorbox}[enhanced, colback=softbg, colframe=navy!50, arc=1.5mm, halign=center]{\\footnotesize\\textbf{\\textcolor{navy}{موضوع الفرض المنزلي (PDF) مضمَّن مباشرة في الصفحة الموالية :}} \\LR{\\texttt{${tx(paper?.fileName || '')}}}}\\end{tcolorbox}`
+              : `\\begin{tcolorbox}[enhanced, colback=white, colframe=linegray, boxrule=0.6pt, borderline={0.6pt}{0pt}{linegray, dashed}, arc=1.5mm, height=13.5cm, valign=center, halign=center]{\\small\\color{black!55} يُلصق هنا نص موضوع الفرض المنزلي رقم ${ev.n}}\\end{tcolorbox}`;
+
+        const extraDmImagesTex = hasDmInlineImg && imagePaths.length > 1
+          ? '\n' +
+            imagePaths
+              .slice(1)
+              .map(
+                (relPath, extraIdx) =>
+                  `\\InsererImageSujet{${relPath}}{${evLabelAR} -- ص ${extraIdx + 2}}`
+              )
+              .join('\n')
+          : '';
+        const extraDmTextTex = hasDmInlineImg ? attachedTexNote : '';
+
         return `${dividerTex}\\SetOnglet{3}{الفروض}
-\\CarteDM{${ev.n}}{${wkOf(ev.g)}}{${wkOf(ev.c)}}{${texifyMath(ev.ch)}}${attachedTexNote}${attachedImagesTex}${attachedPdfHint}`;
+\\CarteDM{${ev.n}}{${wkOf(ev.g)}}{${wkOf(ev.c)}}{${texifyMath(ev.ch)}}{${dmInlineBody}}${extraDmTextTex}${extraDmImagesTex}${attachedPdfHint}`;
       }
       const compList = ev.comp || [];
       const comps = compList

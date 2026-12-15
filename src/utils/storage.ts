@@ -12,6 +12,7 @@ import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
   detectDaySessionsForState,
   getDefaultSlots,
+  sortHolidaysByDate,
   type DetectedClassSession,
 } from './schedule';
 import {
@@ -137,12 +138,14 @@ export function createDefaultState(levelKey: string): SemesterState {
       f: '',
       slots: getDefaultSlots(cur.weeklyHours, idx),
     })),
-    // السنة الدراسية كاملة: عطل الأسدس الأول، فترة الانتقال، ثم عطل الأسدس الثاني
-    holidays: [
-      ...DEFAULT_HOLIDAYS_S1,
-      ...((cur.s2StartWeek ?? 0) > 17 ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1 : DEFAULT_HOLIDAYS_BETWEEN),
-      ...DEFAULT_HOLIDAYS_S2,
-    ].map((h) => ({ ...h })),
+    // السنة الدراسية كاملة: عطل الأسدس الأول، فترة الانتقال، ثم عطل الأسدس الثاني مرتبة حسب التاريخ
+    holidays: sortHolidaysByDate(
+      [
+        ...DEFAULT_HOLIDAYS_S1,
+        ...((cur.s2StartWeek ?? 0) > 17 ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1 : DEFAULT_HOLIDAYS_BETWEEN),
+        ...DEFAULT_HOLIDAYS_S2,
+      ].map((h) => ({ ...h }))
+    ),
   };
 
   return {
