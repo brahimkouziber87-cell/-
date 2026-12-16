@@ -1061,7 +1061,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
               { badge: 'مبرهنة', ar: 'الأعداد الأولية والمبرهنة الأساسية في الحسابيات (التفكيك الوحيد)', fr: 'Nombres premiers et théorème fondamental de l’arithmétique', weight: 1.5 },
               { badge: 'خاصية', ar: 'تطبيقات التفكيك في تحديد القواسم، PGCD و PPCM لأعداد متعددة', fr: 'Applications de la décomposition en facteurs premiers', weight: 1.25 },
               { badge: 'مبرهنة', ar: 'مبرهنة فيرما الصغرى (البرهان والتطبيقات على الموافقات)', fr: 'Petit théorème de Fermat et démonstration', weight: 1.5 },
-              { badge: 'خاصية', ar: r`بنية $\mathbb{Z}/p\mathbb{Z}$ حيث $p$ أولي وحل المعادلات في $\mathbb{Z}/n\mathbb{Z}$`, fr: r`Arithmétique dans $\mathbb{Z}/p\mathbb{Z}$ et équations modulaires`, weight: 1.5 },
+              { badge: 'خاصية', ar: r`الحساب في $\mathbb{Z}/p\mathbb{Z}$ حيث $p$ أولي وحل المعادلات المعيارية في $\mathbb{Z}/n\mathbb{Z}$ (دون بنية جبرية، تؤجَّل إلى درس البنيات)`, fr: r`Arithmétique dans $\mathbb{Z}/p\mathbb{Z}$ et équations modulaires`, weight: 1.5 },
               { badge: 'تعريف', ar: 'نظمات العد ذات الأساس $b$ والتمثيل والعمليات في الأساس $b$', fr: 'Systèmes de numération en base $b$ et conversions', weight: 1.25 },
               { badge: 'طريقة', ar: 'مصاديق قابلية القسمة في نظمة العد العشري وفي أساس $b$', fr: 'Critères de divisibilité en base 10 et en base $b$', weight: 1.25 },
               { badge: 'تطبيق', ar: 'تطبيقات معمقة لمبرهنة فيرما والتشفير (RSA مبسط)', fr: 'Applications de Fermat et initiation au chiffrement', weight: 1.25 },
