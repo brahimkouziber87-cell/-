@@ -1,36 +1,45 @@
 import {
-  Archive,
-  BarChart3,
-  BookOpen,
-  CalendarClock,
+  BookOpenText,
+  Briefcase,
+  CalendarCheck2,
+  CalendarDays,
   CalendarRange,
+  ChevronUp,
+  ChevronsLeft,
+  ChevronsRight,
   ClipboardCheck,
   Eye,
   FileBarChart2,
-  FolderKanban,
+  FileCode2,
+  GraduationCap,
+  Layers,
   Menu,
+  PanelRightClose,
+  PanelRightOpen,
   Printer,
   Scale,
   Search,
   Settings,
+  SlidersHorizontal,
   Stethoscope,
-  Users,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
-import { DashboardView } from './components/DashboardView';
 import { DataExportView } from './components/DataExportView';
 import { DiagnosticView } from './components/DiagnosticView';
-import {
-  DsSchedulePrintDocument,
-  type DsSchedulePrintPayload,
-} from './components/DsSchedulePrintDocument';
 import { EvaluationsView } from './components/EvaluationsView';
 import { InspectionView } from './components/InspectionView';
-import { LessonPrepPrintDocument } from './components/LessonPrepPrintDocument';
+import {
+  LessonPrepPrintDocument,
+  type LessonPrepPrintPayload,
+} from './components/LessonPrepPrintDocument';
 import { NormsView } from './components/NormsView';
+import {
+  PeriodicPlanPrintDocument,
+  type PeriodicPlanPrintPayload,
+} from './components/PeriodicPlanPrintDocument';
 import { PlanView } from './components/PlanView';
 import {
   DEFAULT_PRINT_OPTIONS,
@@ -49,7 +58,7 @@ import {
 } from './components/WeeklyReportPrintDocument';
 import { WeeklyReportView } from './components/WeeklyReportView';
 import { CURRICULA, getBuiltCurriculum, DEFAULT_LEVEL_KEY, levelPeriodLabel } from './data/curricula';
-import type { LangMode, LessonPrepSheetData, SemesterState } from './types';
+import type { LangMode, SemesterState } from './types';
 
 interface TabErrorBoundaryProps {
   resetKey: string;
@@ -133,7 +142,6 @@ import { setPaperStoreErrorListener } from './utils/paperStore';
 
 type TabKey =
   | 'today'
-  | 'dashboard'
   | 'weekly'
   | 'book'
   | 'diagnostic'
@@ -147,40 +155,55 @@ type TabKey =
   | 'preview'
   | 'data';
 
+type NavIconTone = 'teal' | 'sky' | 'emerald' | 'indigo' | 'amber' | 'slate';
+
 type NavItemDef = {
   key: TabKey;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  tone: NavIconTone;
 };
+
+type DesktopSidebarMode = 'expanded' | 'compact' | 'hidden';
+const SIDEBAR_MODE_STORAGE_KEY = 'cdt-sidebar-mode-v1';
+
+function loadDesktopSidebarMode(): DesktopSidebarMode {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_MODE_STORAGE_KEY);
+    if (raw === 'expanded' || raw === 'compact' || raw === 'hidden') return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return 'expanded';
+}
 
 const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
   {
     title: 'التدبير اليومي والبيداغوجي',
     items: [
-      { key: 'today', label: 'حصة اليوم', icon: CalendarClock },
-      { key: 'dashboard', label: 'لوحة القيادة', icon: BarChart3 },
-      { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange },
-      { key: 'book', label: 'الدفتر والبرنامج', icon: BookOpen },
-      { key: 'plan', label: 'التوزيع الدوري', icon: FolderKanban },
+      { key: 'today', label: 'حصة اليوم', icon: CalendarCheck2, tone: 'teal' },
+      { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange, tone: 'sky' },
+      { key: 'book', label: 'الدفتر والبرنامج', icon: BookOpenText, tone: 'emerald' },
+      { key: 'plan', label: 'التوزيع الدوري', icon: CalendarDays, tone: 'indigo' },
     ],
   },
   {
     title: 'التقويم والتلاميذ',
     items: [
-      { key: 'diagnostic', label: 'التقويم التشخيصي', icon: Stethoscope },
-      { key: 'evals', label: 'الفروض (142-08)', icon: FileBarChart2 },
-      { key: 'students', label: 'التلاميذ ومسار', icon: Users },
+      { key: 'diagnostic', label: 'التقويم التشخيصي', icon: Stethoscope, tone: 'teal' },
+      { key: 'evals', label: 'الفروض (142-08)', icon: FileBarChart2, tone: 'amber' },
+      { key: 'students', label: 'التلاميذ ومسار', icon: GraduationCap, tone: 'sky' },
     ],
   },
   {
     title: 'الإدارة والإخراج الرسمي',
     items: [
-      { key: 'preview', label: 'معاينة وطباعة الدفتر', icon: Eye },
-      { key: 'inspection', label: 'المعاينة والجذاذات', icon: ClipboardCheck },
-      { key: 'admin', label: 'السجلات الإدارية', icon: FolderKanban },
-      { key: 'norms', label: 'المعاملات والحصص', icon: Scale },
-      { key: 'setup', label: 'الأقسام والإعداد', icon: Settings },
-      { key: 'data', label: 'التصدير و LaTeX', icon: Archive },
+      { key: 'preview', label: 'معاينة وطباعة الدفتر', icon: Eye, tone: 'teal' },
+      { key: 'inspection', label: 'المعاينة والجذاذات', icon: ClipboardCheck, tone: 'emerald' },
+      { key: 'admin', label: 'السجلات الإدارية', icon: Briefcase, tone: 'indigo' },
+      { key: 'norms', label: 'المعاملات والحصص', icon: Scale, tone: 'amber' },
+      { key: 'setup', label: 'الأقسام والإعداد', icon: Settings, tone: 'slate' },
+      { key: 'data', label: 'التصدير و LaTeX', icon: FileCode2, tone: 'sky' },
     ],
   },
 ];
@@ -193,11 +216,9 @@ const TRACK_GROUP_ORDER: Array<{ code: string; label: string }> = [
   { code: '2BSTE', label: 'الثانية باكالوريا علوم وتكنولوجيات (2BAC STE/STM)' },
   { code: '2BECO', label: 'الثانية باكالوريا علوم اقتصادية (2BAC ÉCO)' },
   { code: '2BSGC', label: 'الثانية باكالوريا علوم التدبير المحاسباتي (2BAC SGC)' },
-  { code: '2BLSH', label: 'الثانية باكالوريا آداب وعلوم إنسانية (2BAC LSH)' },
   { code: '1BSM', label: 'الأولى باكالوريا علوم رياضية (1BAC SM)' },
   { code: '1BSE', label: 'الأولى باكالوريا علوم تجريبية (1BAC SE)' },
   { code: '1BSTE', label: 'الأولى باكالوريا علوم وتكنولوجيات (1BAC STE/STM)' },
-  { code: '1BECO', label: 'الأولى باكالوريا علوم اقتصادية والتدبير (1BAC ÉCO)' },
   { code: '1BLSH', label: 'الأولى باكالوريا آداب وعلوم إنسانية (1BAC LSH)' },
   { code: 'TCS', label: 'الجذع المشترك العلمي (TCS)' },
   { code: 'TCT', label: 'الجذع المشترك التكنولوجي (TCT)' },
@@ -213,6 +234,9 @@ interface AppSidebarProps {
   lycee: string;
   customLogo?: string;
   uiTypography: UiTypographyPrefs;
+  compact?: boolean;
+  onToggleCompact?: () => void;
+  onHideSidebar?: () => void;
   onChangeUiTypography: (next: UiTypographyPrefs) => void;
   onSwitchLevel: (nextKey: string) => void;
   onSelectTab: (tab: TabKey) => void;
@@ -263,10 +287,14 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
   lycee,
   customLogo,
   uiTypography,
+  compact = false,
+  onToggleCompact,
+  onHideSidebar,
   onChangeUiTypography,
   onSwitchLevel,
   onSelectTab,
 }) => {
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const sidebarLogo = resolveInstitutionLogo(customLogo);
   const hiddenSet = new Set(hiddenLevelKeys);
   const groupedLevels = TRACK_GROUP_ORDER.map((grp) => ({
@@ -282,176 +310,321 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
     SIDEBAR_COLOR_OPTIONS.find((t) => t.id === uiTypography.sidebarTheme) ??
     SIDEBAR_COLOR_OPTIONS[0];
 
-  return (
-  <div className="flex flex-col h-full">
-    {/* Brand Lockup with Teacher/School Logo */}
-    <div className="sb-brand px-4 py-3.5 border-b flex items-center gap-3">
-      {sidebarLogo && (
-        <img
-          src={sidebarLogo}
-          alt="شعار الأستاذ أو المؤسسة"
-          referrerPolicy="no-referrer"
-          className="w-11 h-11 object-contain shrink-0"
-        />
-      )}
-      <div className="min-w-0">
-        <div className="sb-brand-title font-bold text-[15px] font-editorial truncate">
-          دفتر النصوص التفاعلي
-        </div>
-        <div className="sb-brand-sub text-[11px] truncate">
-          مادة الرياضيات · السلك التأهيلي
-        </div>
-      </div>
-    </div>
+  const activeLevelShort = CURRICULA[levelKey]?.short || levelKey;
 
-    {/* Level & Semester Selector */}
-    <div className="sb-divider p-3 border-b">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <label
-          htmlFor="level-select"
-          className="sb-muted block text-[11px] font-semibold"
-        >
-          المستوى الدراسي
-        </label>
-        {hiddenLevelKeys.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onSelectTab('setup')}
-            className="sb-accent-link text-[10px] font-semibold hover:underline"
-          >
-            إدارة ({Object.keys(CURRICULA).length - hiddenLevelKeys.length})
-          </button>
+  return (
+    <div className="flex flex-col h-full">
+      {/* Brand Lockup & Collapse/Hide Controls */}
+      <div
+        className={`sb-brand border-b flex items-center ${
+          compact ? 'flex-col justify-center gap-2 px-2 py-3' : 'justify-between gap-2 px-3.5 py-3'
+        }`}
+      >
+        <div className={`flex items-center gap-2.5 min-w-0 ${compact ? 'justify-center' : ''}`}>
+          {sidebarLogo && (
+            <img
+              src={sidebarLogo}
+              alt="شعار الأستاذ أو المؤسسة"
+              referrerPolicy="no-referrer"
+              className={`${compact ? 'w-8 h-8' : 'w-9 h-9'} object-contain shrink-0`}
+            />
+          )}
+          {!compact && (
+            <div className="min-w-0">
+              <div className="sb-brand-title font-bold text-[14.5px] leading-tight font-editorial truncate">
+                دفتر النصوص التفاعلي
+              </div>
+              <div className="sb-brand-sub text-[11px] mt-0.5 truncate">
+                الرياضيات · الثانوي التأهيلي
+              </div>
+            </div>
+          )}
+        </div>
+
+        {(onToggleCompact || onHideSidebar) && (
+          <div className={`flex items-center gap-0.5 shrink-0 ${compact ? 'justify-center' : ''}`}>
+            {onToggleCompact && (
+              <button
+                type="button"
+                onClick={onToggleCompact}
+                title={compact ? 'توسيع القائمة الجانبية' : 'طيّ القائمة إلى شريط أيقونات'}
+                aria-label={compact ? 'توسيع القائمة الجانبية' : 'طيّ القائمة إلى شريط أيقونات'}
+                className="sb-ctrl-btn p-1.5 rounded-lg"
+              >
+                {compact ? (
+                  <ChevronsLeft className="w-4 h-4" strokeWidth={2} />
+                ) : (
+                  <ChevronsRight className="w-4 h-4" strokeWidth={2} />
+                )}
+              </button>
+            )}
+            {onHideSidebar && !compact && (
+              <button
+                type="button"
+                onClick={onHideSidebar}
+                title="إخفاء القائمة الجانبية (Ctrl+B)"
+                aria-label="إخفاء القائمة الجانبية"
+                className="sb-ctrl-btn p-1.5 rounded-lg"
+              >
+                <PanelRightClose className="w-4 h-4" strokeWidth={1.9} />
+              </button>
+            )}
+          </div>
         )}
       </div>
-      <select
-        id="level-select"
-        value={levelKey}
-        onChange={(e) => onSwitchLevel(e.target.value)}
-        className="sb-input w-full text-xs font-semibold border rounded-lg px-2.5 py-2 focus:outline-none"
-      >
-        {groupedLevels.map((grp) => (
-          <optgroup key={grp.code} label={grp.label}>
-            {grp.levels.map((lv) => (
-              <option key={lv.key} value={lv.key}>
-                {lv.annual ? lv.short : `${lv.short} — ${levelPeriodLabel(lv)}`}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </div>
 
-    {/* Grouped Institutional Navigation */}
-    <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-      {NAV_GROUPS.map((group) => (
-        <div key={group.title} className="space-y-0.5">
-          <div className="sb-group-title px-2.5 pb-1 text-[11.5px] font-bold tracking-wide">
-            {group.title}
-          </div>
-          {group.items.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                data-active={active}
-                onClick={() => onSelectTab(item.key)}
-                className="sb-nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors text-right whitespace-nowrap"
-              >
-                <Icon className="sb-nav-icon w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+      {/* Level Selector (Expanded vs Compact Trigger) */}
+      {compact ? (
+        <div className="sb-divider px-2 py-2.5 border-b flex justify-center">
+          <button
+            type="button"
+            onClick={() => onToggleCompact?.()}
+            title={`المستوى النشط: ${activeLevelShort} — انقر للتبديل`}
+            className="sb-nav-item w-11 h-10 rounded-lg flex flex-col items-center justify-center gap-0.5"
+          >
+            <Layers className="sb-nav-icon w-4 h-4" strokeWidth={1.9} />
+            <span className="text-[9px] font-mono-num font-bold leading-none truncate max-w-[44px] ltr-inline">
+              {CURRICULA[levelKey]?.trackCode || ''}
+            </span>
+          </button>
         </div>
-      ))}
-    </nav>
-
-    {/* Compact Typography & Sidebar Appearance Controls */}
-    <div className="sb-panel sb-divider px-3 py-2.5 border-t space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="sb-muted text-[11px] font-semibold">حجم الخط</span>
-        <div className="sb-input inline-flex rounded-md border overflow-hidden">
-          {(
-            [
-              { id: 'sm', label: 'ص', title: 'حجم كتابة مضغوط' },
-              { id: 'md', label: 'ع', title: 'حجم كتابة قياسي' },
-              { id: 'lg', label: 'ك', title: 'حجم كتابة كبير ومريح' },
-            ] as Array<{ id: UiFontSize; label: string; title: string }>
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              title={opt.title}
-              data-active={uiTypography.fontSize === opt.id}
-              aria-pressed={uiTypography.fontSize === opt.id}
-              onClick={() => onChangeUiTypography({ ...uiTypography, fontSize: opt.id })}
-              className="sb-size-btn px-2 py-0.5 text-[11px] font-bold transition-colors"
+      ) : (
+        <div className="sb-divider px-3 py-2.5 border-b">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label
+              htmlFor="level-select"
+              className="sb-muted block text-[11px] font-medium"
             >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <label htmlFor="ui-font-select" className="sb-muted text-[11px] font-semibold whitespace-nowrap">
-          خط الواجهة
-        </label>
-        <select
-          id="ui-font-select"
-          value={uiTypography.fontFamily}
-          onChange={(e) =>
-            onChangeUiTypography({
-              ...uiTypography,
-              fontFamily: e.target.value as UiFontFamily,
-            })
-          }
-          className="sb-input text-[11px] font-semibold border rounded-md px-1.5 py-0.5 focus:outline-none max-w-[138px]"
-        >
-          <option value="ibm_plex">IBM Plex (افتراضي)</option>
-          <option value="cairo">Cairo (هندسي)</option>
-          <option value="noto_naskh">Noto Naskh (نسخ)</option>
-          <option value="amiri">Amiri (أميري)</option>
-        </select>
-      </div>
-      <div className="pt-1 border-t sb-divider space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="sb-muted text-[11px] font-semibold">مظهر القائمة</span>
-          <span className="sb-muted text-[10.5px] truncate">{activeThemeMeta.label}</span>
-        </div>
-        <div className="flex items-center justify-between gap-1.5" role="group" aria-label="اختيار لون القائمة الجانبية">
-          {SIDEBAR_COLOR_OPTIONS.map((opt) => {
-            const selected = uiTypography.sidebarTheme === opt.id;
-            return (
+              المستوى الدراسي
+            </label>
+            {hiddenLevelKeys.length > 0 && (
               <button
-                key={opt.id}
                 type="button"
-                title={opt.label}
-                aria-label={`مظهر القائمة: ${opt.label}`}
-                aria-pressed={selected}
-                onClick={() =>
-                  onChangeUiTypography({
-                    ...uiTypography,
-                    sidebarTheme: opt.id,
-                  })
-                }
-                className={`w-6 h-6 rounded-full transition-transform shrink-0 ${opt.swatchClass} ${
-                  selected ? 'scale-110 ring-2 ring-amber-400 ring-offset-1' : 'opacity-80 hover:opacity-100 hover:scale-105'
-                }`}
-              />
-            );
-          })}
+                onClick={() => onSelectTab('setup')}
+                className="sb-accent-link text-[10.5px] font-semibold hover:underline"
+              >
+                إدارة ({Object.keys(CURRICULA).length - hiddenLevelKeys.length})
+              </button>
+            )}
+          </div>
+          <select
+            id="level-select"
+            value={levelKey}
+            onChange={(e) => onSwitchLevel(e.target.value)}
+            className="sb-input w-full text-xs font-semibold border rounded-lg px-2.5 py-1.5 focus:outline-none transition-colors"
+          >
+            {groupedLevels.map((grp) => (
+              <optgroup key={grp.code} label={grp.label}>
+                {grp.levels.map((lv) => (
+                  <option key={lv.key} value={lv.key}>
+                    {lv.annual ? lv.short : `${lv.short} — ${levelPeriodLabel(lv)}`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
         </div>
-      </div>
-    </div>
+      )}
 
-    {/* Quiet Teacher Footer */}
-    <div className="sb-divider p-3.5 border-t text-xs sb-muted">
-      <div className="sb-footer-name font-semibold truncate">{prof}</div>
-      <div className="truncate mt-0.5">{lycee}</div>
+      {/* Grouped Institutional Navigation with Upgraded Icon Tiles */}
+      <nav
+        className={`app-thin-scroll flex-1 overflow-y-auto ${
+          compact ? 'px-2 py-2.5 space-y-2.5' : 'px-2.5 py-2.5 space-y-3.5'
+        }`}
+      >
+        {NAV_GROUPS.map((group, gIdx) => (
+          <div
+            key={group.title}
+            className={
+              compact && gIdx > 0
+                ? 'sb-divider pt-2.5 border-t space-y-1'
+                : 'space-y-1'
+            }
+          >
+            {!compact && (
+              <div className="sb-group-title px-2 pb-0.5 text-[10.5px] font-semibold tracking-wide opacity-80">
+                {group.title}
+              </div>
+            )}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-active={active}
+                  title={compact ? item.label : undefined}
+                  aria-label={item.label}
+                  onClick={() => onSelectTab(item.key)}
+                  className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
+                    compact
+                      ? 'justify-center p-1.5'
+                      : 'gap-2.5 px-2 py-1.5 text-[13px] text-right'
+                  }`}
+                >
+                  <span
+                    data-tone={item.tone}
+                    className={`sb-icon-box flex items-center justify-center shrink-0 rounded-lg ${
+                      compact ? 'w-9 h-9' : 'w-7 h-7'
+                    }`}
+                  >
+                    <Icon
+                      className={`sb-nav-icon ${compact ? 'w-[18px] h-[18px]' : 'w-[15px] h-[15px]'}`}
+                      strokeWidth={active ? 2.15 : 1.85}
+                    />
+                  </span>
+                  {!compact && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* Collapsible Appearance & Typography Drawer (expanded mode) */}
+      {!compact && appearanceOpen && (
+        <div className="sb-panel sb-divider px-3 py-3 border-t space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="sb-muted text-[11px] font-semibold">حجم الخط</span>
+            <div className="sb-input inline-flex rounded-md border overflow-hidden">
+              {(
+                [
+                  { id: 'sm', label: 'ص', title: 'حجم كتابة مضغوط' },
+                  { id: 'md', label: 'ع', title: 'حجم كتابة قياسي' },
+                  { id: 'lg', label: 'ك', title: 'حجم كتابة كبير ومريح' },
+                ] as Array<{ id: UiFontSize; label: string; title: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.title}
+                  data-active={uiTypography.fontSize === opt.id}
+                  aria-pressed={uiTypography.fontSize === opt.id}
+                  onClick={() => onChangeUiTypography({ ...uiTypography, fontSize: opt.id })}
+                  className="sb-size-btn px-2.5 py-0.5 text-[11px] font-bold transition-colors"
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="ui-font-select"
+              className="sb-muted text-[11px] font-semibold whitespace-nowrap"
+            >
+              خط الواجهة
+            </label>
+            <select
+              id="ui-font-select"
+              value={uiTypography.fontFamily}
+              onChange={(e) =>
+                onChangeUiTypography({
+                  ...uiTypography,
+                  fontFamily: e.target.value as UiFontFamily,
+                })
+              }
+              className="sb-input text-[11px] font-semibold border rounded-md px-1.5 py-1 focus:outline-none max-w-[138px]"
+            >
+              <option value="ibm_plex">IBM Plex (افتراضي)</option>
+              <option value="cairo">Cairo (هندسي)</option>
+              <option value="noto_naskh">Noto Naskh (نسخ)</option>
+              <option value="amiri">Amiri (أميري)</option>
+            </select>
+          </div>
+
+          <div className="pt-2 border-t sb-divider space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="sb-muted text-[11px] font-semibold">مظهر القائمة</span>
+              <span className="sb-muted text-[10.5px] truncate">{activeThemeMeta.label}</span>
+            </div>
+            <div
+              className="flex items-center justify-between gap-1.5"
+              role="group"
+              aria-label="اختيار لون القائمة الجانبية"
+            >
+              {SIDEBAR_COLOR_OPTIONS.map((opt) => {
+                const selected = uiTypography.sidebarTheme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.label}
+                    aria-label={`مظهر القائمة: ${opt.label}`}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      onChangeUiTypography({
+                        ...uiTypography,
+                        sidebarTheme: opt.id,
+                      })
+                    }
+                    className={`w-5 h-5 rounded-full transition-transform shrink-0 ${opt.swatchClass} ${
+                      selected
+                        ? 'scale-110 ring-2 ring-amber-400 ring-offset-1'
+                        : 'opacity-80 hover:opacity-100 hover:scale-105'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quiet Teacher Footer + Appearance Trigger */}
+      {compact ? (
+        <div className="sb-divider px-2 py-2.5 border-t flex flex-col items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onToggleCompact?.();
+              setAppearanceOpen(true);
+            }}
+            title="تخصيص الخط ومظهر القائمة"
+            aria-label="تخصيص الخط ومظهر القائمة"
+            className="sb-ctrl-btn p-2 rounded-lg"
+          >
+            <SlidersHorizontal className="w-4 h-4" strokeWidth={1.9} />
+          </button>
+          {onHideSidebar && (
+            <button
+              type="button"
+              onClick={onHideSidebar}
+              title="إخفاء القائمة الجانبية (Ctrl+B)"
+              aria-label="إخفاء القائمة الجانبية"
+              className="sb-ctrl-btn p-2 rounded-lg"
+            >
+              <PanelRightClose className="w-4 h-4" strokeWidth={1.9} />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="sb-divider px-3 py-2.5 border-t flex items-center justify-between gap-2">
+          <div className="min-w-0 text-xs sb-muted">
+            <div className="sb-footer-name font-semibold truncate">{prof}</div>
+            <div className="text-[11px] truncate opacity-85">{lycee}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAppearanceOpen((v) => !v)}
+            aria-expanded={appearanceOpen}
+            title="تخصيص الخط ومظهر القائمة"
+            className={`sb-nav-item inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium shrink-0 transition-colors ${
+              appearanceOpen ? 'opacity-100 font-semibold' : 'opacity-80 hover:opacity-100'
+            }`}
+          >
+            {appearanceOpen ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+            )}
+            <span>المظهر</span>
+          </button>
+        </div>
+      )}
     </div>
-  </div>
   );
 };
 
@@ -493,6 +666,52 @@ export default function App() {
     return auto?.classId || state.config.classes[0]?.id || 'A';
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarMode, setSidebarModeState] = useState<DesktopSidebarMode>(() =>
+    loadDesktopSidebarMode()
+  );
+  const setSidebarMode = useCallback((next: DesktopSidebarMode) => {
+    setSidebarModeState(next);
+    try {
+      localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+  const handleToggleSidebarVisible = useCallback(() => {
+    setSidebarModeState((prev) => {
+      const next: DesktopSidebarMode = prev === 'hidden' ? 'expanded' : 'hidden';
+      try {
+        localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const handleToggleSidebarCompact = useCallback(() => {
+    setSidebarModeState((prev) => {
+      const next: DesktopSidebarMode = prev === 'compact' ? 'expanded' : 'compact';
+      try {
+        localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        e.preventDefault();
+        handleToggleSidebarVisible();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleToggleSidebarVisible]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   // فشل آخر حفظ (localStorage ممتلئ أو ممنوع، أو تعذر كتابة أوراق الفروض في IndexedDB)
   const [saveFailed, setSaveFailed] = useState(false);
@@ -501,11 +720,11 @@ export default function App() {
     return () => setPaperStoreErrorListener(null);
   }, []);
   const [lessonSheetToPrint, setLessonSheetToPrint] =
-    useState<LessonPrepSheetData | null>(null);
+    useState<LessonPrepPrintPayload | null>(null);
   const [weeklyReportToPrint, setWeeklyReportToPrint] =
     useState<WeeklyReportPrintPayload | null>(null);
-  const [dsScheduleToPrint, setDsScheduleToPrint] =
-    useState<DsSchedulePrintPayload | null>(null);
+  const [periodicPlanToPrint, setPeriodicPlanToPrint] =
+    useState<PeriodicPlanPrintPayload | null>(null);
 
   const curriculum = useMemo(
     () => getBuiltCurriculum(levelKey, state.customChapters),
@@ -539,11 +758,11 @@ export default function App() {
   }, [toastMsg]);
 
   useEffect(() => {
-    if (!lessonSheetToPrint && !weeklyReportToPrint && !dsScheduleToPrint) return;
+    if (!lessonSheetToPrint && !weeklyReportToPrint && !periodicPlanToPrint) return;
     const handleAfterPrint = () => {
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
-      setDsScheduleToPrint(null);
+      setPeriodicPlanToPrint(null);
     };
     window.addEventListener('afterprint', handleAfterPrint);
     const raf = requestAnimationFrame(() => {
@@ -555,39 +774,7 @@ export default function App() {
       cancelAnimationFrame(raf);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
-  }, [lessonSheetToPrint, weeklyReportToPrint, dsScheduleToPrint]);
-
-  const pendingSaveRef = useRef<SemesterState | null>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flushPendingSave = useCallback(() => {
-    if (saveTimerRef.current !== null) {
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    const pending = pendingSaveRef.current;
-    if (!pending) return true;
-    pendingSaveRef.current = null;
-    const saved = saveSemesterState(pending);
-    setSaveFailed(!saved);
-    return saved;
-  }, []);
-
-  useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') flushPendingSave();
-    };
-    const onUnload = () => {
-      flushPendingSave();
-    };
-    window.addEventListener('beforeunload', onUnload);
-    document.addEventListener('visibilitychange', onHide);
-    return () => {
-      window.removeEventListener('beforeunload', onUnload);
-      document.removeEventListener('visibilitychange', onHide);
-      flushPendingSave();
-    };
-  }, [flushPendingSave]);
+  }, [lessonSheetToPrint, weeklyReportToPrint, periodicPlanToPrint]);
 
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
@@ -597,29 +784,18 @@ export default function App() {
           next.levelKey === prev.levelKey
             ? next
             : { ...next, levelKey: prev.levelKey };
-        pendingSaveRef.current = safeNext;
-        if (saveTimerRef.current !== null) {
-          clearTimeout(saveTimerRef.current);
-        }
-        saveTimerRef.current = setTimeout(() => {
-          saveTimerRef.current = null;
-          const toSave = pendingSaveRef.current;
-          if (!toSave) return;
-          pendingSaveRef.current = null;
-          const saved = saveSemesterState(toSave);
-          // تنبيه دائم (لا toast عابر) ما دام الحفظ متعذرا؛ يختفي عند أول حفظ ناجح
-          setSaveFailed(!saved);
-        }, 350);
+        const saved = saveSemesterState(safeNext);
+        // تنبيه دائم (لا toast عابر) ما دام الحفظ متعذرا؛ يختفي عند أول حفظ ناجح
+        queueMicrotask(() => setSaveFailed(!saved));
         return safeNext;
       });
     },
-    []
+    [showToast]
   );
 
   const handleSwitchLevel = useCallback(
     (nextKey: string, preferredClassId?: string) => {
       if (!CURRICULA[nextKey]) return;
-      flushPendingSave();
       if (hiddenLevelKeys.includes(nextKey)) {
         setHiddenLevelKeys(restoreHiddenLevelKeys([nextKey]));
       }
@@ -639,7 +815,7 @@ export default function App() {
       setActiveClassId(validPreferred || autoDetected || loaded.config.classes[0]?.id || 'A');
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
-      setDsScheduleToPrint(null);
+      setPeriodicPlanToPrint(null);
       setMobileMenuOpen(false);
       showToast(`تم الانتقال إلى: ${CURRICULA[nextKey].name}`);
     },
@@ -653,11 +829,6 @@ export default function App() {
 
   const handleReplaceState = useCallback(
     (next: SemesterState, switchToKey?: string) => {
-      if (saveTimerRef.current !== null) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      pendingSaveRef.current = null;
       const targetKey =
         switchToKey && CURRICULA[switchToKey]
           ? switchToKey
@@ -674,7 +845,7 @@ export default function App() {
       setActiveClassId(normalized.config.classes[0]?.id || 'A');
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
-      setDsScheduleToPrint(null);
+      setPeriodicPlanToPrint(null);
     },
     [levelKey, showToast]
   );
@@ -713,7 +884,7 @@ export default function App() {
         setActiveClassId(autoDetected || nextLoaded.config.classes[0]?.id || 'A');
         setLessonSheetToPrint(null);
         setWeeklyReportToPrint(null);
-        setDsScheduleToPrint(null);
+        setPeriodicPlanToPrint(null);
       }
 
       setSelectedAllLevelKeys((prev) => {
@@ -752,7 +923,7 @@ export default function App() {
     setTab(nextTab);
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
-    setDsScheduleToPrint(null);
+    setPeriodicPlanToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -760,7 +931,7 @@ export default function App() {
     setTab('preview');
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
-    setDsScheduleToPrint(null);
+    setPeriodicPlanToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -884,8 +1055,17 @@ export default function App() {
         className="min-h-screen flex bg-[#f7f9fa]"
         dir="rtl"
       >
-        {/* Desktop Sidebar */}
-        <aside className="app-sidebar-shell hidden lg:block w-64 shrink-0 border-l sticky top-0 h-screen">
+        {/* Desktop Sidebar (Expandable / Compact Icon Rail / Hidden) */}
+        <aside
+          aria-hidden={sidebarMode === 'hidden'}
+          className={`app-sidebar-shell hidden lg:block shrink-0 sticky top-0 h-screen ${
+            sidebarMode === 'hidden'
+              ? 'w-0 opacity-0 invisible border-l-0 overflow-hidden pointer-events-none'
+              : sidebarMode === 'compact'
+                ? 'w-[72px] opacity-100 visible border-l'
+                : 'w-64 opacity-100 visible border-l'
+          }`}
+        >
           <AppSidebar
             levelKey={levelKey}
             hiddenLevelKeys={hiddenLevelKeys}
@@ -894,6 +1074,9 @@ export default function App() {
             lycee={state.config.lycee}
             customLogo={state.config.customLogo}
             uiTypography={uiTypography}
+            compact={sidebarMode === 'compact'}
+            onToggleCompact={handleToggleSidebarCompact}
+            onHideSidebar={() => setSidebarMode('hidden')}
             onChangeUiTypography={handleChangeUiTypography}
             onSwitchLevel={handleSwitchLevel}
             onSelectTab={handleSelectTab}
@@ -940,32 +1123,107 @@ export default function App() {
 
         {/* Main Content Viewport */}
         <div className="flex-1 min-w-0 flex flex-col">
-          {/* Clean Top Bar Contract: Breadcrumb + 1 Primary Action */}
-          <header className="bg-white border-b border-slate-200 px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sticky top-0 z-30">
-            <div className="flex items-center gap-3 min-w-0">
+          {/* Unified Cohesive Workspace Header */}
+          <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 h-14 flex items-center justify-between gap-3 sticky top-0 z-30">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="فتح القائمة"
-                className="lg:hidden p-1.5 text-slate-700 hover:bg-slate-100 rounded-lg"
+                className="lg:hidden p-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              <div className="flex items-center gap-2 text-sm min-w-0">
-                <span className="font-bold text-slate-900 whitespace-nowrap shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleSidebarVisible}
+                title={
+                  sidebarMode === 'hidden'
+                    ? 'إظهار القائمة الجانبية (Ctrl+B)'
+                    : 'إخفاء القائمة الجانبية (Ctrl+B)'
+                }
+                aria-label={
+                  sidebarMode === 'hidden'
+                    ? 'إظهار القائمة الجانبية'
+                    : 'إخفاء القائمة الجانبية'
+                }
+                className={`hidden lg:inline-flex items-center gap-1.5 p-1.5 rounded-lg transition-colors ${
+                  sidebarMode === 'hidden'
+                    ? 'bg-teal-50 text-teal-900 border border-teal-200/80 hover:bg-teal-100/80 px-2.5 text-xs font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {sidebarMode === 'hidden' ? (
+                  <>
+                    <PanelRightOpen className="w-4 h-4 text-teal-800" strokeWidth={1.9} />
+                    <span>القائمة</span>
+                  </>
+                ) : (
+                  <PanelRightClose className="w-4 h-4" strokeWidth={1.9} />
+                )}
+              </button>
+
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-[15px] font-bold text-slate-900 whitespace-nowrap shrink-0">
                   {currentTabLabel}
-                </span>
+                </h1>
                 <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
                   /
                 </span>
-                <span className="text-slate-500 text-xs truncate hidden sm:inline">
-                  {curriculum.level.name}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setTab('norms')}
+                  title={`${curriculum.level.name} — الموسم ${state.config.annee}`}
+                  className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors truncate"
+                >
+                  <span className="font-medium text-slate-700 truncate">
+                    {curriculum.level.short}
+                  </span>
+                  <span className="hidden xl:inline text-slate-300" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="hidden xl:inline tabular-nums whitespace-nowrap">
+                    {state.config.annee}
+                    {curriculum.level.weeklyHours !== undefined &&
+                      ` · ${curriculum.level.weeklyHours} س/أسبوع`}
+                    {curriculum.level.coefficient !== undefined &&
+                      ` · معامل ${curriculum.level.coefficient}`}
+                  </span>
+                </button>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* Compact Language Switcher integrated in header */}
+              <div
+                className="hidden md:inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-[11.5px]"
+                role="group"
+                aria-label="لغة عرض البرنامج"
+              >
+                {(
+                  [
+                    ['bilingual', 'AR/FR'],
+                    ['ar', 'عربية'],
+                    ['biof', 'BIOF'],
+                  ] as Array<[LangMode, string]>
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => handleLangChange(m)}
+                    className={`px-2 py-1 rounded-md whitespace-nowrap transition-colors ${
+                      langMode === m
+                        ? 'bg-white text-teal-950 font-semibold shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Quiet Search Trigger */}
               <button
                 type="button"
                 onClick={() => {
@@ -973,21 +1231,26 @@ export default function App() {
                   setSearchOpen(true);
                 }}
                 title="بحث سريع في الدروس والتمارين والتلاميذ (Ctrl+K)"
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold border border-slate-300 text-slate-700 bg-white rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-500 bg-slate-100/80 hover:bg-slate-100 border border-slate-200/80 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
-                <Search className="w-3.5 h-3.5 text-teal-800" />
-                <span className="hidden md:inline">بحث سريع</span>
+                <Search className="w-3.5 h-3.5 text-slate-500" />
+                <span className="hidden lg:inline">بحث...</span>
+                <span className="hidden xl:inline text-[10px] font-mono-num text-slate-400 ltr-inline">
+                  Ctrl+K
+                </span>
               </button>
+
               {tab !== 'preview' && (
                 <button
                   type="button"
                   onClick={handleOpenOutputPreview}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-teal-950 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <Eye className="w-3.5 h-3.5 text-teal-800" />
-                  معاينة الدفتر الكامل
+                  <span>معاينة الدفتر</span>
                 </button>
               )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -995,63 +1258,42 @@ export default function App() {
                     showToast('يرجى تفعيل قسم واحد على الأقل قبل الطباعة');
                     return;
                   }
-                  if (lessonSheetToPrint || weeklyReportToPrint || dsScheduleToPrint) {
+                  if (lessonSheetToPrint || weeklyReportToPrint || periodicPlanToPrint) {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
-                    setDsScheduleToPrint(null);
+                    setPeriodicPlanToPrint(null);
                     requestAnimationFrame(() => window.print());
                   } else {
                     window.print();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 shadow-xs transition-colors whitespace-nowrap shrink-0"
               >
                 <Printer className="w-3.5 h-3.5" />
-                طباعة / PDF
+                <span>طباعة / PDF</span>
               </button>
             </div>
           </header>
 
-          {/* Workspace Language / BIOF Mode Toolbar */}
-          <div className="px-4 sm:px-6 pt-4 max-w-[1200px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-1 tabular-nums">
-              <span>الموسم {state.config.annee}</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {curriculum.totalResourceHours} س موارد +{' '}
-                {curriculum.reviewHours > 0 && <>{curriculum.reviewHours} س مراجعة +{' '}</>}
-                {curriculum.totalAllHours - curriculum.totalResourceHours - curriculum.reviewHours} س تقويم
-              </span>
-              {curriculum.level.coefficient !== undefined && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => setTab('norms')}
-                    className="font-semibold text-teal-900 hover:underline underline-offset-2"
-                  >
-                    المعامل {curriculum.level.coefficient} · {curriculum.level.weeklyHours} س/أسبوع · {curriculum.level.dsCount ?? 3} محروس ({curriculum.level.dsDurationHours ?? 2}س)
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 p-0.5 bg-slate-200/70 rounded-lg">
+          {/* Compact Mobile-Only Language Strip */}
+          <div className="md:hidden px-4 pt-3 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-500 truncate">{curriculum.level.short}</span>
+            <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-200/70 rounded-lg">
               {(
                 [
-                  ['bilingual', 'ثنائي AR/FR'],
+                  ['bilingual', 'AR/FR'],
                   ['ar', 'عربية'],
-                  ['biof', 'خيار فرنسية BIOF'],
+                  ['biof', 'BIOF'],
                 ] as Array<[LangMode, string]>
               ).map(([m, label]) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => handleLangChange(m)}
-                  className={`px-2.5 py-1 rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-2 py-0.5 rounded-md whitespace-nowrap transition-colors ${
                     langMode === m
                       ? 'bg-white text-teal-950 font-semibold shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      : 'text-slate-600'
                   }`}
                 >
                   {label}
@@ -1096,22 +1338,6 @@ export default function App() {
           {/* Main Active View */}
           <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
             <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
-              {tab === 'dashboard' && (
-                <DashboardView
-                  activeState={state}
-                  activeCurriculum={curriculum}
-                  onSwitchToLevelClass={(targetLevelKey, targetClassId) => {
-                    if (targetLevelKey === levelKey) {
-                      setActiveClassId(targetClassId);
-                    } else {
-                      handleSwitchLevel(targetLevelKey, targetClassId);
-                    }
-                    handleSelectTab('today');
-                  }}
-                  onOpenBackupTab={() => handleSelectTab('data')}
-                />
-              )}
-
               {tab === 'today' && (
                 <TodayView
                   state={state}
@@ -1141,6 +1367,7 @@ export default function App() {
                   langMode={langMode}
                   onPrintWeeklyReport={(payload) => {
                     setLessonSheetToPrint(null);
+                    setPeriodicPlanToPrint(null);
                     setWeeklyReportToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1169,11 +1396,6 @@ export default function App() {
                   curriculum={curriculum}
                   langMode={langMode}
                   onUpdateState={handleUpdateState}
-                  onPrintDsSchedule={(payload) => {
-                    setLessonSheetToPrint(null);
-                    setWeeklyReportToPrint(null);
-                    setDsScheduleToPrint(payload);
-                  }}
                   onToast={showToast}
                 />
               )}
@@ -1192,12 +1414,12 @@ export default function App() {
                   state={state}
                   curriculum={curriculum}
                   langMode={langMode}
-                  onPrintDsSchedule={(payload) => {
+                  printOptions={printOptions}
+                  onPrintPeriodicPlan={(payload) => {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
-                    setDsScheduleToPrint(payload);
+                    setPeriodicPlanToPrint(payload);
                   }}
-                  onToast={showToast}
                 />
               )}
               {tab === 'norms' && (
@@ -1211,8 +1433,13 @@ export default function App() {
                 <InspectionView
                   state={state}
                   curriculum={curriculum}
+                  printOptions={printOptions}
                   onUpdateState={handleUpdateState}
-                  onPrintLessonSheet={(sheet) => setLessonSheetToPrint(sheet)}
+                  onPrintLessonSheet={(payload) => {
+                    setWeeklyReportToPrint(null);
+                    setPeriodicPlanToPrint(null);
+                    setLessonSheetToPrint(payload);
+                  }}
                   onToast={showToast}
                 />
               )}
@@ -1268,13 +1495,13 @@ export default function App() {
             aria-modal="true"
             aria-label="البحث الشامل في الدفتر"
             onClick={() => setSearchOpen(false)}
-            className="fixed inset-0 z-50 bg-slate-900/45 flex items-start justify-center p-4 pt-16"
+            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-start justify-center p-4 pt-16"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white border border-slate-200 rounded-xl shadow-xl max-w-xl w-full overflow-hidden"
+              className="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden"
             >
-              <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200">
+              <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
                 <Search className="w-4 h-4 text-teal-800 shrink-0" />
                 <input
                   type="text"
@@ -1282,24 +1509,24 @@ export default function App() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث عن درس، فقرة، تمرين، واجب، فرض أو تلميذ..."
-                  className="flex-1 text-sm text-slate-900 focus:outline-none"
+                  className="flex-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setSearchOpen(false)}
                   aria-label="إغلاق البحث"
-                  className="p-1 text-slate-500 hover:text-slate-700"
+                  className="p-1 text-slate-400 hover:text-slate-700 rounded-md transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <div className="app-thin-scroll max-h-80 overflow-y-auto divide-y divide-slate-100">
                 {!searchQuery.trim() ? (
-                  <div className="p-5 text-center text-xs text-slate-500">
+                  <div className="p-6 text-center text-xs text-slate-500">
                     اكتب كلمة مفتاحية للبحث الفوري في الدروس، التمارين، الواجبات المنزلية، الفروض ولوائح التلاميذ ({curriculum.level.short}).
                   </div>
                 ) : quickSearchResults.length === 0 ? (
-                  <div className="p-5 text-center text-xs text-slate-500">
+                  <div className="p-6 text-center text-xs text-slate-500">
                     لا توجد نتائج مطابقة لعبارة «{searchQuery}».
                   </div>
                 ) : (
@@ -1312,22 +1539,26 @@ export default function App() {
                         setTab(res.targetTab);
                         setSearchOpen(false);
                       }}
-                      className="w-full px-4 py-2.5 text-right hover:bg-teal-50/70 transition-colors flex items-start justify-between gap-3"
+                      className="w-full px-4 py-2.5 text-right hover:bg-teal-50/60 transition-colors flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-900 truncate">
+                        <div className="text-xs font-semibold text-slate-900 truncate">
                           {res.title}
                         </div>
                         <div className="text-[11px] text-slate-500 truncate mt-0.5">
                           {res.subtitle}
                         </div>
                       </div>
-                      <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-teal-900 shrink-0">
+                      <span className="text-[11px] font-medium text-teal-800 shrink-0">
                         {res.kindLabel}
                       </span>
                     </button>
                   ))
                 )}
+              </div>
+              <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <span>اضغط على أي نتيجة للانتقال المباشر</span>
+                <span className="ltr-inline font-mono-num">ESC للإغلاق</span>
               </div>
             </div>
           </div>
@@ -1335,19 +1566,53 @@ export default function App() {
 
         {/* Toast Notification */}
         {toastMsg && (
-          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-teal-950 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg">
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
             {toastMsg}
           </div>
         )}
       </div>
 
-      {/* Print-Only Official A4 Document (Full Cahier de Textes, Lesson Prep Sheet, or Weekly Report) */}
+      {/* Print-Only Official A4 Document (Full Cahier de Textes, Lesson Prep Sheet, Periodic Plan, or Weekly Report) */}
       {lessonSheetToPrint ? (
-        <div id="print-area" className={sharedPrintAreaClasses} dir="rtl">
+        <div
+          id="print-area"
+          className={getPrintRootClasses({
+            ...printOptions,
+            orientation: lessonSheetToPrint.orientation,
+            tableStyle: lessonSheetToPrint.tableStyle,
+            pageFrame: lessonSheetToPrint.pageFrame,
+            bindingMode: 'standard',
+          })}
+          dir={lessonSheetToPrint.sheet.langVariant === 'biof' ? 'ltr' : 'rtl'}
+        >
           <LessonPrepPrintDocument
-            sheet={lessonSheetToPrint}
+            sheet={lessonSheetToPrint.sheet}
             state={state}
             curriculum={curriculum}
+            orientation={lessonSheetToPrint.orientation}
+            tableStyle={lessonSheetToPrint.tableStyle}
+            pageFrame={lessonSheetToPrint.pageFrame}
+            showOfficialHeader={lessonSheetToPrint.showOfficialHeader}
+            printOptions={printOptions}
+          />
+        </div>
+      ) : periodicPlanToPrint ? (
+        <div
+          id="print-area"
+          className={getPrintRootClasses({
+            ...printOptions,
+            orientation: periodicPlanToPrint.orientation,
+            tableStyle: periodicPlanToPrint.tableStyle,
+            pageFrame: periodicPlanToPrint.pageFrame,
+            bindingMode: 'standard',
+          })}
+          dir={periodicPlanToPrint.langMode === 'biof' ? 'ltr' : 'rtl'}
+        >
+          <PeriodicPlanPrintDocument
+            payload={periodicPlanToPrint}
+            state={state}
+            curriculum={curriculum}
+            printOptions={printOptions}
           />
         </div>
       ) : weeklyReportToPrint ? (
@@ -1356,13 +1621,6 @@ export default function App() {
             payload={weeklyReportToPrint}
             state={state}
             curriculum={curriculum}
-          />
-        </div>
-      ) : dsScheduleToPrint ? (
-        <div id="print-area" className={sharedPrintAreaClasses} dir="rtl">
-          <DsSchedulePrintDocument
-            payload={dsScheduleToPrint}
-            state={state}
           />
         </div>
       ) : (

@@ -960,28 +960,36 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Automatic Daily Session Recognition Strip */}
+    <div className="space-y-5">
+      {/* Unified Daily Command Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <Radio className="w-4 h-4 text-teal-800 shrink-0" />
-            <span className="font-bold text-slate-900">
-              التعرف الآلي على حصص {dayOfWeek} ({formatDateFR(activeDate)})
+            <span className="font-bold text-sm text-slate-900">
+              حصص {dayOfWeek}
             </span>
+            <input
+              id="session-date"
+              type="date"
+              aria-label="تاريخ الحصة"
+              value={activeDate}
+              onChange={(e) => setActiveDate(e.target.value)}
+              className="ltr-inline font-mono-num text-xs font-semibold text-slate-800 border border-slate-200 bg-slate-50/70 rounded-lg px-2.5 py-1 focus:bg-white focus:outline-none"
+            />
             {allDaySessions.length > 0 && (
               <span className="text-slate-500 tabular-nums">
-                · {allDaySessions.length} حصة · المجموع {totalDayHours} س
+                {allDaySessions.length} حصة · {totalDayHours} س
               </span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 p-0.5 text-xs">
+            <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-100/70 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => shiftActiveDate(-1)}
                 title="اليوم السابق"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
                 السابق
@@ -1001,7 +1009,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 type="button"
                 onClick={() => shiftActiveDate(1)}
                 title="اليوم التالي"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-slate-700 hover:bg-white hover:shadow-xs transition-colors"
               >
                 التالي
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -1011,10 +1019,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={handleAutoDetectNow}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-800/30 bg-teal-50/80 text-teal-950 hover:bg-teal-100/80 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-800/25 bg-teal-50/70 text-teal-950 hover:bg-teal-100/80 transition-colors whitespace-nowrap shrink-0"
             >
               <Clock className="w-3.5 h-3.5 text-teal-800" />
-              اكتشاف حصة الآن تلقائياً
+              حصة الآن
             </button>
           </div>
         </div>
@@ -1239,42 +1247,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {/* Main Daily Session Logger */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
             <div className="flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-teal-800" />
-              <label htmlFor="session-date" className="text-sm font-semibold text-slate-800">
-                تاريخ الحصة:
-              </label>
-              <input
-                id="session-date"
-                type="date"
-                value={activeDate}
-                onChange={(e) => setActiveDate(e.target.value)}
-                className="ltr-inline font-mono-num text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-teal-700"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className="font-semibold text-slate-800">{dayOfWeek}</span>
-              <span aria-hidden="true">·</span>
+              <CalendarDays className="w-4 h-4 text-teal-800 shrink-0" />
+              <span className="font-bold text-sm text-slate-900 ltr-inline">
+                {activeClassConfig?.nom}
+              </span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
               {activeClassDaySessions.length > 0 ? (
                 <span className="inline-flex flex-wrap items-center gap-1.5 text-teal-900 font-semibold tabular-nums">
-                  <span>
-                    حصة مكتشفة من استعمال الزمن:{' '}
-                    <span className="ltr-inline font-mono-num">
-                      {selectedSlotKey === 'ALL'
-                        ? activeClassDaySessions
-                            .map((s) => `${s.rangeLabel} (${s.durationHours}س)`)
-                            .join(' + ')
-                        : effectiveActiveSlot
-                          ? `${effectiveActiveSlot.rangeLabel} (${effectiveActiveSlot.durationHours}س)`
-                          : ''}
-                    </span>
-                    {activeClassDaySessions[0].weekNumber
-                      ? ` — الأسبوع ${activeClassDaySessions[0].weekNumber}`
-                      : ''}
+                  <span className="ltr-inline font-mono-num">
+                    {selectedSlotKey === 'ALL'
+                      ? activeClassDaySessions
+                          .map((s) => `${s.rangeLabel} (${s.durationHours}س)`)
+                          .join(' + ')
+                      : effectiveActiveSlot
+                        ? `${effectiveActiveSlot.rangeLabel} (${effectiveActiveSlot.durationHours}س)`
+                        : ''}
                   </span>
+                  {activeClassDaySessions[0].weekNumber && (
+                    <span className="text-slate-500 font-normal">
+                      · الأسبوع {activeClassDaySessions[0].weekNumber}
+                    </span>
+                  )}
                   {activeClassDaySessions.length > 1 && (
                     <span className="inline-flex items-center gap-1">
                       {activeClassDaySessions.map((s) => {
@@ -1321,28 +1317,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
               ) : holidayFlag ? (
                 <span className="text-amber-700 font-medium">يوم عطلة رسمية</span>
               ) : (
-                <span className="text-slate-500">لا توجد حصة مبرمجة لهذا القسم في هذا اليوم</span>
-              )}
-              {nextScheduledSession && (
-                <button
-                  type="button"
-                  onClick={() => setActiveDate(nextScheduledSession.date)}
-                  className="inline-flex items-center gap-1 text-teal-900 font-semibold hover:underline underline-offset-2 whitespace-nowrap"
-                >
-                  <ArrowLeft className="w-3 h-3" />
-                  الحصة القادمة: {nextScheduledSession.dayName}{' '}
-                  <span className="ltr-inline font-mono-num">
-                    {formatDateFR(nextScheduledSession.date)}
-                  </span>{' '}
-                  ({nextScheduledSession.durationHours} س)
-                </button>
+                <span className="text-slate-500">لا توجد حصة مبرمجة اليوم</span>
               )}
             </div>
 
-            {/* Session Duration Selector (Auto-detected from timetable, manually overridable) */}
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <label htmlFor="session-hours-select" className="text-slate-600 font-semibold whitespace-nowrap">
-                مدة الحصة:
+            {nextScheduledSession && (
+              <button
+                type="button"
+                onClick={() => setActiveDate(nextScheduledSession.date)}
+                className="inline-flex items-center gap-1 text-teal-800 font-medium hover:underline underline-offset-2 whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                القادمة: {nextScheduledSession.dayName}{' '}
+                <span className="ltr-inline font-mono-num">
+                  {formatDateFR(nextScheduledSession.date)}
+                </span>
+              </button>
+            )}
+
+            {/* Session Duration Selector */}
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="session-hours-select" className="text-slate-500 whitespace-nowrap">
+                المدة:
               </label>
               <select
                 id="session-hours-select"
@@ -1352,7 +1348,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   setSessionHours(nextH);
                   setFreeDuration(Math.min(4, Math.max(1, nextH)));
                 }}
-                className="font-mono-num font-semibold text-teal-950 border border-slate-300 rounded-lg px-2 py-1 bg-white focus:outline-none focus:border-teal-700"
+                className="font-mono-num font-semibold text-slate-900 border border-slate-200 rounded-lg px-2 py-1 bg-slate-50/70 focus:bg-white focus:outline-none"
               >
                 <option value={1}>ساعة واحدة</option>
                 <option value={2}>ساعتان</option>
@@ -1364,8 +1360,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </select>
               {detectedSessionHours > 0 ? (
                 sessionHours === detectedSessionHours ? (
-                  <span className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-0.5 font-semibold whitespace-nowrap">
-                    المدة الرسمية من استعمال الزمن ({formatHoursLabel(detectedSessionHours)} س)
+                  <span className="text-[11px] text-emerald-700 font-medium whitespace-nowrap">
+                    مطابقة للجدول
                   </span>
                 ) : (
                   <button
@@ -1374,48 +1370,52 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       setSessionHours(detectedSessionHours);
                       setFreeDuration(Math.min(4, Math.max(1, detectedSessionHours)));
                     }}
-                    className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded px-2 py-0.5 font-semibold whitespace-nowrap"
+                    className="text-[11px] text-amber-800 hover:underline font-semibold whitespace-nowrap"
                   >
-                    استرجاع المدة الرسمية ({formatHoursLabel(detectedSessionHours)} س)
+                    استرجاع ({formatHoursLabel(detectedSessionHours)} س)
                   </button>
                 )
               ) : (
-                <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                  (افتراضي حسب استعمال زمن القسم: {formatHoursLabel(fallbackSessionHours)} س)
+                <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                  افتراضي ({formatHoursLabel(fallbackSessionHours)} س)
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowFreeForm((v) => !v)}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                showFreeForm
+                  ? 'bg-teal-900 text-white border-teal-900'
+                  : 'text-teal-900 border-teal-800/25 bg-teal-50/70 hover:bg-teal-100/80'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              حصة مستقلة
+            </button>
+            {onOpenWeeklyReport && (
+              <button
+                type="button"
+                onClick={onOpenWeeklyReport}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-950 border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <CalendarRange className="w-3.5 h-3.5 text-slate-500" />
+                التقرير الأسبوعي
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setLatexLang(langMode);
                 setShowLatexModal(true);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-900 hover:text-indigo-950 border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-950 border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
-              <FileCode2 className="w-4 h-4 text-indigo-700" />
-              تصدير درس الحصة (LaTeX / AMS)
-            </button>
-            {onOpenWeeklyReport && (
-              <button
-                type="button"
-                onClick={onOpenWeeklyReport}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
-              >
-                <CalendarRange className="w-4 h-4 text-teal-800" />
-                التقرير الأسبوعي (PDF / نص)
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowFreeForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 hover:text-teal-950 border border-teal-200 bg-teal-50/50 hover:bg-teal-50 px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              تسجيل حصة مستقلة (دعم / تمارين / وطني / غياب)
+              <FileCode2 className="w-3.5 h-3.5 text-slate-500" />
+              تصدير LaTeX
             </button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { levelPeriodLabel, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
-import { formatDateFR, formatHoursLabel, formatSessionDurationAR } from '../utils/schedule';
+import { formatDateFR, formatSessionDurationAR } from '../utils/schedule';
 import type { WeeklyReportSummary } from '../utils/weeklyReport';
 import { MathText } from './MathText';
 import { resolveInstitutionLogo } from './PrintDocument';

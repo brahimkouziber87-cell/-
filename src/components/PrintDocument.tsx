@@ -1999,34 +1999,38 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         <tbody>
                           {slice.weeks.map((wk, localIdx) => {
                             const wi = slice.startIdx + localIdx;
+                            const lessons = wk.filter(([k]) => k.startsWith('L') || k === 'RV');
+                            const evals = wk.filter(([k]) => !k.startsWith('L') && k !== 'RV');
+                            const hasDS = evals.some(([k]) => k.startsWith('DS') && !k.endsWith('c'));
                             return (
-                              <tr key={wi}>
-                                <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">{wi + 1}</td>
+                              <tr key={wi} className={hasDS ? 'bg-amber-50/40 print-exact' : ''}>
+                                <td className="border border-slate-400 p-1 text-center font-bold font-mono-num whitespace-nowrap">
+                                  {wi + 1}
+                                </td>
                                 <td className="border border-slate-400 p-1">
-                                  {wk
-                                    .filter(([k]) => k.startsWith('L') || k === 'RV')
-                                    .map(([k]) =>
-                                      k === 'RV'
-                                        ? langMode === 'biof'
+                                  {lessons
+                                    .map(([k]) => {
+                                      if (k === 'RV') {
+                                        return langMode === 'biof'
                                           ? 'Révision et soutien'
-                                          : 'مراجعة ودعم'
-                                        : langMode === 'biof'
-                                          ? curCurriculum.chapterMap[k]?.fr
-                                          : curCurriculum.chapterMap[k]?.ar
-                                    )
-                                    .join(' + ')}
+                                          : 'مراجعة ودعم';
+                                      }
+                                      const ch = curCurriculum.chapterMap[k];
+                                      if (!ch) return '';
+                                      return langMode === 'biof'
+                                        ? `Ch.${ch.n}: ${ch.fr}`
+                                        : `د${ch.n}: ${ch.ar}`;
+                                    })
+                                    .filter(Boolean)
+                                    .join(' + ') || '—'}
                                 </td>
                                 <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
-                                  {wk
-                                    .filter(([k]) => k.startsWith('L') || k === 'RV')
-                                    .map(([, h]) => h)
-                                    .join('+')}
+                                  {lessons.map(([, h]) => h).join('+') || '—'}
                                 </td>
-                                <td className="border border-slate-400 p-1">
-                                  {wk
-                                    .filter(([k]) => !k.startsWith('L') && k !== 'RV')
+                                <td className={`border border-slate-400 p-1 ${hasDS ? 'font-semibold text-amber-950' : ''}`}>
+                                  {evals
                                     .map(([k]) => getEventName(curLv, k, langMode === 'biof' ? 'fr' : 'ar'))
-                                    .join(' · ')}
+                                    .join(' · ') || '—'}
                                 </td>
                                 {curCfg.classes.map((k) => (
                                   <td key={k.id} className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
@@ -2036,6 +2040,49 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               </tr>
                             );
                           })}
+                          {(() => {
+                            const sliceLessonH = slice.weeks.reduce(
+                              (acc, wk) =>
+                                acc +
+                                wk
+                                  .filter(([k]) => k.startsWith('L') || k === 'RV')
+                                  .reduce((a, [, h]) => a + (Number(h) || 0), 0),
+                              0
+                            );
+                            const sliceEvalH = slice.weeks.reduce(
+                              (acc, wk) =>
+                                acc +
+                                wk
+                                  .filter(([k]) => !k.startsWith('L') && k !== 'RV')
+                                  .reduce((a, [, h]) => a + (Number(h) || 0), 0),
+                              0
+                            );
+                            return (
+                              <tr className="print-total-row bg-teal-50/75 font-bold text-teal-950 print-exact">
+                                <td className="border border-slate-400 p-1 text-center whitespace-nowrap">
+                                  {isBiof ? 'Tot.' : 'مج'}
+                                </td>
+                                <td className="border border-slate-400 p-1">
+                                  {isBiof
+                                    ? `${slice.weeks.length} semaines (${slice.semLabelFR})`
+                                    : `المجموع (${slice.weeks.length} أسبوعاً — ${slice.semLabelAR})`}
+                                </td>
+                                <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                  {sliceLessonH + sliceEvalH}
+                                </td>
+                                <td className="border border-slate-400 p-1 tabular-nums">
+                                  {isBiof
+                                    ? `Cours: ${sliceLessonH} h · Éval.: ${sliceEvalH} h`
+                                    : `دروس: ${sliceLessonH} س · تقويم: ${sliceEvalH} س`}
+                                </td>
+                                {curCfg.classes.map((k) => (
+                                  <td key={k.id} className="border border-slate-400 p-1 text-center text-slate-500">
+                                    —
+                                  </td>
+                                ))}
+                              </tr>
+                            );
+                          })()}
                         </tbody>
                       </table>
 

@@ -42,15 +42,26 @@ import {
   getSharedEvalMeta,
   isItemCompleted,
 } from '../utils/schedule';
-import { LessonPrepPrintDocument } from './LessonPrepPrintDocument';
+import {
+  LessonPrepPrintDocument,
+  type LessonPrepPrintPayload,
+} from './LessonPrepPrintDocument';
+import {
+  DEFAULT_PRINT_OPTIONS,
+  type PrintOptions,
+  type PrintOrientation,
+  type PrintPageFrame,
+  type PrintTableStyle,
+} from './PrintDocument';
 import { triggerDownload } from '../utils/download';
 import { computeClassRemediationImpact } from '../utils/remediationImpact';
 
 interface InspectionViewProps {
   state: SemesterState;
   curriculum: BuiltCurriculum;
+  printOptions?: PrintOptions;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
-  onPrintLessonSheet: (sheet: LessonPrepSheetData) => void;
+  onPrintLessonSheet: (payload: LessonPrepPrintPayload) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -59,6 +70,7 @@ type InspectionSubTab = 'audit' | 'lesson_sheet';
 export const InspectionView: React.FC<InspectionViewProps> = ({
   state,
   curriculum,
+  printOptions = DEFAULT_PRINT_OPTIONS,
   onUpdateState,
   onPrintLessonSheet,
   onToast,
@@ -70,6 +82,15 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
   const [sectionScope, setSectionScope] = useState<string>('ALL');
   const [sheetLang, setSheetLang] = useState<LangMode>('bilingual');
   const [sheetMode, setSheetMode] = useState<'edit' | 'preview'>('preview');
+  const [sheetOrientation, setSheetOrientation] = useState<PrintOrientation>('landscape');
+  const [sheetTableStyle, setSheetTableStyle] = useState<PrintTableStyle>(
+    () => printOptions.tableStyle || 'editorial'
+  );
+  const [sheetPageFrame, setSheetPageFrame] = useState<PrintPageFrame>(
+    () => printOptions.pageFrame ?? 'double'
+  );
+  const [showOfficialHeader, setShowOfficialHeader] = useState<boolean>(true);
+  const [previewZoom, setPreviewZoom] = useState<75 | 90 | 100>(90);
 
   const resolvedChapter = useMemo(
     () =>
@@ -124,9 +145,20 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
   };
 
   const handleDownloadTex = () => {
-    const tex = buildLessonPrepTex(activeSheet, state, curriculum);
-    triggerDownload(`fiche_pedagogique_${curriculum.level.trackCode}_${activeSheet.chapterId}.tex`, tex);
-    onToast?.('تم تحميل ملف LaTeX لبطاقة إعداد الدرس');
+    const tex = buildLessonPrepTex(activeSheet, state, curriculum, {
+      orientation: sheetOrientation,
+      pageFrame: sheetPageFrame,
+    });
+    const orientSuffix = sheetOrientation === 'landscape' ? 'paysage' : 'portrait';
+    triggerDownload(
+      `fiche_pedagogique_${curriculum.level.trackCode}_${activeSheet.chapterId}_${orientSuffix}.tex`,
+      tex
+    );
+    onToast?.(
+      sheetOrientation === 'landscape'
+        ? 'تم تحميل ملف LaTeX للجذاذة التربوية بالوضع الأفقي (A4 Landscape)'
+        : 'تم تحميل ملف LaTeX للجذاذة التربوية بالوضع العمودي'
+    );
   };
 
   const handleDownloadAllTex = () => {
@@ -343,16 +375,26 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => onPrintLessonSheet(activeSheet)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-900 text-white text-xs font-semibold rounded-lg hover:bg-teal-950 transition-colors"
+                  onClick={() =>
+                    onPrintLessonSheet({
+                      sheet: activeSheet,
+                      orientation: sheetOrientation,
+                      tableStyle: sheetTableStyle,
+                      pageFrame: sheetPageFrame,
+                      showOfficialHeader,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-900 text-white text-xs font-semibold rounded-lg hover:bg-teal-950 transition-colors whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  طباعة / تصدير PDF
+                  {sheetOrientation === 'landscape'
+                    ? 'طباعة أفقي A4 / PDF'
+                    : 'طباعة عمودي A4 / PDF'}
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadTex}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white text-slate-800 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-300 bg-white text-slate-800 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   تصدير LaTeX (.tex)
@@ -454,6 +496,105 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                 </button>
               </div>
             </div>
+            {/* Print Orientation, Table Style & Preview Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-slate-600 whitespace-nowrap">اتجاه الورقة:</span>
+                  <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheetOrientation('landscape');
+                        setPreviewZoom(90);
+                      }}
+                      className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                        sheetOrientation === 'landscape'
+                          ? 'bg-white text-teal-950 font-bold shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      أفقي A4 (6 أعمدة)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheetOrientation('portrait');
+                        setPreviewZoom(100);
+                      }}
+                      className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                        sheetOrientation === 'portrait'
+                          ? 'bg-white text-teal-950 font-bold shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      عمودي A4
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label className="font-semibold text-slate-600 whitespace-nowrap">
+                    تنسيق الجداول:
+                  </label>
+                  <select
+                    value={sheetTableStyle}
+                    onChange={(e) => setSheetTableStyle(e.target.value as PrintTableStyle)}
+                    className="border border-slate-300 rounded-lg px-2 py-1 bg-white text-xs font-medium"
+                  >
+                    <option value="editorial">تحريري رسمي (تظليل متناوب)</option>
+                    <option value="classic_grid">شبكة إدارية كاملة</option>
+                    <option value="booktabs">أكاديمي Booktabs</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label className="font-semibold text-slate-600 whitespace-nowrap">
+                    إطار الصفحة:
+                  </label>
+                  <select
+                    value={sheetPageFrame}
+                    onChange={(e) => setSheetPageFrame(e.target.value as PrintPageFrame)}
+                    className="border border-slate-300 rounded-lg px-2 py-1 bg-white text-xs font-medium"
+                  >
+                    <option value="double">مزدوج رسمي</option>
+                    <option value="moroccan">مغربي مزخرف بالزوايا</option>
+                    <option value="academic">أكاديمي ثلاثي</option>
+                    <option value="single">إطار بسيط</option>
+                    <option value="none">بدون إطار</option>
+                  </select>
+                </div>
+
+                <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 select-none">
+                  <input
+                    type="checkbox"
+                    checked={showOfficialHeader}
+                    onChange={(e) => setShowOfficialHeader(e.target.checked)}
+                    className="accent-teal-900 rounded"
+                  />
+                  <span>إظهار الترويسة الرسمية</span>
+                </label>
+              </div>
+
+              {sheetMode === 'preview' && (
+                <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg">
+                  {([75, 90, 100] as const).map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={() => setPreviewZoom(z)}
+                      className={`px-2 py-0.5 rounded-md font-mono-num transition-colors ${
+                        previewZoom === z
+                          ? 'bg-white text-teal-950 font-bold shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {z}%
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Preview OR Interactive Editor */}
@@ -462,6 +603,12 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
               sheet={activeSheet}
               state={state}
               curriculum={curriculum}
+              orientation={sheetOrientation}
+              tableStyle={sheetTableStyle}
+              pageFrame={sheetPageFrame}
+              showOfficialHeader={showOfficialHeader}
+              printOptions={printOptions}
+              previewZoom={previewZoom}
               isPreview
             />
           ) : (

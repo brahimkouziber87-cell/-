@@ -37,7 +37,7 @@ const DIDACTICS_2BSE_S1: Record<string, LessonDidactics> = {
       'النهايات الاعتيادية والعمليات على النهايات والأشكال غير المحددة (السنة الأولى باكالوريا)',
       'الدوال المرجعية وتمثيلاتها المبيانية، والرتابة وجدول التغيرات',
       'حل المعادلات والمتراجحات من الدرجة الثانية وإشارة حدودية',
-      'عموميات حول الدوال ومركب دالتين، والرتابة على مجال',
+      'مفهوم الدالة التقابلية ومركب دالتين',
     ],
     orientations: [
       'يُقارَب مفهوم الاتصال مبيانيا ثم يُعرَّف بالنهاية؛ لا يُطلب أي تعريف بصيغة $\\varepsilon$ و $\\alpha$',
@@ -187,7 +187,7 @@ const DIDACTICS_2BSE_S1: Record<string, LessonDidactics> = {
       'تُعرَّف الدالة $\\ln$ كالدالة الأصلية للدالة $x\\mapsto \\dfrac{1}{x}$ على $]0,+\\infty[$ التي تنعدم في $1$',
       'تُستنتج الخاصيات الجبرية ($\\ln(ab)=\\ln a+\\ln b$ ...) والنهايات الأساسية وتُوظف في الحساب',
       'النهايات المرجعية: $\\dfrac{\\ln x}{x}$ و $x\\ln x$ و $\\dfrac{\\ln(1+x)}{x}$ تُستعمل لرفع الأشكال غير المحددة',
-      'الدالة $\\ln|u|$ ومشتقتها $\\dfrac{u^{\\prime}}{u}$ على مجال لا تنعدم فيه $u$، والدالة اللوغاريتمية للأساس $a$ ($\\log_{10}$ في العلوم)',
+      'الدالة $\\ln(u)$ ومشتقتها $\\dfrac{u^{\\prime}}{u}$، والدالة اللوغاريتمية للأساس $a$ ($\\log_{10}$ في العلوم)',
       'الدراسة الكاملة لدوال لوغاريتمية وحل معادلات ومتراجحات لوغاريتمية مع الحرص على مجموعة التعريف',
     ],
     extensions: [
@@ -209,29 +209,29 @@ const DIDACTICS_2BSE_S1: Record<string, LessonDidactics> = {
   '2BSE_S1|L7': {
     prerequisites: [
       'الحساب المتجهي والجداء السلمي والهندسة التحليلية في المستوى',
-      'الحساب المثلثي ($\\cos$ و $\\sin$، الدائرة المثلثية والصيغ الأساسية)',
-      'حساب المسافات في معلم متعامد ممنظم',
+      'الحساب المثلثي ($\\cos$ و $\\sin$، الدائرة المثلثية، الزوايا الموجهة)',
+      'العمليات الجبرية في $\\mathbb{R}$',
     ],
     orientations: [
-      'يُقدم $\\mathbb{C}$ كمجموعة تمدد $\\mathbb{R}$ ويُقبل وجودها؛ يُركَّز على الحساب الجبري والتمثيل الهندسي للأعداد العقدية',
-      'الشكل الجبري $z=a+ib$، اللّحق (نقطة، متجهة، منتصف قطعة)، المرافق والمعيار ($AB=|z_B-z_A|$)',
-      'عمدة عدد عقدي غير منعدم، الشكل المثلثي، عمدة جداء وخارج وقوة وصيغة موافر',
-      'يمهد هذا الجزء الأول لاستكمال الدرس في بداية الأسدس الثاني (الشكل الأسي، المعادلات والتحويلات)',
+      'يُقدم $\\mathbb{C}$ كمجموعة تمدد $\\mathbb{R}$ ويُقبل وجودها؛ يُركَّز في الجزء الأول (10 س) على الشكل الجبري والتمثيل الهندسي',
+      'المرافق والمعيار وخاصياتهما وتوظيفهما في تحديد طبيعة عدد عقدي والمسافة بين نقطتين ومجموعات النقط',
+      'عمدة عدد عقدي غير منعدم والشكل المثلثي والانتقال بين الشكلين الجبري والمثلثي',
+      'التأويل الهندسي لعمدة خارج عددين عقديين: قياس زاوية متجهتين، الاستقامية، التعامد، طبيعة مثلث، وتداور أربع نقط',
     ],
     extensions: [
-      'الأعداد العقدية — الجزء الثاني (بداية الأسدس الثاني): الشكل الأسي، الإخطاط، المعادلات والتحويلات الهندسية',
-      'الهندسة في المستوى (مجموعات النقط مثل الدائرة والواسط باستعمال المعيار واللّحق)',
-      'الفيزياء: التمثيل العقدي للمقادير الجيبية',
+      'الأعداد العقدية — الجزء الثاني (الأسدس الثاني): الشكل الأسي، المعادلات من الدرجة الثانية، والتحويلات الهندسية',
+      'الهندسة في المستوى وتحديد مجموعات النقط وطبيعة المثلثات',
+      'الامتحان الوطني: تمرين قار حول الأعداد العقدية',
     ],
     difficulties: [
-      'الخلط بين الجزء الحقيقي والجزء التخيلي (اعتبار $i$ ضمن الجزء التخيلي)',
-      'الخلط بين المعيار والعمدة أو بين عمدة $z$ وعمدة مرافقه $\\overline{z}$',
-      'أخطاء في تحديد العمدة حسب الربع (إشارة $\\cos\\theta$ و $\\sin\\theta$)',
+      'الخلط بين المعيار والعمدة والشكل الجبري، أو بين عمدة $z$ وعمدة مرافقه $\\bar{z}$ ومقابله $-z$',
+      'أخطاء في تحديد العمدة حسب الربع (إشارة $\\cos$ و $\\sin$)',
+      'صعوبة الانتقال من العلاقة العقدية إلى التأويل الهندسي (استقامية، تعامد، دائرة وواسط قطعة)',
     ],
     remediation: [
       'تمثيل منهجي لكل عدد عقدي بنقطة في المستوى قبل حساب معياره وعمدته',
-      'الانتقال المتدرج من الشكل الجبري إلى الشكل المثلثي عبر التعميل بالمعيار',
-      'استعمال الدائرة المثلثية وتوظيف GeoGebra لربط المرافق والمقابل بالتماثلات',
+      'جدول تلخيصي للزوايا الاعتيادية وأرباع الدائرة المثلثية',
+      'أنشطة GeoGebra لربط العمليات العقدية بالتمثيل الهندسي ومجموعات النقط',
     ],
   },
 };
@@ -378,53 +378,21 @@ export function getLessonDidacticsFR(
       'Visualiser les premiers termes en escalier ou en escargot à l’aide de $\\mathcal{C}_f$ et de la droite $y=x$'
     );
   } else if (/(complexe)/.test(titleL)) {
-    const isPart1 = /partie\s*i\b|الجزء الأول/i.test(chapter.fr + ' ' + chapter.ar);
-    const isPart2 = /partie\s*ii\b|الجزء الثاني/i.test(chapter.fr + ' ' + chapter.ar);
     prerequisites.push(
-      isPart2
-        ? 'Nombres complexes — Partie I (forme algébrique, affixe, conjugué, module, argument, forme trigonométrique, formule de Moivre) et équations du 2nd degré dans $\\mathbb{R}$'
-        : 'Calcul trigonométrique, produit scalaire, calcul vectoriel et géométrie analytique du plan'
+      'Calcul trigonométrique, produit scalaire, vecteurs et équations du second degré dans $\\mathbb{R}$'
     );
-    if (isPart1) {
-      orientations.push(
-        'Construire les représentations algébrique et géométrique dans le plan complexe (affixe d’un point/vecteur, distance $AB=|z_B-z_A|$, alignement)',
-        'Maîtriser conjugué, module, argument, forme trigonométrique et formule de Moivre en préparation de la Partie II (notation exponentielle et transformations)'
-      );
-      difficulties.push(
-        'Confusion entre partie imaginaire et terme en $i$, ou entre argument de $z$ et de $\\overline{z}$',
-        'Détermination erronée de l’argument selon le quadrant (signe de $\\cos\\theta$ et $\\sin\\theta$)'
-      );
-      remediation.push(
-        'Placer systématiquement le point image dans le plan complexe avant tout calcul de module et d’argument',
-        'S’appuyer sur le cercle trigonométrique et GeoGebra pour relier conjugué et opposé aux symétries'
-      );
-    } else if (isPart2) {
-      orientations.push(
-        'Maîtriser la notation exponentielle $re^{i\\theta}$, les formules d’Euler (linéarisation trigonométrique) et la résolution dans $\\mathbb{C}$ des équations du 2nd degré à coefficients réels',
-        'Traduire translation, homothétie et rotation en écriture complexe et exploiter $\\frac{z_C-z_A}{z_B-z_A}$ (alignement, orthogonalité, nature d’un triangle, cocyclicité)'
-      );
-      difficulties.push(
-        'Écriture abusive du radical $\\sqrt{\\Delta}$ pour $\\Delta<0$ au lieu d’utiliser $\\pm i\\sqrt{-\\Delta}$',
-        'Inversion de l’ordre des affixes dans $\\frac{z_C-z_A}{z_B-z_A}$ associé à l’angle $(\\overrightarrow{AB},\\overrightarrow{AC})$'
-      );
-      remediation.push(
-        'Dresser un tableau récapitulatif des formes algébrique, trigonométrique et exponentielle ainsi que des écritures complexes des transformations',
-        'Exploiter GeoGebra pour visualiser l’image d’une figure par rotation ou homothétie'
-      );
-    } else {
-      orientations.push(
-        'Maîtriser le passage entre forme algébrique, trigonométrique et exponentielle $re^{i\\theta}$ (formules de Moivre et d’Euler)',
-        'Traduire les configurations géométriques (distances, angles orientés, alignement, orthogonalité, transformations) en écritures complexes'
-      );
-      difficulties.push(
-        'Détermination erronée de l’argument selon le quadrant ou écriture abusive du radical $\\sqrt{\\Delta}$ pour un complexe non réel positif',
-        'Inversion de l’ordre des affixes dans le quotient $\\frac{z_C-z_A}{z_B-z_A}$ associé à l’angle $(\\overrightarrow{AB},\\overrightarrow{AC})$'
-      );
-      remediation.push(
-        'Représenter systématiquement le point image dans le plan complexe avant tout calcul de module et d’argument',
-        'Dresser un tableau de correspondance entre relations complexes et propriétés géométriques'
-      );
-    }
+    orientations.push(
+      'Maîtriser le passage entre forme algébrique, trigonométrique et exponentielle $re^{i\\theta}$ (formules de Moivre et d’Euler)',
+      'Traduire les configurations géométriques (distances, angles orientés, alignement, orthogonalité, transformations) en écritures complexes'
+    );
+    difficulties.push(
+      'Détermination erronée de l’argument selon le quadrant ou écriture abusive du radical $\\sqrt{\\Delta}$ pour un complexe non réel positif',
+      'Inversion de l’ordre des affixes dans le quotient $\\frac{z_C-z_A}{z_B-z_A}$ associé à l’angle $(\\overrightarrow{AB},\\overrightarrow{AC})$'
+    );
+    remediation.push(
+      'Représenter systématiquement le point image dans le plan complexe avant tout calcul de module et d’argument',
+      'Dresser un tableau de correspondance entre relations complexes et propriétés géométriques'
+    );
   } else if (/(arithmét|structure|algébrique|ensemble|logique)/.test(titleL)) {
     prerequisites.push(
       'Propriétés des entiers, divisibilité, connecteurs logiques et modes de raisonnement mathématique'

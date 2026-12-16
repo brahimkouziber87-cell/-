@@ -367,36 +367,36 @@ export const BookView: React.FC<BookViewProps> = ({
     <div className="space-y-5">
       {/* Search, Filter & Curriculum Customization Toolbar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="بحث في فقرات الدروس، المصطلحات أو الملاحظات..."
-              className="w-full pr-9 pl-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+              className="w-full pr-9 pl-3 py-1.5 text-xs border border-slate-200 bg-slate-50/70 focus:bg-white rounded-lg focus:outline-none"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs">
+            <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-xs">
               {(
                 [
                   ['all', 'الكل'],
                   ['done', 'المنجز'],
                   ['pending', 'المتبقي'],
                   ['in_progress', 'قيد الإنجاز'],
-                  ['tice', 'TICE / أنشطة'],
+                  ['tice', 'TICE'],
                 ] as Array<[FilterMode, string]>
               ).map(([k, label]) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setFilter(k)}
-                  className={`px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors ${
+                  className={`px-2.5 py-1 rounded-md whitespace-nowrap transition-colors ${
                     filter === k
-                      ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                      ? 'bg-white text-teal-950 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -405,18 +405,18 @@ export const BookView: React.FC<BookViewProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1 text-xs">
               <button
                 type="button"
                 onClick={() => expandAll(true)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="px-2.5 py-1 border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 whitespace-nowrap transition-colors"
               >
                 فتح الكل
               </button>
               <button
                 type="button"
                 onClick={() => expandAll(false)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="px-2.5 py-1 border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 whitespace-nowrap transition-colors"
               >
                 طيّ الكل
               </button>
@@ -433,21 +433,21 @@ export const BookView: React.FC<BookViewProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold border transition-colors ${
                 editMode
                   ? 'bg-teal-900 text-white border-teal-900'
-                  : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-teal-950'
               }`}
             >
               <Edit3 className="w-3.5 h-3.5" />
-              {editMode ? 'إنهاء تعديل المحاور والفقرات' : 'تعديل المحاور والفقرات'}
+              {editMode ? 'إنهاء تعديل المحاور' : 'تعديل المحاور والفقرات'}
             </button>
 
             {editMode && (
               <button
                 type="button"
                 onClick={() => setShowNewChapter((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-700 text-white hover:bg-emerald-800 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-teal-900 text-white hover:bg-teal-950 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                إضافة درس / محور جديد
+                إضافة درس جديد
               </button>
             )}
 
@@ -455,11 +455,11 @@ export const BookView: React.FC<BookViewProps> = ({
               <button
                 type="button"
                 onClick={handleSyncHoursToOfficial}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-300 text-teal-950 bg-teal-50 hover:bg-teal-100 font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-800/25 text-teal-950 bg-teal-50/70 hover:bg-teal-100/80 font-semibold transition-colors"
                 title="تصحيح السجلات ذات المدة اليدوية المخالفة لتتطابق تلقائياً مع جدول الحصص الرسمي لكل قسم"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-teal-800" />
-                تصحيح ومطابقة مدد الحصص للجدول الرسمي ({mismatchedHourKeys.length})
+                مطابقة مدد الحصص ({mismatchedHourKeys.length})
               </button>
             )}
 
@@ -467,7 +467,7 @@ export const BookView: React.FC<BookViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetOfficial}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300/80 text-amber-900 bg-amber-50/70 hover:bg-amber-100/80 font-semibold transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 استعادة البرنامج الرسمي
@@ -476,7 +476,7 @@ export const BookView: React.FC<BookViewProps> = ({
           </div>
 
           {isCustomized && (
-            <span className="text-slate-500">
+            <span className="text-slate-500 tabular-nums">
               نسخة مخصّصة · {curriculum.chapters.length} دروس · {curriculum.items.length} فقرة
             </span>
           )}

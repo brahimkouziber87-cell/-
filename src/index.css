@@ -11,8 +11,9 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #f7f9fa;
+    background-color: #f4f6f8;
     color: #0f172a;
+    -webkit-font-smoothing: antialiased;
   }
 
   .font-editorial {
@@ -97,6 +98,48 @@
   outline: 2px solid #0f766e;
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* تماسك البطاقات والمدخلات عبر كل تبويبات الواجهة (مع استثناء معاينة A4) */
+#app-shell {
+  background-color: #f4f6f8;
+}
+
+#app-shell main > div .bg-white.border.border-slate-200.rounded-xl {
+  border-color: rgba(15, 23, 42, 0.085);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+
+#app-shell main :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+#app-shell main :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea):focus {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+
+.app-thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+.app-thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.app-thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 999px;
+}
+
+.app-thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
 }
 
 /* ==========================================================================
@@ -244,7 +287,12 @@
   background-color: var(--sb-bg);
   border-color: var(--sb-border);
   color: var(--sb-text);
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  transition:
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
 }
 
 .app-sidebar-shell .sb-divider {
@@ -298,6 +346,7 @@
 }
 
 .app-sidebar-shell .sb-nav-item {
+  position: relative;
   color: var(--sb-text);
 }
 
@@ -306,8 +355,31 @@
   color: var(--sb-hover-text);
 }
 
+.app-sidebar-shell .sb-nav-item .sb-icon-box {
+  background-color: rgba(15, 23, 42, 0.045);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+#app-shell[data-sidebar-theme="emerald_dark"] .app-sidebar-shell .sb-nav-item .sb-icon-box,
+#app-shell[data-sidebar-theme="slate_dark"] .app-sidebar-shell .sb-nav-item .sb-icon-box,
+#app-shell[data-sidebar-theme="indigo_dusk"] .app-sidebar-shell .sb-nav-item .sb-icon-box {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.app-sidebar-shell .sb-nav-item:hover .sb-icon-box {
+  transform: scale(1.05);
+}
+
 .app-sidebar-shell .sb-nav-item .sb-nav-icon {
   color: var(--sb-icon-idle);
+  transition: color 160ms ease, transform 160ms ease;
 }
 
 .app-sidebar-shell .sb-nav-item[data-active="true"] {
@@ -316,8 +388,79 @@
   font-weight: 600;
 }
 
+.app-sidebar-shell .sb-nav-item[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 9999px;
+  background-color: var(--sb-icon-active);
+}
+
+.app-sidebar-shell .sb-nav-item[data-active="true"] .sb-icon-box {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+#app-shell[data-sidebar-theme="emerald_dark"] .app-sidebar-shell .sb-nav-item[data-active="true"] .sb-icon-box {
+  background-color: rgba(4, 47, 46, 0.14);
+  border-color: rgba(4, 47, 46, 0.22);
+  box-shadow: none;
+}
+
 .app-sidebar-shell .sb-nav-item[data-active="true"] .sb-nav-icon {
   color: var(--sb-icon-active);
+}
+
+/* Domain semantic icon accents when idle on light sidebar themes */
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="teal"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="teal"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="teal"] .sb-nav-icon {
+  color: #0f766e;
+}
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="sky"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="sky"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="sky"] .sb-nav-icon {
+  color: #0369a1;
+}
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="emerald"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="emerald"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="emerald"] .sb-nav-icon {
+  color: #047857;
+}
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="indigo"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="indigo"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="indigo"] .sb-nav-icon {
+  color: #4338ca;
+}
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="amber"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="amber"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="amber"] .sb-nav-icon {
+  color: #b45309;
+}
+#app-shell[data-sidebar-theme="teal_light"] .sb-icon-box[data-tone="slate"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-icon-box[data-tone="slate"] .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-icon-box[data-tone="slate"] .sb-nav-icon {
+  color: #475569;
+}
+
+#app-shell[data-sidebar-theme="teal_light"] .sb-nav-item[data-active="true"] .sb-icon-box .sb-nav-icon,
+#app-shell[data-sidebar-theme="royal_navy"] .sb-nav-item[data-active="true"] .sb-icon-box .sb-nav-icon,
+#app-shell[data-sidebar-theme="warm_sand"] .sb-nav-item[data-active="true"] .sb-icon-box .sb-nav-icon {
+  color: var(--sb-icon-active);
+}
+
+.app-sidebar-shell .sb-ctrl-btn {
+  color: var(--sb-muted);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.app-sidebar-shell .sb-ctrl-btn:hover {
+  background-color: var(--sb-hover-bg);
+  color: var(--sb-brand-title);
 }
 
 .app-sidebar-shell .sb-size-btn {
@@ -1572,6 +1715,18 @@ table.print-layout-frame > tfoot > tr > td {
     display: table-footer-group;
   }
 
+  /* فاصل صفحة صريح (مثلاً لفصل الأسدس الثاني في التوزيع الدوري) */
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  /* إبقاء عنوان الجدول ملتصقاً ببداية جدوله عند الانتقال لصفحة جديدة */
+  .print-table-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
   /* تجنب كسر صفوف جداول البيانات فقط، دون كسر إطار الطباعة الخارجي print-layout-frame */
   table:not(.print-layout-frame) tr,
   .avoid-break {
@@ -1636,3 +1791,186 @@ table.print-layout-frame > tfoot > tr > td {
 :is(.a4-preview-sheet, #print-area).print-margins-tall:is(.print-size-lg, .print-size-xl) .print-sheet-dense table:not(.print-layout-frame) td {
   line-height: 1.2 !important;
 }
+
+/* ==========================================================================
+   الجذاذة التربوية (الوضع الأفقي والعمودي): جداول منظمة ومريحة للطباعة
+   ========================================================================== */
+:is(.a4-preview-sheet, #print-area) .lesson-prep-doc table:not(.print-layout-frame) th,
+:is(.a4-preview-sheet, #print-area) .lesson-prep-doc table:not(.print-layout-frame) td {
+  padding: 4px 6px;
+  line-height: 1.44;
+}
+
+:is(.a4-preview-sheet, #print-area) .lesson-prep-landscape table:not(.print-layout-frame) th,
+:is(.a4-preview-sheet, #print-area) .lesson-prep-landscape table:not(.print-layout-frame) td {
+  padding: 3.5px 5.5px;
+  line-height: 1.38;
+  font-size: calc(var(--print-cell-size) * 0.94) !important;
+}
+
+:is(.a4-preview-sheet, #print-area) .lesson-prep-meta-table th.lesson-prep-label-cell {
+  font-weight: 700;
+  color: var(--print-primary-dark);
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver .lesson-prep-meta-table th.lesson-prep-label-cell {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area) .lesson-prep-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.15rem;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--print-primary-dark);
+  background-color: var(--print-soft);
+  border: 0.6pt solid var(--print-border-soft);
+  border-radius: 3px;
+  margin-top: 1px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver .lesson-prep-step-num {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #0f172a !important;
+}
+
+/* إطار الجذاذة التربوية عند الطباعة: إطار متكرر ومكتمل على كل صفحة A4 (أفقية أو عمودية) */
+.lesson-prep-print-frame {
+  display: none;
+}
+
+@media print {
+  .lesson-prep-print-flow {
+    position: relative;
+    z-index: 1;
+  }
+
+  #print-area .lesson-prep-print-frame {
+    display: block;
+    position: fixed;
+    top: 5.2mm;
+    bottom: 5.2mm;
+    left: 0.8mm;
+    right: 0.8mm;
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #print-area.print-frame-none .lesson-prep-print-frame {
+    display: none !important;
+  }
+
+  #print-area.print-frame-single .lesson-prep-print-frame {
+    border: 1.1pt solid var(--print-primary);
+    border-radius: 1mm;
+  }
+
+  #print-area.print-frame-double .lesson-prep-print-frame {
+    border: 1.4pt solid var(--print-primary);
+    border-radius: 1.2mm;
+    box-shadow:
+      inset 0 0 0 1.35mm #ffffff,
+      inset 0 0 0 calc(1.35mm + 0.65pt) var(--print-accent);
+  }
+
+  #print-area.print-frame-academic .lesson-prep-print-frame {
+    border: 1.6pt solid var(--print-primary);
+    border-radius: 1mm;
+    box-shadow:
+      inset 0 0 0 1.05mm #ffffff,
+      inset 0 0 0 calc(1.05mm + 0.5pt) var(--print-accent),
+      inset 0 0 0 1.95mm #ffffff,
+      inset 0 0 0 calc(1.95mm + 0.45pt) var(--print-primary);
+  }
+
+  #print-area.print-frame-moroccan .lesson-prep-print-frame {
+    border: 1.45pt solid var(--print-primary);
+    border-radius: 1.2mm;
+    box-shadow:
+      inset 0 0 0 1.35mm #ffffff,
+      inset 0 0 0 calc(1.35mm + 0.65pt) var(--print-accent);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23d97706'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23d97706'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23d97706'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%23134e4a' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23d97706' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23d97706'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 6mm 6mm;
+    background-position:
+      top 2.4mm left 2.4mm,
+      top 2.4mm right 2.4mm,
+      bottom 2.4mm left 2.4mm,
+      bottom 2.4mm right 2.4mm;
+  }
+
+  #print-area.print-palette-men-official.print-frame-moroccan .lesson-prep-print-frame {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%23006233' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23c1272d' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%23006233' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23c1272d' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%23006233' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23c1272d' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%23006233' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23c1272d' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23c89d3c'/%3E%3C/svg%3E");
+  }
+
+  #print-area.print-palette-men-aref-blue.print-frame-moroccan .lesson-prep-print-frame {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%230f3d5e' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%230f3d5e' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%230f3d5e' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%230f3d5e' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23c89d3c'/%3E%3C/svg%3E");
+  }
+
+  #print-area.print-palette-men-royal-burgundy.print-frame-moroccan .lesson-prep-print-frame {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%237f1d1d' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%237f1d1d' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%237f1d1d' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23c89d3c'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%237f1d1d' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23c89d3c' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23c89d3c'/%3E%3C/svg%3E");
+  }
+
+  #print-area.print-palette-men-diplomatic-slate.print-frame-moroccan .lesson-prep-print-frame {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%231e293b' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23006233' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23006233'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%231e293b' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23006233' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23006233'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%231e293b' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23006233' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23006233'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%231e293b' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23006233' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23006233'/%3E%3C/svg%3E");
+  }
+
+  #print-area.print-theme-ink-saver .lesson-prep-print-frame {
+    border-color: #0f172a !important;
+  }
+
+  #print-area.print-theme-ink-saver.print-frame-double .lesson-prep-print-frame,
+  #print-area.print-theme-ink-saver.print-frame-moroccan .lesson-prep-print-frame {
+    box-shadow:
+      inset 0 0 0 1.35mm #ffffff,
+      inset 0 0 0 calc(1.35mm + 0.65pt) #475569 !important;
+  }
+
+  #print-area.print-theme-ink-saver.print-frame-academic .lesson-prep-print-frame {
+    box-shadow:
+      inset 0 0 0 1.05mm #ffffff,
+      inset 0 0 0 calc(1.05mm + 0.5pt) #475569,
+      inset 0 0 0 1.95mm #ffffff,
+      inset 0 0 0 calc(1.95mm + 0.45pt) #0f172a !important;
+  }
+
+  #print-area.print-theme-ink-saver.print-frame-moroccan .lesson-prep-print-frame {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 12V1h11' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M4 10V4h6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='7,4 10,7 7,10 4,7' fill='%23475569'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 12V1H16' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M24 10V4h-6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='21,4 24,7 21,10 18,7' fill='%23475569'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M1 16v11h11' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M4 18v6h6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='7,18 10,21 7,24 4,21' fill='%23475569'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M27 16v11H16' fill='none' stroke='%230f172a' stroke-width='1.8'/%3E%3Cpath d='M24 18v6h-6' fill='none' stroke='%23475569' stroke-width='1.1'/%3E%3Cpolygon points='21,18 24,21 21,24 18,21' fill='%23475569'/%3E%3C/svg%3E") !important;
+  }
+}
+
+
