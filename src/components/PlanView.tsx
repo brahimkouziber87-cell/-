@@ -1,16 +1,27 @@
-import React from 'react';
+import { CalendarRange } from 'lucide-react';
+import React, { useState } from 'react';
 import { getEventName, type BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
 import { weekRangeLabel } from '../utils/schedule';
+import { DsScheduleModal, type DsSchedulePrintPayload } from './DsSchedulePrintDocument';
 
 interface PlanViewProps {
   state: SemesterState;
   curriculum: BuiltCurriculum;
   langMode: LangMode;
+  onPrintDsSchedule?: (payload: DsSchedulePrintPayload) => void;
+  onToast?: (msg: string) => void;
 }
 
-export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode }) => {
+export const PlanView: React.FC<PlanViewProps> = ({
+  state,
+  curriculum,
+  langMode,
+  onPrintDsSchedule,
+  onToast,
+}) => {
   const evalHours = curriculum.totalAllHours - curriculum.totalResourceHours;
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -28,6 +39,16 @@ export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode 
               {curriculum.totalAllHours} س
             </p>
           </div>
+          {onPrintDsSchedule && (
+            <button
+              type="button"
+              onClick={() => setShowScheduleModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-800/35 bg-teal-50/70 text-teal-950 text-xs font-semibold hover:bg-teal-100/80 transition-colors whitespace-nowrap"
+            >
+              <CalendarRange className="w-3.5 h-3.5 text-teal-800" />
+              البرمجة التوقعية للفروض (للنظارة)
+            </button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -135,6 +156,17 @@ export const PlanView: React.FC<PlanViewProps> = ({ state, curriculum, langMode 
           </table>
         </div>
       </div>
+
+      {showScheduleModal && onPrintDsSchedule && (
+        <DsScheduleModal
+          state={state}
+          curriculum={curriculum}
+          langMode={langMode}
+          onClose={() => setShowScheduleModal(false)}
+          onPrintDsSchedule={onPrintDsSchedule}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 };

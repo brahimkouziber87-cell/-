@@ -1,6 +1,7 @@
 import type { BuiltCurriculum } from '../data/curricula';
 import type {
   ClassConfig,
+  EvalAbsentStudent,
   EvalRecord,
   FreeSessionEntry,
   GradeStats,
@@ -845,6 +846,35 @@ export function computeEvalStats(
   if (source === 'none') return null;
   const st = computeStatsFromNumbers(nums);
   return st ? { ...st, source } : null;
+}
+
+export function computeEvalAbsenceSummary(rec?: EvalRecord): {
+  justified: number;
+  unjustified: number;
+  makeup: number;
+  named: EvalAbsentStudent[];
+} {
+  const named = Array.isArray(rec?.absentStudents) ? rec.absentStudents : [];
+  if (named.length > 0) {
+    let justified = 0;
+    let unjustified = 0;
+    let makeup = 0;
+    for (const a of named) {
+      if (a.justified) {
+        justified++;
+        if (a.makeupDone) makeup++;
+      } else {
+        unjustified++;
+      }
+    }
+    return { justified, unjustified, makeup, named };
+  }
+  return {
+    justified: Number(rec?.absentJustified) || 0,
+    unjustified: Number(rec?.absentUnjustified) || 0,
+    makeup: Number(rec?.makeupCount) || 0,
+    named: [],
+  };
 }
 
 /** معرّفات الفروض المحروسة من قائمة فروض المستوى (DS1، DS2 [، DS3]). */

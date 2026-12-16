@@ -2,6 +2,7 @@ import { levelPeriodLabel, semesterLabel, type BuiltCurriculum } from '../data/c
 import type { SemesterState } from '../types';
 import {
   computeClassCCAverage,
+  computeEvalAbsenceSummary,
   computeEvalStats,
   computeProgress,
   computeStudentCCAverage,
@@ -398,6 +399,7 @@ export function buildTexData(
       const P = pos[i];
       const rec = state.ev[`${cls.id}|${e.id}`] || {};
       const st = computeEvalStats(state, cls.id, e.id);
+      const absSummary = computeEvalAbsenceSummary(rec);
       if (st) {
         set(`${e.id}:${P}:n`, nf(st.n));
         set(`${e.id}:${P}:moy`, nf(st.moy.toFixed(2)));
@@ -410,12 +412,24 @@ export function buildTexData(
             set(`${e.id}:${P}:b${bi + 1}`, nf(`${b} (${Math.round((100 * b) / st.n)}\\%)`));
             set(`${e.id}:${P}:b${bi + 1}n`, b);
           });
-          const absTot =
-            (Number(rec.absentJustified) || 0) + (Number(rec.absentUnjustified) || 0);
+          const absTot = absSummary.justified + absSummary.unjustified;
           if (absTot > 0) set(`${e.id}:${P}:abs`, nf(absTot));
         } else if (rec.dmNotSubmitted !== '' && rec.dmNotSubmitted !== undefined) {
           set(`${e.id}:${P}:nosub`, nf(rec.dmNotSubmitted));
         }
+      }
+      if (e.type === 'DS' && absSummary.named.length > 0) {
+        const absText = absSummary.named
+          .map((ab) => {
+            const stLabel = ab.justified
+              ? ab.makeupDone
+                ? `بمبرر - استدراك${ab.makeupDate ? ` ${formatDateFR(ab.makeupDate)}` : ''}`
+                : 'بمبرر'
+              : 'بدون مبرر (0)';
+            return `${ab.fullName} (${stLabel})`;
+          })
+          .join('، ');
+        rems.push(`\\textbf{\\LR{${tx(cls.nom)}} (المتغيبون)}: ${tx(absText)}`);
       }
       if (rec.remarks) rems.push(`\\textbf{\\LR{${tx(cls.nom)}}}: ${tx(rec.remarks)}`);
     });

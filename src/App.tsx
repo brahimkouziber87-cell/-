@@ -21,6 +21,10 @@ import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
 import { DataExportView } from './components/DataExportView';
 import { DiagnosticView } from './components/DiagnosticView';
+import {
+  DsSchedulePrintDocument,
+  type DsSchedulePrintPayload,
+} from './components/DsSchedulePrintDocument';
 import { EvaluationsView } from './components/EvaluationsView';
 import { InspectionView } from './components/InspectionView';
 import { LessonPrepPrintDocument } from './components/LessonPrepPrintDocument';
@@ -494,6 +498,8 @@ export default function App() {
     useState<LessonPrepSheetData | null>(null);
   const [weeklyReportToPrint, setWeeklyReportToPrint] =
     useState<WeeklyReportPrintPayload | null>(null);
+  const [dsScheduleToPrint, setDsScheduleToPrint] =
+    useState<DsSchedulePrintPayload | null>(null);
 
   const curriculum = useMemo(
     () => getBuiltCurriculum(levelKey, state.customChapters),
@@ -527,10 +533,11 @@ export default function App() {
   }, [toastMsg]);
 
   useEffect(() => {
-    if (!lessonSheetToPrint && !weeklyReportToPrint) return;
+    if (!lessonSheetToPrint && !weeklyReportToPrint && !dsScheduleToPrint) return;
     const handleAfterPrint = () => {
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
+      setDsScheduleToPrint(null);
     };
     window.addEventListener('afterprint', handleAfterPrint);
     const raf = requestAnimationFrame(() => {
@@ -542,7 +549,7 @@ export default function App() {
       cancelAnimationFrame(raf);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
-  }, [lessonSheetToPrint, weeklyReportToPrint]);
+  }, [lessonSheetToPrint, weeklyReportToPrint, dsScheduleToPrint]);
 
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
@@ -583,6 +590,7 @@ export default function App() {
       setActiveClassId(validPreferred || autoDetected || loaded.config.classes[0]?.id || 'A');
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
+      setDsScheduleToPrint(null);
       setMobileMenuOpen(false);
       showToast(`تم الانتقال إلى: ${CURRICULA[nextKey].name}`);
     },
@@ -612,6 +620,7 @@ export default function App() {
       setActiveClassId(normalized.config.classes[0]?.id || 'A');
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
+      setDsScheduleToPrint(null);
     },
     [levelKey, showToast]
   );
@@ -650,6 +659,7 @@ export default function App() {
         setActiveClassId(autoDetected || nextLoaded.config.classes[0]?.id || 'A');
         setLessonSheetToPrint(null);
         setWeeklyReportToPrint(null);
+        setDsScheduleToPrint(null);
       }
 
       setSelectedAllLevelKeys((prev) => {
@@ -688,6 +698,7 @@ export default function App() {
     setTab(nextTab);
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
+    setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -695,6 +706,7 @@ export default function App() {
     setTab('preview');
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
+    setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -929,9 +941,10 @@ export default function App() {
                     showToast('يرجى تفعيل قسم واحد على الأقل قبل الطباعة');
                     return;
                   }
-                  if (lessonSheetToPrint || weeklyReportToPrint) {
+                  if (lessonSheetToPrint || weeklyReportToPrint || dsScheduleToPrint) {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
+                    setDsScheduleToPrint(null);
                     requestAnimationFrame(() => window.print());
                   } else {
                     window.print();
@@ -1086,6 +1099,11 @@ export default function App() {
                   curriculum={curriculum}
                   langMode={langMode}
                   onUpdateState={handleUpdateState}
+                  onPrintDsSchedule={(payload) => {
+                    setLessonSheetToPrint(null);
+                    setWeeklyReportToPrint(null);
+                    setDsScheduleToPrint(payload);
+                  }}
                   onToast={showToast}
                 />
               )}
@@ -1100,7 +1118,17 @@ export default function App() {
                 />
               )}
               {tab === 'plan' && (
-                <PlanView state={state} curriculum={curriculum} langMode={langMode} />
+                <PlanView
+                  state={state}
+                  curriculum={curriculum}
+                  langMode={langMode}
+                  onPrintDsSchedule={(payload) => {
+                    setLessonSheetToPrint(null);
+                    setWeeklyReportToPrint(null);
+                    setDsScheduleToPrint(payload);
+                  }}
+                  onToast={showToast}
+                />
               )}
               {tab === 'norms' && (
                 <NormsView
@@ -1258,6 +1286,13 @@ export default function App() {
             payload={weeklyReportToPrint}
             state={state}
             curriculum={curriculum}
+          />
+        </div>
+      ) : dsScheduleToPrint ? (
+        <div id="print-area" className={sharedPrintAreaClasses} dir="rtl">
+          <DsSchedulePrintDocument
+            payload={dsScheduleToPrint}
+            state={state}
           />
         </div>
       ) : (

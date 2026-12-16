@@ -10,6 +10,7 @@ import type {
   AppConfig,
   ChapterRaw,
   ClassConfig,
+  EvalAbsentStudent,
   EvalPaperAttachment,
   EvalRecord,
   FreeSessionEntry,
@@ -215,6 +216,28 @@ function sanitizeEval(v: Record<string, unknown>): EvalRecord {
       difficulties: str(x.difficulties),
       remediation: str(x.remediation),
     }));
+  }
+  if (Array.isArray(v.absentStudents)) {
+    const seenAbsIds = new Set<string>();
+    const cleanAbsent: EvalAbsentStudent[] = [];
+    for (const x of objects(v.absentStudents).slice(0, 100)) {
+      const fullName = str(x.fullName).trim();
+      if (!fullName) continue;
+      let studentId = str(x.studentId).trim() || newId('ab');
+      if (seenAbsIds.has(studentId)) continue;
+      seenAbsIds.add(studentId);
+      const massarCode = optStr(x.massarCode)?.trim();
+      const makeupDate = optIsoDate(x.makeupDate);
+      cleanAbsent.push({
+        studentId,
+        fullName,
+        ...(massarCode ? { massarCode } : {}),
+        justified: Boolean(x.justified),
+        ...(typeof x.makeupDone === 'boolean' ? { makeupDone: x.makeupDone } : {}),
+        ...(makeupDate ? { makeupDate } : {}),
+      });
+    }
+    if (cleanAbsent.length > 0) e.absentStudents = cleanAbsent;
   }
   return e;
 }

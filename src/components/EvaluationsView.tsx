@@ -1,11 +1,13 @@
 import {
   AlertTriangle,
+  CalendarRange,
   CheckCircle2,
   Eye,
   FileText,
   FileUp,
   Plus,
   Trash2,
+  UserX,
   X,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -19,17 +21,25 @@ import {
   YAxis,
 } from 'recharts';
 import type { BuiltCurriculum } from '../data/curricula';
-import type { EvalRecord, ExerciseDiagnosis, LangMode, SemesterState } from '../types';
+import type {
+  EvalAbsentStudent,
+  EvalRecord,
+  ExerciseDiagnosis,
+  LangMode,
+  SemesterState,
+} from '../types';
 import { importEvalPaperFiles } from '../utils/examImport';
 import {
   BIN_LABELS,
   computeClassSlots,
+  computeEvalAbsenceSummary,
   computeEvalStats,
   formatDateFR,
   getSharedEvalMeta,
   SHARED_EVAL_CLASS_KEY,
   suggestedEvalDate,
 } from '../utils/schedule';
+import { DsScheduleModal, type DsSchedulePrintPayload } from './DsSchedulePrintDocument';
 import { MathText } from './MathText';
 
 interface EvaluationsViewProps {
@@ -37,6 +47,7 @@ interface EvaluationsViewProps {
   curriculum: BuiltCurriculum;
   langMode: LangMode;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
+  onPrintDsSchedule?: (payload: DsSchedulePrintPayload) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -52,6 +63,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
   curriculum,
   langMode,
   onUpdateState,
+  onPrintDsSchedule,
   onToast,
 }) => {
   const [selectedEvalId, setSelectedEvalId] = useState<string>(
@@ -60,6 +72,9 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
   const [importingPaper, setImportingPaper] = useState(false);
   const [showTextPaperEditor, setShowTextPaperEditor] = useState(false);
   const [previewPaperModal, setPreviewPaperModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [absentPickerByClass, setAbsentPickerByClass] = useState<Record<string, string>>({});
+  const [manualAbsentByClass, setManualAbsentByClass] = useState<Record<string, string>>({});
 
   const evalSpec =
     curriculum.level.evals.find((e) => e.id === selectedEvalId) ||
@@ -88,6 +103,28 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
         },
       };
     });
+  };
+
+  const updateClassAbsentStudents = (classId: string, nextList: EvalAbsentStudent[]) => {
+    const summary = computeEvalAbsenceSummary({ absentStudents: nextList });
+    updateEvField(classId, evalSpec.id, {
+      absentStudents: nextList.length > 0 ? nextList : undefined,
+      absentJustified: nextList.length > 0 ? summary.justified : '',
+      absentUnjustified: nextList.length > 0 ? summary.unjustified : '',
+      makeupCount: nextList.length > 0 ? summary.makeup : '',
+    });
+  };
+
+  const applyZeroGradeForUnjustified = (classId: string, entry: EvalAbsentStudent) => {
+    onUpdateState((prev) => ({
+      ...prev,
+      students: prev.students.map((st) =>
+        st.id === entry.studentId && st.classId === classId
+          ? { ...st, grades: { ...st.grades, [evalSpec.id]: 0 } }
+          : st
+      ),
+    }));
+    onToast?.(`تم إسناد نقطة 0/20 للتلميذ(ة) ${entry.fullName} في ${evalSpec.id}`);
   };
 
   const updateSharedSpec = (patch: Partial<EvalRecord>) => {
@@ -208,8 +245,20 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
           ))}
         </div>
 
-        <div className="text-xs text-slate-500">
-          المذكرة 142-08 · {langMode === 'biof' ? evalSpec.chFR : evalSpec.ch}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>
+            المذكرة 142-08 · {langMode === 'biof' ? evalSpec.chFR : evalSpec.ch}
+          </span>
+          {onPrintDsSchedule && (
+            <button
+              type="button"
+              onClick={() => setShowScheduleModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-800/35 bg-teal-50/70 text-teal-950 font-semibold hover:bg-teal-100/80 transition-colors whitespace-nowrap"
+            >
+              <CalendarRange className="w-3.5 h-3.5 text-teal-800" />
+              البرمجة التوقعية للنظارة
+            </button>
+          )}
         </div>
       </div>
 
@@ -718,54 +767,333 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                   </div>
 
                   {/* Absences / Non-submitters */}
-                  {evalSpec.type === 'DS' ? (
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <label className="block text-slate-600 mb-1">متغيب بمبرر</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={xRec.absentJustified ?? ''}
-                          onChange={(e) =>
-                            updateEvField(cls.id, evalSpec.id, {
-                              absentJustified:
-                                e.target.value === '' ? '' : Number(e.target.value),
-                            })
-                          }
-                          className="w-full font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
-                        />
+                  {evalSpec.type === 'DS' ? (() => {
+                    const absSummary = computeEvalAbsenceSummary(xRec);
+                    const hasNamed = absSummary.named.length > 0;
+                    const classStudents = state.students.filter((s) => s.classId === cls.id);
+                    const absentIdSet = new Set(absSummary.named.map((a) => a.studentId));
+                    const remainingStudents = classStudents
+                      .filter((s) => !absentIdSet.has(s.id))
+                      .sort((a, b) => {
+                        const aEmpty = a.grades[evalSpec.id] === '' || a.grades[evalSpec.id] === undefined;
+                        const bEmpty = b.grades[evalSpec.id] === '' || b.grades[evalSpec.id] === undefined;
+                        if (aEmpty !== bEmpty) return aEmpty ? -1 : 1;
+                        return a.fullName.localeCompare(b.fullName, 'ar');
+                      });
+                    const selectedStudentId =
+                      absentPickerByClass[cls.id] && remainingStudents.some((s) => s.id === absentPickerByClass[cls.id])
+                        ? absentPickerByClass[cls.id]
+                        : remainingStudents[0]?.id || '';
+                    const manualName = manualAbsentByClass[cls.id] || '';
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <label className="block text-slate-600 mb-1">متغيب بمبرر</label>
+                            <input
+                              type="number"
+                              min={0}
+                              readOnly={hasNamed}
+                              title={hasNamed ? 'محسوب تلقائياً من لائحة المتغيبين بالأسماء' : undefined}
+                              value={hasNamed ? absSummary.justified : (xRec.absentJustified ?? '')}
+                              onChange={(e) =>
+                                updateEvField(cls.id, evalSpec.id, {
+                                  absentJustified:
+                                    e.target.value === '' ? '' : Number(e.target.value),
+                                })
+                              }
+                              className={`w-full font-mono-num border border-slate-300 rounded px-2 py-1 ${
+                                hasNamed ? 'bg-slate-100/70 text-slate-700' : 'bg-white'
+                              }`}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-slate-600 mb-1">بدون مبرر (0)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              readOnly={hasNamed}
+                              title={hasNamed ? 'محسوب تلقائياً من لائحة المتغيبين بالأسماء' : undefined}
+                              value={hasNamed ? absSummary.unjustified : (xRec.absentUnjustified ?? '')}
+                              onChange={(e) =>
+                                updateEvField(cls.id, evalSpec.id, {
+                                  absentUnjustified:
+                                    e.target.value === '' ? '' : Number(e.target.value),
+                                })
+                              }
+                              className={`w-full font-mono-num border border-slate-300 rounded px-2 py-1 ${
+                                hasNamed ? 'bg-slate-100/70 text-slate-700' : 'bg-white'
+                              }`}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-slate-600 mb-1">استدراك</label>
+                            <input
+                              type="number"
+                              min={0}
+                              readOnly={hasNamed}
+                              title={hasNamed ? 'محسوب تلقائياً من لائحة المتغيبين بالأسماء' : undefined}
+                              value={hasNamed ? absSummary.makeup : (xRec.makeupCount ?? '')}
+                              onChange={(e) =>
+                                updateEvField(cls.id, evalSpec.id, {
+                                  makeupCount: e.target.value === '' ? '' : Number(e.target.value),
+                                })
+                              }
+                              className={`w-full font-mono-num border border-slate-300 rounded px-2 py-1 ${
+                                hasNamed ? 'bg-slate-100/70 text-slate-700' : 'bg-white'
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Named Absent Students Tracking */}
+                        <div className="bg-white border border-slate-200 rounded-lg p-2.5 space-y-2 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                              <UserX className="w-3.5 h-3.5 text-teal-800" />
+                              لائحة المتغيبين بالأسماء ({absSummary.named.length})
+                            </span>
+                            {hasNamed && (
+                              <span className="text-[10.5px] text-teal-800">
+                                الأعداد متزامنة تلقائياً
+                              </span>
+                            )}
+                          </div>
+
+                          {remainingStudents.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <select
+                                value={selectedStudentId}
+                                onChange={(e) =>
+                                  setAbsentPickerByClass((prev) => ({
+                                    ...prev,
+                                    [cls.id]: e.target.value,
+                                  }))
+                                }
+                                className="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1 bg-white text-xs"
+                              >
+                                {remainingStudents.map((s) => {
+                                  const noGrade =
+                                    s.grades[evalSpec.id] === '' ||
+                                    s.grades[evalSpec.id] === undefined;
+                                  return (
+                                    <option key={s.id} value={s.id}>
+                                      {s.fullName}
+                                      {s.massarCode ? ` (${s.massarCode})` : ''}
+                                      {noGrade ? ' — (بلا نقطة)' : ''}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const picked = remainingStudents.find(
+                                    (s) => s.id === selectedStudentId
+                                  );
+                                  if (!picked) return;
+                                  updateClassAbsentStudents(cls.id, [
+                                    ...absSummary.named,
+                                    {
+                                      studentId: picked.id,
+                                      fullName: picked.fullName,
+                                      massarCode: picked.massarCode || undefined,
+                                      justified: true,
+                                      makeupDone: false,
+                                    },
+                                  ]);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-teal-800 text-white rounded font-semibold hover:bg-teal-900 whitespace-nowrap"
+                              >
+                                <Plus className="w-3 h-3" />
+                                إضافة
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={manualName}
+                              onChange={(e) =>
+                                setManualAbsentByClass((prev) => ({
+                                  ...prev,
+                                  [cls.id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && manualName.trim()) {
+                                  e.preventDefault();
+                                  updateClassAbsentStudents(cls.id, [
+                                    ...absSummary.named,
+                                    {
+                                      studentId: `AB_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                                      fullName: manualName.trim(),
+                                      justified: true,
+                                      makeupDone: false,
+                                    },
+                                  ]);
+                                  setManualAbsentByClass((prev) => ({ ...prev, [cls.id]: '' }));
+                                }
+                              }}
+                              placeholder={
+                                classStudents.length > 0
+                                  ? 'أو أضف اسماً يدوياً...'
+                                  : 'أدخل اسم التلميذ(ة) المتغيب(ة)...'
+                              }
+                              className="flex-1 min-w-0 border border-slate-200 rounded px-2 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              disabled={!manualName.trim()}
+                              onClick={() => {
+                                if (!manualName.trim()) return;
+                                updateClassAbsentStudents(cls.id, [
+                                  ...absSummary.named,
+                                  {
+                                    studentId: `AB_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                                    fullName: manualName.trim(),
+                                    justified: true,
+                                    makeupDone: false,
+                                  },
+                                ]);
+                                setManualAbsentByClass((prev) => ({ ...prev, [cls.id]: '' }));
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-1 border border-slate-300 bg-slate-50 text-slate-800 rounded font-semibold hover:bg-slate-100 disabled:opacity-45"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          {absSummary.named.length > 0 && (
+                            <div className="divide-y divide-slate-100 border-t border-slate-100 pt-1">
+                              {absSummary.named.map((ab) => {
+                                const rosterMatch = classStudents.find(
+                                  (s) => s.id === ab.studentId
+                                );
+                                const currentGrade = rosterMatch?.grades[evalSpec.id];
+                                const hasZeroAlready = currentGrade === 0;
+                                return (
+                                  <div
+                                    key={ab.studentId}
+                                    className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <div className="min-w-0">
+                                      <span className="font-semibold text-slate-900">
+                                        {ab.fullName}
+                                      </span>
+                                      {ab.massarCode && (
+                                        <span className="text-slate-500 mr-1 ltr-inline font-mono-num">
+                                          ({ab.massarCode})
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updateClassAbsentStudents(
+                                            cls.id,
+                                            absSummary.named.map((x) =>
+                                              x.studentId === ab.studentId
+                                                ? { ...x, justified: !x.justified }
+                                                : x
+                                            )
+                                          )
+                                        }
+                                        className={`px-2 py-0.5 rounded font-semibold border ${
+                                          ab.justified
+                                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                            : 'bg-red-50 text-red-900 border-red-300'
+                                        }`}
+                                      >
+                                        {ab.justified ? 'بمبرر' : 'بدون مبرر (0)'}
+                                      </button>
+
+                                      {ab.justified ? (
+                                        <>
+                                          <label className="inline-flex items-center gap-1 cursor-pointer select-none text-slate-700">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(ab.makeupDone)}
+                                              onChange={(e) =>
+                                                updateClassAbsentStudents(
+                                                  cls.id,
+                                                  absSummary.named.map((x) =>
+                                                    x.studentId === ab.studentId
+                                                      ? { ...x, makeupDone: e.target.checked }
+                                                      : x
+                                                  )
+                                                )
+                                              }
+                                              className="accent-teal-800"
+                                            />
+                                            <span>استدراك</span>
+                                          </label>
+                                          {ab.makeupDone && (
+                                            <input
+                                              type="date"
+                                              value={ab.makeupDate || ''}
+                                              onChange={(e) =>
+                                                updateClassAbsentStudents(
+                                                  cls.id,
+                                                  absSummary.named.map((x) =>
+                                                    x.studentId === ab.studentId
+                                                      ? { ...x, makeupDate: e.target.value }
+                                                      : x
+                                                  )
+                                                )
+                                              }
+                                              className="ltr-inline font-mono-num border border-slate-200 rounded px-1 py-0.5 text-[10.5px]"
+                                            />
+                                          )}
+                                        </>
+                                      ) : (
+                                        rosterMatch && (
+                                          hasZeroAlready ? (
+                                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono-num">
+                                              0/20 ✓
+                                            </span>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                applyZeroGradeForUnjustified(cls.id, ab)
+                                              }
+                                              className="px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-800"
+                                            >
+                                              تطبيق 0/20
+                                            </button>
+                                          )
+                                        )
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        title="حذف من لائحة المتغيبين"
+                                        onClick={() =>
+                                          updateClassAbsentStudents(
+                                            cls.id,
+                                            absSummary.named.filter(
+                                              (x) => x.studentId !== ab.studentId
+                                            )
+                                          )
+                                        }
+                                        className="p-0.5 text-slate-400 hover:text-red-600"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-slate-600 mb-1">بدون مبرر (0)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={xRec.absentUnjustified ?? ''}
-                          onChange={(e) =>
-                            updateEvField(cls.id, evalSpec.id, {
-                              absentUnjustified:
-                                e.target.value === '' ? '' : Number(e.target.value),
-                            })
-                          }
-                          className="w-full font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-slate-600 mb-1">استدراك</label>
-                        <input
-                          type="number"
-                          min={0}
-                          value={xRec.makeupCount ?? ''}
-                          onChange={(e) =>
-                            updateEvField(cls.id, evalSpec.id, {
-                              makeupCount: e.target.value === '' ? '' : Number(e.target.value),
-                            })
-                          }
-                          className="w-full font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
-                        />
-                      </div>
-                    </div>
-                  ) : (
+                    );
+                  })() : (
                     <div className="text-xs">
                       <label className="block text-slate-600 mb-1">
                         عدد غير المسلِّمين للفرض المنزلي
@@ -1018,6 +1346,16 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {showScheduleModal && onPrintDsSchedule && (
+        <DsScheduleModal
+          state={state}
+          curriculum={curriculum}
+          langMode={langMode}
+          onClose={() => setShowScheduleModal(false)}
+          onPrintDsSchedule={onPrintDsSchedule}
+          onToast={onToast}
+        />
       )}
     </div>
   );

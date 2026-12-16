@@ -5,6 +5,7 @@ import type { FreeSessionEntry, IndexedItem, LangMode, SemesterState, StudentRec
 import {
   BIN_LABELS,
   computeClassCCAverage,
+  computeEvalAbsenceSummary,
   computeEvalStats,
   computeProgress,
   computeStudentCCAverage,
@@ -2613,7 +2614,37 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         </span>
                       )}
                     </div>
-                    {ev.type === 'DS' && (
+                    {ev.type === 'DS' &&
+                    curCfg.classes.some(
+                      (k) =>
+                        computeEvalAbsenceSummary(curState.ev[`${k.id}|${ev.id}`]).named.length > 0
+                    ) && (
+                      <div className="border border-slate-300 bg-slate-50/70 rounded px-2 py-1 mb-2 text-[length:calc(var(--print-base-size)*0.818)] leading-snug avoid-break print-exact">
+                        <strong className="text-teal-950">المتغيبون بالأسماء: </strong>
+                        {curCfg.classes
+                          .map((k) => {
+                            const named = computeEvalAbsenceSummary(
+                              curState.ev[`${k.id}|${ev.id}`]
+                            ).named;
+                            if (!named.length) return '';
+                            const listStr = named
+                              .map((ab) => {
+                                const status = ab.justified
+                                  ? ab.makeupDone
+                                    ? `بمبرر — استدراك ✓${ab.makeupDate ? ` ${formatDateFR(ab.makeupDate)}` : ''}`
+                                    : 'بمبرر'
+                                  : 'بدون مبرر — 0';
+                                return `${ab.fullName} (${status})`;
+                              })
+                              .join('، ');
+                            return curCfg.classes.length > 1 ? `${k.nom}: ${listStr}` : listStr;
+                          })
+                          .filter(Boolean)
+                          .join(' | ')}
+                      </div>
+                    )}
+
+                  {ev.type === 'DS' && (
                       <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-800">
                         <span>
                           <strong>المواصفات (142-08):</strong> التغطية {firstMeta.coveragePct || '—'}% ·
@@ -2690,9 +2721,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       {curCfg.classes.map((k) => {
                         const st = computeEvalStats(curState, k.id, ev.id);
                         const rec = curState.ev[`${k.id}|${ev.id}`] || {};
-                        const absJust = Number(rec.absentJustified) || 0;
-                        const absUnjust = Number(rec.absentUnjustified) || 0;
-                        const makeup = Number(rec.makeupCount) || 0;
+                        const absSummary = computeEvalAbsenceSummary(rec);
+                        const absJust = absSummary.justified;
+                        const absUnjust = absSummary.unjustified;
+                        const makeup = absSummary.makeup;
                         const absLabel =
                           ev.type === 'DS'
                             ? absJust || absUnjust || makeup
@@ -2731,6 +2763,36 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       })}
                     </tbody>
                   </table>
+
+                  {ev.type === 'DS' &&
+                    curCfg.classes.some(
+                      (k) =>
+                        computeEvalAbsenceSummary(curState.ev[`${k.id}|${ev.id}`]).named.length > 0
+                    ) && (
+                      <div className="border border-slate-300 bg-slate-50/70 rounded px-2 py-1 mb-2 text-[length:calc(var(--print-base-size)*0.818)] leading-snug avoid-break print-exact">
+                        <strong className="text-teal-950">المتغيبون بالأسماء: </strong>
+                        {curCfg.classes
+                          .map((k) => {
+                            const named = computeEvalAbsenceSummary(
+                              curState.ev[`${k.id}|${ev.id}`]
+                            ).named;
+                            if (!named.length) return '';
+                            const listStr = named
+                              .map((ab) => {
+                                const status = ab.justified
+                                  ? ab.makeupDone
+                                    ? `بمبرر — استدراك ✓${ab.makeupDate ? ` ${formatDateFR(ab.makeupDate)}` : ''}`
+                                    : 'بمبرر'
+                                  : 'بدون مبرر — 0';
+                                return `${ab.fullName} (${status})`;
+                              })
+                              .join('، ');
+                            return curCfg.classes.length > 1 ? `${k.nom}: ${listStr}` : listStr;
+                          })
+                          .filter(Boolean)
+                          .join(' | ')}
+                      </div>
+                    )}
 
                   {ev.type === 'DS' && (
                     <>

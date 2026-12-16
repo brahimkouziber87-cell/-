@@ -177,6 +177,15 @@ export interface EvalPaperAttachment {
   importedAt: string;
 }
 
+export interface EvalAbsentStudent {
+  studentId: string;
+  fullName: string;
+  massarCode?: string;
+  justified: boolean;
+  makeupDone?: boolean;
+  makeupDate?: string;
+}
+
 export interface EvalRecord {
   date?: string; // for event keys like DS1, DS1c, DM1g, DM1c
   notifyDate?: string; // تاريخ إخبار التلاميذ
@@ -185,6 +194,7 @@ export interface EvalRecord {
   absentJustified?: number | '';
   absentUnjustified?: number | '';
   makeupCount?: number | '';
+  absentStudents?: EvalAbsentStudent[];
   dmNotSubmitted?: number | '';
   l1Pct?: number | '';
   l2Pct?: number | '';
