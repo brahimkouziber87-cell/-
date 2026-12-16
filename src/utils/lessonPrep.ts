@@ -413,7 +413,8 @@ export function generateLessonPrepSheet(
 }
 
 function escTex(s: string): string {
-  return texifyMathAware(s);
+  // Amiri لا يحتوي الرمز ↔ : نحوّله إلى صيغة رياضية آمنة
+  return texifyMathAware(s).replace(/↔/g, '$\\leftrightarrow$');
 }
 
 /** يحافظ على أسطر النقط (•) داخل خلايا الجدول والفقرات في LaTeX */
