@@ -412,9 +412,44 @@ export function generateLessonPrepSheet(
   };
 }
 
+const GLYPH_TO_MATH: Record<string, string> = {
+  '↔': '\\leftrightarrow ',
+  '←': '\\leftarrow ',
+  '→': '\\rightarrow ',
+  '↦': '\\mapsto ',
+  '∧': '\\wedge ',
+  '∨': '\\vee ',
+  'Δ': '\\Delta ',
+  'α': '\\alpha ',
+  'β': '\\beta ',
+  'γ': '\\gamma ',
+  'δ': '\\delta ',
+  'ε': '\\varepsilon ',
+  'θ': '\\theta ',
+  'λ': '\\lambda ',
+  'μ': '\\mu ',
+  'π': '\\pi ',
+  'ρ': '\\rho ',
+  'σ': '\\sigma ',
+  'φ': '\\varphi ',
+  'ω': '\\omega ',
+  'Σ': '\\Sigma ',
+  'Ω': '\\Omega ',
+};
+const GLYPH_RE = new RegExp(`[${Object.keys(GLYPH_TO_MATH).join('')}]`, 'g');
+
+/** الخطوط (Amiri / Times New Roman) تفتقد هذه الرموز: تُحوَّل إلى أوامر رياضية آمنة داخل/خارج $...$ */
+function fixMissingGlyphs(tex: string): string {
+  return tex
+    .split(/(\$[^$]*\$)/g)
+    .map((seg, i) =>
+      seg.replace(GLYPH_RE, (g) => (i % 2 === 1 ? GLYPH_TO_MATH[g] : `$${GLYPH_TO_MATH[g].trim()}$`))
+    )
+    .join('');
+}
+
 function escTex(s: string): string {
-  // Amiri لا يحتوي الرمز ↔ : نحوّله إلى صيغة رياضية آمنة
-  return texifyMathAware(s).replace(/↔/g, '$\\leftrightarrow$');
+  return fixMissingGlyphs(texifyMathAware(s));
 }
 
 /** يحافظ على أسطر النقط (•) داخل خلايا الجدول والفقرات في LaTeX */
@@ -430,7 +465,7 @@ function escBiofTex(s: string): string {
   return String(s ?? '')
     .split('\n')
     .map((line) => {
-      const converted = texifyInlineMath(line);
+      const converted = fixMissingGlyphs(texifyInlineMath(line));
       return /[\u0600-\u06FF]/.test(line)
         ? converted.replace(/([\u0600-\u06FF][\u0600-\u06FF\s،؛؟«»\-()0-9]*)/g, '\\textarabic{$1}')
         : converted;

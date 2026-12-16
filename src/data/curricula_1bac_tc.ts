@@ -337,7 +337,7 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. النهاية في نقطة وعند اللانهاية',
             fr: 'I. Limites en un point et à l’infini',
             items: [
-              { badge: 'نشاط بنائي', ar: 'مقاربة حدسية وبالكممات ($\varepsilon, \alpha$) لمفهوم النهاية عند نقطة وعند اللانهاية', fr: 'Activité : approche intuitive et formelle ($\varepsilon, \alpha$) des limites', weight: 1 },
+              { badge: 'نشاط بنائي', ar: 'مقاربة حدسية وبالكممات ($\\varepsilon, \\alpha$) لمفهوم النهاية عند نقطة وعند اللانهاية', fr: 'Activité : approche intuitive et formelle ($\\varepsilon, \\alpha$) des limites', weight: 1 },
               { badge: 'تعريف', ar: 'التعريف بالكممات للنهاية المنتهية واللامنتهية في نقطة وعند $\\pm\\infty$', fr: 'Définition formelle des limites finies et infinies', weight: 1.5 },
               { badge: 'تعريف', ar: 'النهاية على اليمين وعلى اليسار في نقطة وشرط وجود النهاية', fr: 'Limites à droite et à gauche en un point', weight: 1.25 },
               { badge: 'خاصية', ar: 'نهايات الدوال المرجعية والحدودية والجذرية والعمليات على النهايات', fr: 'Limites de référence et opérations sur les limites', weight: 1.5 },

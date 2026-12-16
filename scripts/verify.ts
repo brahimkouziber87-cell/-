@@ -69,6 +69,18 @@ assert.equal(bseY.chapters[7]?.h, 5);
 assert.equal(ANNUAL_SOURCES['2BSE_Y'].chapterMap['L1'], 'L8');
 
 // 4. All 15 annual tracks: didactics, granularity, نشاط بنائي, durations, BIOF & core engines
+// Detects accidental JS escapes ('\f' from \forall, '\v' from \varepsilon...) in curricular strings
+const controlCharRegex = /[\x00-\x08\x0B\x0C\x0E-\x1F]/;
+function assertNoControlChars(value: unknown, where: string): void {
+  if (typeof value === 'string') {
+    assert(!controlCharRegex.test(value), `Control char (bad backslash escape) in ${where}: ${value.slice(0, 80)}`);
+  } else if (Array.isArray(value)) {
+    value.forEach((v) => assertNoControlChars(v, where));
+  } else if (value && typeof value === 'object') {
+    Object.values(value).forEach((v) => assertNoControlChars(v, where));
+  }
+}
+
 const arabicBadgeRegex = /\[(تذكير|نشاط بنائي|تعريف|خاصية|مبرهنة|طريقة|تطبيق)\]/;
 const arabicCharRegex = /[\u0600-\u06FF]/;
 for (const k of annKeys) {
@@ -82,6 +94,8 @@ for (const k of annKeys) {
   for (const ch of built.chapters) {
     const did = getLessonDidactics(k, ch.id);
     assert(did, `Missing Arabic didactics for ${k}|${ch.id}`);
+    assertNoControlChars(ch, `${k}|${ch.id}`);
+    assertNoControlChars(did, `${k}|${ch.id} didactics`);
     assert(
       did.prerequisites.length > 0 && did.orientations.length > 0,
       `Empty didactics sections for ${k}|${ch.id}`

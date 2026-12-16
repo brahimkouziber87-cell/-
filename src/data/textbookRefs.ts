@@ -72,12 +72,21 @@ export const OFFICIAL_TEXTBOOKS_BY_TRACK: Record<string, TrackTextbookSpec> = {
   },
 };
 
+/**
+ * ملاحظة: الأسماء مراجع مقترحة شائعة الاستعمال ولم تُتحقَّق من اللوائح الوزارية الرسمية لكل مسلك؛
+ * لذلك يُضاف تنبيه صريح يدعو الأستاذ إلى مطابقتها مع الكتاب المعتمد بمؤسسته.
+ */
 export function getOfficialTextbooksForTrack(trackCode: string, lang: LangMode): string {
   const entry = OFFICIAL_TEXTBOOKS_BY_TRACK[trackCode];
+  const note =
+    lang === 'biof'
+      ? ' — référence indicative, à aligner sur le manuel adopté par l’établissement'
+      : ' — مرجع مقترح، يُطابَق مع الكتاب المعتمد بالمؤسسة';
   if (!entry) {
-    return lang === 'biof'
-      ? 'Al Moufid / Maxi Maths (Manuel officiel)'
-      : 'الكتاب المدرسي الرسمي المعتمد';
+    return (
+      (lang === 'biof' ? 'Al Moufid / Maxi Maths (Manuel officiel)' : 'الكتاب المدرسي الرسمي المعتمد') +
+      note
+    );
   }
-  return lang === 'biof' ? entry.biof : entry.ar;
+  return (lang === 'biof' ? entry.biof : entry.ar) + note;
 }
