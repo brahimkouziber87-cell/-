@@ -15,6 +15,82 @@ import {
 import { formatDateFR, getLogEntry, isoDate } from './schedule';
 import { texifyInlineMath, texifyMathAware, wrapFrenchWithMath } from './texHelpers';
 
+function badgeLabelFR(badge: ItemBadge): string {
+  switch (badge) {
+    case 'تذكير':
+      return 'Rappel';
+    case 'نشاط بنائي':
+      return "Activité d'approche";
+    case 'تعريف':
+      return 'Définition';
+    case 'خاصية':
+      return 'Propriété';
+    case 'مبرهنة':
+      return 'Théorème';
+    case 'طريقة':
+      return 'Méthode';
+    case 'تطبيق':
+      return 'Application';
+    case 'TICE':
+      return 'TICE';
+    default:
+      return String(badge);
+  }
+}
+
+function examContextForTrack(trackCode: string, lang: LangMode): string {
+  const isNational = /^(2BSE|2BSM|2BECO|2BSGC|2BSTE|2BLSH)$/i.test(trackCode);
+  const isRegional = /^1BLSH$/i.test(trackCode);
+  if (lang === 'biof') {
+    if (isNational) return "et extraits de sujets du Bac National";
+    if (isRegional) return "et sujets de l'Examen Régional Unifié";
+    return 'et problèmes de synthèse / devoirs surveillés';
+  }
+  if (isNational) return 'ونماذج الامتحان الوطني الموحد';
+  if (isRegional) return 'ونماذج الامتحان الجهوي الموحد';
+  return 'ونماذج الفروض المحروسة ومسائل التوليف';
+}
+
+function allocatePhaseMinutes(weights: number[], budget: number): number[] {
+  if (weights.length === 0) return [];
+  const totalW = weights.reduce((a, b) => a + b, 0) || weights.length;
+  const unit = budget >= weights.length * 5 ? 5 : 1;
+  const totalUnits = Math.round(budget / unit);
+  const exact = weights.map((w) => ((w || 1) / totalW) * totalUnits);
+  const mins = exact.map((e) =>
+    totalUnits >= weights.length ? Math.max(1, Math.floor(e)) : Math.floor(e)
+  );
+  let used = mins.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((e, idx) => ({ idx, rem: e - Math.floor(e) }))
+    .sort((a, b) => b.rem - a.rem);
+  let cursor = 0;
+  while (used < totalUnits) {
+    mins[order[cursor % order.length].idx] += 1;
+    used += 1;
+    cursor += 1;
+  }
+  while (used > totalUnits) {
+    let maxIdx = 0;
+    for (let i = 1; i < mins.length; i++) {
+      if (mins[i] > mins[maxIdx]) maxIdx = i;
+    }
+    if (mins[maxIdx] <= 0) break;
+    mins[maxIdx] -= 1;
+    used -= 1;
+  }
+  const result = mins.map((u) => u * unit);
+  const diff = budget - result.reduce((a, b) => a + b, 0);
+  if (diff !== 0 && result.length > 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < result.length; i++) {
+      if (result[i] > result[maxIdx]) maxIdx = i;
+    }
+    result[maxIdx] += diff;
+  }
+  return result;
+}
+
 function didacticRolesForBadge(
   badge: ItemBadge,
   lang: LangMode
@@ -193,14 +269,34 @@ export function generateLessonPrepSheet(
     if (classHws.length > 0) loggedHomeworks.push(`${prefix}${classHws.join(' ؛ ')}`);
   });
 
-  // Build didactic scenario rows
+  // Build didactic scenario rows with exact duration reconciliation against totalScopeHours
+  const totalScopeHours = isSpecificSec
+    ? scopedItems.reduce((acc, it) => acc + it.hours, 0)
+    : chapter.h;
+  const targetTotalMins =
+    scopedItems.length > 0 ? Math.max(15, Math.round(totalScopeHours * 60)) : 0;
+  const closingMins =
+    scopedItems.length === 0
+      ? 0
+      : targetTotalMins >= 90
+        ? 15
+        : targetTotalMins >= 60
+          ? 10
+          : 0;
+  const itemsBudget = Math.max(0, targetTotalMins - closingMins);
+  const itemDurations = allocatePhaseMinutes(
+    scopedItems.map((it) => Math.max(0.01, it.hours || it.weight || 1)),
+    itemsBudget
+  );
+
   const phases: LessonPrepPhaseRow[] = scopedItems.map((it, idx) => {
     const roles = didacticRolesForBadge(it.badge, langVariant);
     const secTitle = chapter.sections[it.secIdx];
+    const badgeLabel = langVariant === 'biof' ? badgeLabelFR(it.badge) : it.badge;
     const phaseHeader =
       langVariant === 'biof'
-        ? `[${it.badge}] ${secTitle?.fr || ''}`
-        : `[${it.badge}] ${secTitle?.ar || ''}`;
+        ? `[${badgeLabel}] ${secTitle?.fr || ''}`
+        : `[${badgeLabel}] ${secTitle?.ar || ''}`;
 
     const content =
       langVariant === 'biof'
@@ -209,7 +305,7 @@ export function generateLessonPrepSheet(
           ? it.ar
           : `${it.ar}\n(${it.fr})`;
 
-    const mins = Math.max(15, Math.round((it.hours * 60) / 5) * 5);
+    const mins = itemDurations[idx] ?? 15;
     return {
       id: `PH_${idx + 1}_${it.id}`,
       phase: phaseHeader.trim(),
@@ -221,8 +317,7 @@ export function generateLessonPrepSheet(
     };
   });
 
-  // Always include a synthesis/closing assessment row if none at the end
-  if (phases.length > 0) {
+  if (phases.length > 0 && closingMins > 0) {
     phases.push({
       id: `PH_SYNTH_${chapter.id}`,
       phase: langVariant === 'biof' ? 'Bilan & Consolidation' : 'تقويم تكويني ختامي وتكليف بواجب',
@@ -238,15 +333,11 @@ export function generateLessonPrepSheet(
         langVariant === 'biof'
           ? 'Formule les points retenus et note le travail à domicile.'
           : 'يشارك في التركيب ويدون التمارين المطلوبة.',
-      durationMin: 15,
+      durationMin: closingMins,
       evalNotes:
         langVariant === 'biof' ? 'Contrôle des cahiers et suivi.' : 'مراقبة الدفاتر وتتبع الإنجاز.',
     });
   }
-
-  const totalScopeHours = isSpecificSec
-    ? scopedItems.reduce((acc, it) => acc + it.hours, 0)
-    : chapter.h;
 
   const orientations = didactics
     ? formatDidacticList(didactics.orientations)
@@ -262,18 +353,33 @@ export function generateLessonPrepSheet(
       ? '• Difficultés probables : erreurs de calcul algébrique, confusion dans les conditions d’application des théorèmes, mauvaise lecture graphique.\n• Remédiation : proposer des contre-exemples ciblés, expliciter les hypothèses avant toute application et guider par des schémas.'
       : '• الصعوبات المحتملة: أخطاء في الحساب الجبري والتعميل، خلط في شروط تطبيق المبرهنات، وصعوبة التأويل الهندسي/المبياني.\n• سبل المعالجة: اعتماد أمثلة مضادة لتصحيح التمثلات، إبراز الشروط اللازمة قبل التطبيق، وتبسيط المفاهيم عبر التمثيل المبياني والتمارين الموجهة.';
 
+  const examContext = examContextForTrack(curriculum.level.trackCode, langVariant);
   const exercisesHomework =
     [
-      loggedNotes.length > 0 ? `تمارين القسم المسجلة: ${loggedNotes.join(' ؛ ')}` : '',
-      loggedHomeworks.length > 0 ? `الواجبات المنزلية: ${loggedHomeworks.join(' ؛ ')}` : '',
+      loggedNotes.length > 0
+        ? langVariant === 'biof'
+          ? `Exercices de classe consignés : ${loggedNotes.join(' ; ')}`
+          : `تمارين القسم المسجلة: ${loggedNotes.join(' ؛ ')}`
+        : '',
+      loggedHomeworks.length > 0
+        ? langVariant === 'biof'
+          ? `Devoirs à domicile : ${loggedHomeworks.join(' ; ')}`
+          : `الواجبات المنزلية: ${loggedHomeworks.join(' ؛ ')}`
+        : '',
       !loggedNotes.length && !loggedHomeworks.length
         ? langVariant === 'biof'
-          ? 'Série d’exercices progressifs (application directe, approfondissement et extrait de sujet national).'
-          : 'سلسلة تمارين متدرجة: تطبيقات مباشرة لتثبيت التعاريف والخاصيات + تمارين للتعمق والتوليف (الكتاب المدرسي ونماذج فروض/امتحانات وطنية).'
+          ? `Série d’exercices progressifs (application directe, approfondissement ${examContext}).`
+          : `سلسلة تمارين متدرجة: تطبيقات مباشرة لتثبيت التعاريف والخاصيات + تمارين للتعمق والتوليف (الكتاب المدرسي ${examContext}).`
         : '',
     ]
       .filter(Boolean)
       .join('\n');
+
+  const hrsStr = totalScopeHours.toFixed(1).replace(/\.0$/, '');
+  const durationLabel =
+    langVariant === 'biof'
+      ? `${hrsStr} h (${chapter.w !== '—' ? `Semaines ${chapter.w}` : 'Séance planifiée'})`
+      : `${hrsStr} س (${chapter.w !== '—' ? `الأسابيع ${chapter.w}` : 'حصة مجدولة'})`;
 
   return {
     chapterId: chapter.id,
@@ -287,7 +393,7 @@ export function generateLessonPrepSheet(
     titleFR: targetSection
       ? `Chapitre ${chapter.n} : ${chapter.fr} — ${targetSection.fr}`
       : `Chapitre ${chapter.n} : ${chapter.fr}`,
-    durationLabel: `${totalScopeHours.toFixed(1).replace(/\.0$/, '')} س (${chapter.w !== '—' ? `الأسابيع ${chapter.w}` : 'حصة مجدولة'})`,
+    durationLabel,
     tools,
     prerequisites,
     extensions,
@@ -314,6 +420,19 @@ function escTexLines(s: string): string {
     .join(' \\newline ');
 }
 
+/** تحويل آمن للنص الفرنسي مع الصيغ الرياضية في وثيقة XeLaTeX بالفرنسية (LTR) */
+function escBiofTex(s: string): string {
+  return String(s ?? '')
+    .split('\n')
+    .map((line) => {
+      const converted = texifyInlineMath(line);
+      return /[\u0600-\u06FF]/.test(line)
+        ? converted.replace(/([\u0600-\u06FF][\u0600-\u06FF\s،؛؟«»\-()0-9]*)/g, '\\textarabic{$1}')
+        : converted;
+    })
+    .join(' \\newline ');
+}
+
 export function buildLessonPrepTex(
   sheet: LessonPrepSheetData,
   state: SemesterState,
@@ -324,6 +443,147 @@ export function buildLessonPrepTex(
   const lv = curriculum.level;
   const totalMins = sheet.phases.reduce((a, p) => a + (Number(p.durationMin) || 0), 0);
   const isBiof = sheet.langVariant === 'biof';
+
+  if (isBiof) {
+    const biofPhasesRows = sheet.phases
+      .map((p, idx) => {
+        const phaseTxt = escBiofTex(p.phase);
+        const contentTxt = escBiofTex(p.content);
+        const teacherTxt = escBiofTex(p.teacherRole);
+        const studentTxt = escBiofTex(p.studentRole);
+        const evalTxt = escBiofTex(p.evalNotes);
+        const rowBg = idx % 2 === 1 ? '\\rowcolor{rowalt}' : '\\rowcolor{white}';
+        const ruleEnd =
+          idx < sheet.phases.length - 1
+            ? '\\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}'
+            : '\\arrayrulecolor{tealhead}\\bottomrule[1pt]\\arrayrulecolor{black}';
+        return `${rowBg}\\textbf{${phaseTxt}} & ${contentTxt} & \\textbf{\\textcolor{tealhead}{Prof :}} ${teacherTxt} \\newline \\textbf{\\textcolor{goldaccent}{Élève :}} ${studentTxt} & \\textbf{${p.durationMin} min} & ${evalTxt} \\\\ ${ruleEnd}`;
+      })
+      .join('\n');
+
+    const biofCapsItems =
+      sheet.capacities.length > 0
+        ? sheet.capacities.map((cap) => `\\item ${escBiofTex(cap)}`).join('\n')
+        : '\\item Maîtriser les notions fondamentales du chapitre et les mobiliser en résolution de problèmes.';
+
+    const biofCapsBody =
+      sheet.capacities.length >= 3
+        ? [
+            r`\begin{multicols}{2}`,
+            r`\begin{itemize}[leftmargin=*, nosep, topsep=2pt, label={\color{goldaccent}\tiny$\blacksquare$}]`,
+            biofCapsItems,
+            r`\end{itemize}`,
+            r`\end{multicols}`,
+          ].join('\n')
+        : [
+            r`\begin{itemize}[leftmargin=*, nosep, topsep=2pt, label={\color{goldaccent}\tiny$\blacksquare$}]`,
+            biofCapsItems,
+            r`\end{itemize}`,
+          ].join('\n');
+
+    const lyceeLabel = escBiofTex(c.lyceeFR || c.lycee);
+    const profLabel = escBiofTex(c.profFR || c.prof);
+    const levelLabel = escBiofTex(lv.nameFR || lv.name);
+
+    return [
+      '% !TEX program = xelatex',
+      '% !TEX TS-program = xelatex',
+      '% !TEX encoding = UTF-8 Unicode',
+      r`\documentclass[10pt,a4paper]{article}`,
+      r`\usepackage[margin=1.25cm, includeheadfoot, headheight=16pt, footskip=7mm]{geometry}`,
+      r`\usepackage{amsmath,amssymb,amsthm,mathtools}`,
+      r`\usepackage[table]{xcolor}`,
+      r`\usepackage{array,longtable,booktabs,enumitem,multicol,needspace}`,
+      r`\usepackage{fancyhdr,lastpage}`,
+      r`\usepackage[most]{tcolorbox}`,
+      r`\usepackage{polyglossia}`,
+      r`\setdefaultlanguage{french}`,
+      r`\setotherlanguage[numerals=maghrib]{arabic}`,
+      r`\IfFontExistsTF{Times New Roman}{%`,
+      r`  \setmainfont{Times New Roman}%`,
+      r`  \newfontfamily\frenchfont{Times New Roman}%`,
+      r`}{%`,
+      r`  \IfFontExistsTF{TeX Gyre Termes}{%`,
+      r`    \setmainfont{TeX Gyre Termes}%`,
+      r`    \newfontfamily\frenchfont{TeX Gyre Termes}%`,
+      r`  }{%`,
+      r`    \setmainfont{Latin Modern Roman}%`,
+      r`    \newfontfamily\frenchfont{Latin Modern Roman}%`,
+      r`  }%`,
+      r`}`,
+      r`\IfFontExistsTF{Amiri}{%`,
+      r`  \newfontfamily\arabicfont[Script=Arabic,Language=Arabic,Renderer=HarfBuzz,Scale=1.02]{Amiri}%`,
+      r`}{%`,
+      r`  \newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz]{DejaVu Sans}%`,
+      r`}`,
+      r`\definecolor{tealhead}{RGB}{0,98,51}`,
+      r`\definecolor{tealsoft}{RGB}{236,253,245}`,
+      r`\definecolor{rowalt}{RGB}{246,252,249}`,
+      r`\definecolor{goldaccent}{RGB}{200,157,60}`,
+      r`\definecolor{linegray}{RGB}{172,198,185}`,
+      r`\setlength{\parindent}{0pt}`,
+      r`\setlength{\aboverulesep}{0pt}`,
+      r`\setlength{\belowrulesep}{0pt}`,
+      r`\setlength{\extrarowheight}{2.2pt}`,
+      r`\clubpenalty=10000\widowpenalty=10000`,
+      r`\pagestyle{fancy}\fancyhf{}`,
+      r`\renewcommand{\headrulewidth}{0.7pt}`,
+      r`\renewcommand{\headrule}{\hbox to\headwidth{\color{tealhead}\leaders\hrule height \headrulewidth\hfill}}`,
+      r`\renewcommand{\footrulewidth}{0.5pt}`,
+      r`\renewcommand{\footrule}{\hbox to\headwidth{\color{goldaccent}\leaders\hrule height \footrulewidth\hfill}}`,
+      `\\fancyhead[L]{\\footnotesize\\bfseries\\textcolor{tealhead}{${lyceeLabel}}}`,
+      `\\fancyhead[C]{\\footnotesize\\textcolor{tealhead}{Fiche pédagogique N° ${escBiofTex(sheet.sheetNumber)} -- ${escBiofTex(lv.short)}}}`,
+      `\\fancyhead[R]{\\footnotesize\\textbf{${escBiofTex(c.annee)}}}`,
+      `\\fancyfoot[L]{\\footnotesize ${profLabel}}`,
+      r`\fancyfoot[R]{\footnotesize\textbf{\thepage\,/\,\pageref{LastPage}}}`,
+      r`\begin{document}`,
+      r`\begin{tcolorbox}[enhanced, colback=tealhead, colframe=tealhead, arc=2mm, left=3.5mm, right=3.5mm, top=2.2mm, bottom=2.2mm, boxrule=0pt, borderline south={2pt}{0pt}{goldaccent}, after skip=2.5mm]`,
+      `{\\color{white}\\large\\textbf{Fiche Pédagogique Modèle — N° ${escBiofTex(sheet.sheetNumber)}}} \\hfill {\\color{white}\\textbf{\\normalsize Option Internationale (BIOF)}}\\\\[1mm]`,
+      `{\\footnotesize\\color{goldaccent!25!white} ${lyceeLabel} \\quad|\\quad Mathématiques --- ${levelLabel} \\quad|\\quad Année scolaire ${escBiofTex(c.annee)}}`,
+      r`\end{tcolorbox}`,
+      r`\renewcommand{\arraystretch}{1.28}`,
+      r`\begin{longtable}{>{\raggedright\arraybackslash}p{0.48\textwidth}>{\raggedright\arraybackslash}p{0.48\textwidth}}`,
+      r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+      `\\rowcolor{white}\\textbf{\\textcolor{tealhead}{Professeur :}} ${profLabel} & \\textbf{\\textcolor{tealhead}{Matière et niveau :}} Mathématiques --- ${levelLabel} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+      `\\rowcolor{rowalt}\\textbf{\\textcolor{tealhead}{Titre du chapitre :}} ${escBiofTex(sheet.titleFR)} & \\textbf{\\textcolor{tealhead}{Fiche N° :}} ${escBiofTex(sheet.sheetNumber)} \\quad|\\quad \\textbf{\\textcolor{tealhead}{Date :}} ${escBiofTex(formatDateFR(sheet.prepDate))} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+      `\\rowcolor{white}\\textbf{\\textcolor{tealhead}{Enveloppe officielle :}} ${escBiofTex(sheet.durationLabel)} (Total : ${totalMins} min) & \\textbf{\\textcolor{tealhead}{Outils didactiques :}} ${escBiofTex(sheet.tools)} \\\\ \\arrayrulecolor{linegray}\\hline\\arrayrulecolor{black}`,
+      `\\rowcolor{rowalt}\\textbf{\\textcolor{tealhead}{Prérequis :}} ${escBiofTex(sheet.prerequisites)} & \\textbf{\\textcolor{tealhead}{Prolongements :}} ${escBiofTex(sheet.extensions)} \\\\ \\arrayrulecolor{tealhead}\\bottomrule[1.1pt]\\arrayrulecolor{black}`,
+      r`\end{longtable}`,
+      r`\vspace{2mm}`,
+      r`\begin{tcolorbox}[enhanced, breakable, colback=tealsoft!70, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, borderline west={2.2pt}{0pt}{goldaccent}, top=1.6mm, bottom=1.6mm, after skip=2mm]`,
+      r`\textbf{\small\textcolor{tealhead}{Capacités attendues (Orientations Pédagogiques) :}}\vspace{1mm}`,
+      biofCapsBody,
+      r`\vspace{1.5mm}\textbf{\small\textcolor{tealhead}{Orientations pédagogiques :}} ` + escBiofTex(sheet.orientations),
+      r`\end{tcolorbox}`,
+      r`\renewcommand{\arraystretch}{1.2}`,
+      r`\begin{longtable}{>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\centering\arraybackslash}p{0.08\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}}`,
+      r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+      r`\rowcolor{tealhead} \color{white}\textbf{\footnotesize Étape / Séquence} & \color{white}\textbf{\footnotesize Contenus et activités} & \color{white}\textbf{\footnotesize Rôles pédagogiques} & \color{white}\textbf{\footnotesize Durée} & \color{white}\textbf{\footnotesize Évaluation} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
+      r`\endfirsthead`,
+      r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+      r`\rowcolor{tealhead} \color{white}\textbf{\footnotesize Suite de séquence} & \color{white}\textbf{\footnotesize Contenus et activités} & \color{white}\textbf{\footnotesize Rôles pédagogiques} & \color{white}\textbf{\footnotesize Durée} & \color{white}\textbf{\footnotesize Évaluation} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
+      r`\endhead`,
+      r`\multicolumn{5}{r}{\footnotesize\itshape\textcolor{tealhead!75}{Suite à la page suivante $\rightarrow$}} \\`,
+      r`\endfoot`,
+      r`\endlastfoot`,
+      biofPhasesRows,
+      r`\end{longtable}`,
+      r`\vspace{2mm}`,
+      r`\begin{tcolorbox}[enhanced, breakable, colback=white, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, borderline west={2pt}{0pt}{goldaccent}, after skip=2mm]`,
+      `\\textbf{\\small\\textcolor{tealhead}{Difficultés probables et pistes de remédiation :}} \\newline ${escBiofTex(sheet.difficultiesRemediation)}`,
+      r`\end{tcolorbox}`,
+      r`\begin{tcolorbox}[enhanced, breakable, colback=tealsoft!55, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, after skip=3mm]`,
+      `\\textbf{\\small\\textcolor{tealhead}{Exercices d'application et devoirs à domicile :}} \\newline ${escBiofTex(sheet.exercisesHomework)}`,
+      r`\end{tcolorbox}`,
+      r`\Needspace{3.4cm}`,
+      r`\begin{longtable}{>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}}`,
+      r`\arrayrulecolor{tealhead}\toprule[1.1pt]\arrayrulecolor{black}`,
+      r`\rowcolor{tealsoft}\textbf{\footnotesize\color{tealhead} Signature du professeur} & \textbf{\footnotesize\color{tealhead} Visa du Directeur / Censeur} & \textbf{\footnotesize\color{tealhead} Observations de l'Inspecteur Pédagogique} \\ \arrayrulecolor{tealhead}\midrule[0.65pt]\arrayrulecolor{black}`,
+      r`\rowcolor{white}\rule{0pt}{1.15cm} & & \\ \arrayrulecolor{tealhead}\bottomrule[1.1pt]\arrayrulecolor{black}`,
+      r`\end{longtable}`,
+      r`\end{document}`,
+    ].join('\n');
+  }
 
   const phasesRows = sheet.phases
     .map((p, idx) => {
@@ -482,7 +742,7 @@ export function buildLessonPrepTex(
     `\\textbf{\\small\\textcolor{tealhead}{الصعوبات المتوقعة وسبل المعالجة :}} \\newline ${isBiof ? wrapFrenchWithMath(sheet.difficultiesRemediation) : escTexLines(sheet.difficultiesRemediation)}`,
     r`\end{tcolorbox}`,
     r`\begin{tcolorbox}[enhanced, breakable, colback=tealsoft!55, colframe=tealhead!45, boxrule=0.5pt, arc=1.6mm, after skip=3mm]`,
-    `\\textbf{\\small\\textcolor{tealhead}{التمارين والواجبات المنزلية :}} \\newline ${escTexLines(sheet.exercisesHomework)}`,
+    `\\textbf{\\small\\textcolor{tealhead}{التمارين والواجبات المنزلية :}} \\newline ${isBiof ? escBiofTex(sheet.exercisesHomework) : escTexLines(sheet.exercisesHomework)}`,
     r`\end{tcolorbox}`,
     r`\Needspace{3.4cm}`,
     r`\begin{longtable}{>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}>{\centering\arraybackslash}p{0.31\textwidth}}`,

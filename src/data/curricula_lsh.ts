@@ -538,37 +538,53 @@ CURRICULA_LSH['1BLSH_S1'] = {
       "h": 5,
       "w": "1 – 3",
       "capacities": [
-        "التمييز بين العبارة والدالة العبارية واستعمال المكممات والروابط المنطقية",
-        "توظيف أنواع الاستدلال المناسبة في وضعيات بسيطة"
+        "التمييز بين العبارة والدالة العبارية واستعمال المكممات والروابط المنطقية (تحضير للامتحان الجهوي)",
+        "توظيف أنواع الاستدلال المناسبة في وضعيات بسيطة (المثال المضاد، فصل الحالات، التكافؤات، الخلف)"
       ],
       "capacitiesFR": [
-        "Utiliser propositions, quantificateurs et connecteurs logiques",
-        "Utiliser le type de raisonnement adapté"
+        "Distinguer proposition et fonction propositionnelle et utiliser quantificateurs et connecteurs",
+        "Utiliser le raisonnement adapté dans des situations simples (Examen Régional)"
       ],
       "sections": [
         {
-          "ar": "I. العبارات والاستدلال",
-          "fr": "I. Propositions et raisonnement",
+          "ar": "I. العبارات والعمليات المنطقية والمكممات",
+          "fr": "I. Propositions, connecteurs et quantificateurs",
           "items": [
             {
-              "badge": "تعريف",
-              "ar": "العبارة، الدالة العبارية والمكممات",
-              "fr": "Proposition, quantificateurs $\\forall,\\exists$"
+              "badge": "نشاط بنائي",
+              "ar": "أنشطة استكشافية من اللغة والرياضيات لتمييز العبارة الرياضية وقيمة حقيقتها",
+              "fr": "Activité : distinction des propositions et valeurs de vérité",
+              "weight": 0.75
             },
             {
               "badge": "تعريف",
-              "ar": "النفي، العطف والفصل المنطقيان",
-              "fr": "Négation, conjonction, disjonction"
+              "ar": "العبارة، الدالة العبارية، المكممان الكوني $\\forall$ والوجودي $\\exists$ ونفي عبارة مكممة",
+              "fr": "Proposition, fonction propositionnelle, quantificateurs $\\forall, \\exists$ et négation",
+              "weight": 1
             },
             {
               "badge": "تعريف",
-              "ar": "الاستلزام والتكافؤ المنطقي",
-              "fr": "Implication et équivalence"
+              "ar": "النفي $\\overline{P}$، العطف ($P\\land Q$) والفصل ($P\\lor Q$) المنطقيان",
+              "fr": "Négation, conjonction ($P\\land Q$) et disjonction ($P\\lor Q$)",
+              "weight": 1
             },
+            {
+              "badge": "تعريف",
+              "ar": "الاستلزام ($P\\Rightarrow Q$) والتكافؤ المنطقي ($P\\Leftrightarrow Q$)",
+              "fr": "Implication ($P\\Rightarrow Q$) et équivalence logique ($P\\Leftrightarrow Q$)",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "ar": "II. أنماط الاستدلال البسيط",
+          "fr": "II. Modes de raisonnement simples",
+          "items": [
             {
               "badge": "طريقة",
-              "ar": "أنواع الاستدلال: المثال المضاد، الخلف، فصل الحالات، الاستلزام المضاد للعكس",
-              "fr": "Types de raisonnement"
+              "ar": "أنواع الاستدلال: المثال المضاد، الخلف، فصل الحالات، والاستلزام المضاد للعكس + تمارين جهوية",
+              "fr": "Contre-exemple, absurde, disjonction des cas et contraposée (type Régional)",
+              "weight": 1.25
             }
           ]
         }
@@ -581,48 +597,59 @@ CURRICULA_LSH['1BLSH_S1'] = {
       "h": 6,
       "w": "3 – 6",
       "capacities": [
-        "توظيف التناسبية والنسب المئوية في وضعيات من الحياة اليومية والاقتصاد",
-        "حل معادلات ومتراجحات ونظمات وترييض مسائل"
+        "توظيف التناسبية والنسب المئوية وسلم التصاميم في وضعيات من الحياة اليومية",
+        "حل معادلات ومتراجحات من الدرجة الأولى والثانية ونظمات $2\\times 2$ وترييض مسائل (امتحان جهوي)"
       ],
       "capacitiesFR": [
-        "Utiliser proportionnalité et pourcentages en contexte",
-        "Résoudre équations, inéquations, systèmes et modéliser"
+        "Utiliser proportionnalité, pourcentages et échelles dans des situations concrètes",
+        "Résoudre équations, inéquations du 1er/2nd degré, systèmes $2\\times 2$ et modéliser des problèmes"
       ],
       "sections": [
         {
-          "ar": "I. النسب المئوية والتناسبية",
-          "fr": "I. Pourcentages et proportionnalité",
+          "ar": "I. التناسبية والنسب المئوية",
+          "fr": "I. Proportionnalité et pourcentages",
           "items": [
             {
-              "badge": "تعريف",
-              "ar": "التناسبية والنسب المئوية",
-              "fr": "Proportionnalité, pourcentages"
+              "badge": "نشاط بنائي",
+              "ar": "أنشطة تفاعلية حول جدول التناسبية ومعامل التناسبية والرابع المتناسب",
+              "fr": "Activité : tableau de proportionnalité et quatrième proportionnelle",
+              "weight": 0.75
             },
             {
               "badge": "طريقة",
-              "ar": "نسب الارتفاع والانخفاض والتغيرات المتتالية",
-              "fr": "Évolutions en pourcentage"
+              "ar": "النسب المئوية، نسب الارتفاع والانخفاض ($1\\pm\\frac{t}{100}$) والتغيرات المتتالية والسلم",
+              "fr": "Pourcentages, hausses/baisses successives et échelles",
+              "weight": 1
             }
           ]
         },
         {
-          "ar": "II. المعادلات والمتراجحات",
-          "fr": "II. Équations et inéquations",
+          "ar": "II. المعادلات والمتراجحات والنظمات",
+          "fr": "II. Équations, inéquations et systèmes",
           "items": [
             {
               "badge": "طريقة",
-              "ar": "المعادلات والمتراجحات من الدرجة الأولى والثانية",
-              "fr": "Équations et inéquations"
+              "ar": "المعادلات من الدرجة الثانية بمجهول واحد باستعمال المميز $\\Delta$ وتعميل ثلاثية الحدود",
+              "fr": "Équations du second degré par le discriminant $\\Delta$ et factorisation",
+              "weight": 1
             },
             {
               "badge": "طريقة",
-              "ar": "النظمات وتطبيقاتها",
-              "fr": "Systèmes"
+              "ar": "إشارة ثلاثية الحدود $ax^2+bx+c$ وحل المتراجحات من الدرجة الأولى والثانية",
+              "fr": "Signe du trinôme $ax^2+bx+c$ et résolution d’inéquations",
+              "weight": 1
+            },
+            {
+              "badge": "طريقة",
+              "ar": "حل نظمات معادلتين من الدرجة الأولى بمجهولين (التعويض، التأليفة الخطية، المحددة)",
+              "fr": "Résolution de systèmes linéaires $2\\times 2$ (substitution, combinaison, déterminant)",
+              "weight": 1
             },
             {
               "badge": "تطبيق",
-              "ar": "مسائل من الحياة اليومية والاقتصاد",
-              "fr": "Problèmes concrets"
+              "ar": "ترييض وحل مسائل حياتية واجتماعية (نماذج الامتحان الجهوي الموحد)",
+              "fr": "Modélisation et résolution de problèmes (sujets Examen Régional)",
+              "weight": 1.25
             }
           ]
         }
@@ -635,53 +662,65 @@ CURRICULA_LSH['1BLSH_S1'] = {
       "h": 8,
       "w": "7 – 11",
       "capacities": [
-        "تحديد مجموعة تعريف دالة ودراسة زوجيتها ورتابتها وقيمها القصوى",
-        "تمثيل الدوال المرجعية مبيانيا واستغلال التمثيل في الحل المبياني"
+        "تحديد مجموعة تعريف دالة ودراسة زوجيتها ورتابتها وقيمها القصوى والدنيا",
+        "تمثيل الدوال المرجعية مبيانيا واستغلال التمثيل في الحل المبياني للمعادلات والمتراجحات"
       ],
       "capacitiesFR": [
-        "Étudier domaine, parité, monotonie et extremums",
-        "Représenter les fonctions de référence et résoudre graphiquement"
+        "Déterminer domaine de définition, parité, monotonie et extremums d’une fonction",
+        "Représenter les fonctions de référence et résoudre graphiquement équations et inéquations"
       ],
       "sections": [
         {
-          "ar": "I. مفاهيم أساسية",
-          "fr": "I. Notions de base",
+          "ar": "I. مفاهيم أساسية والرتابة والمطاريف",
+          "fr": "I. Notions de base, monotonie et extremums",
           "items": [
             {
-              "badge": "تعريف",
-              "ar": "الدالة العددية، مجموعة التعريف والتمثيل المبياني",
-              "fr": "Fonction, domaine, courbe"
+              "badge": "نشاط بنائي",
+              "ar": "قراءة مبيانية تفاعلية لمفهوم الدالة، مجموعة التعريف، الصورة والسابق",
+              "fr": "Activité : lecture graphique de domaine, images et antécédents",
+              "weight": 0.75
             },
             {
               "badge": "تعريف",
-              "ar": "الدالة الزوجية والدالة الفردية",
-              "fr": "Parité"
+              "ar": "مجموعة تعريف دالة حدودية أو جذرية، وتمثيلها المبياني في معلم متعامد",
+              "fr": "Domaine de définition et courbe représentative d’une fonction",
+              "weight": 1
             },
             {
               "badge": "تعريف",
-              "ar": "رتابة دالة وجدول التغيرات",
-              "fr": "Monotonie, tableau de variations"
+              "ar": "الدالة الزوجية والدالة الفردية وتأويلهما المبياني (التماثل المحوري والمركزي)",
+              "fr": "Fonctions paires et impaires : propriétés et symétries graphiques",
+              "weight": 1.25
+            },
+            {
+              "badge": "خاصية",
+              "ar": "معدل التغير، رتابة دالة على مجال، وإنشاء جدول التغيرات",
+              "fr": "Taux de variation, monotonie sur un intervalle et tableau de variations",
+              "weight": 1.25
             },
             {
               "badge": "تعريف",
-              "ar": "القيم القصوى والدنيا",
-              "fr": "Extremums"
+              "ar": "القيم القصوى والدنيا (المطاريف) والدالة المكبورة والمصغورة والمحدودة",
+              "fr": "Extremums et fonctions majorées, minorées, bornées",
+              "weight": 1
             }
           ]
         },
         {
-          "ar": "II. دوال مرجعية",
-          "fr": "II. Fonctions de référence",
+          "ar": "II. الدوال المرجعية والحل المبياني",
+          "fr": "II. Fonctions de référence et résolution graphique",
           "items": [
             {
               "badge": "خاصية",
-              "ar": "الدوال $x\\mapsto ax+b$ و$x\\mapsto ax^2$ و$x\\mapsto\\frac{a}{x}$",
-              "fr": "Fonctions affines, carré, inverse"
+              "ar": "الدوال المرجعية: $x\\mapsto ax+b$ و $x\\mapsto ax^2+bx+c$ و $x\\mapsto\\frac{ax+b}{cx+d}$",
+              "fr": "Fonctions de référence : affines, trinômes et fonctions homographiques",
+              "weight": 1.5
             },
             {
               "badge": "تطبيق",
-              "ar": "الحل المبياني لمعادلات ومتراجحات",
-              "fr": "Résolution graphique"
+              "ar": "الحل المبياني لمعادلات $f(x)=k$ و $f(x)=g(x)$ ومتراجحات (تمارين جهوية)",
+              "fr": "Résolution graphique d’équations et d’inéquations (type Régional)",
+              "weight": 1.25
             }
           ]
         }
@@ -694,37 +733,47 @@ CURRICULA_LSH['1BLSH_S1'] = {
       "h": 5,
       "w": "12 – 14",
       "capacities": [
-        "التعرف على متتالية حسابية أو هندسية وتحديد حدها العام ومجموع حدودها",
-        "توظيف المتتاليات في مسائل الفائدة البسيطة والمركبة"
+        "التعرف على متتالية حسابية أو هندسية وتحديد حدها العام ومجموع حدودها المتتابعة",
+        "توظيف المتتاليات الحسابية والهندسية في حل وضعيات ومسائل من الحياة اليومية (الامتحان الجهوي)"
       ],
       "capacitiesFR": [
-        "Reconnaître une suite arithmétique/géométrique, terme général et somme",
-        "Utiliser les suites pour les intérêts simples et composés"
+        "Reconnaître une suite arithmétique/géométrique, déterminer terme général et somme",
+        "Modéliser des situations concrètes par des suites (Examen Régional)"
       ],
       "sections": [
         {
-          "ar": "I. المتتاليات",
-          "fr": "I. Suites",
+          "ar": "I. عموميات والمتتاليات الحسابية والهندسية",
+          "fr": "I. Généralités, suites arithmétiques et géométriques",
           "items": [
             {
-              "badge": "تعريف",
-              "ar": "متتالية عددية، الحد العام والرتابة",
-              "fr": "Suite, terme général, monotonie"
+              "badge": "نشاط بنائي",
+              "ar": "أنشطة عددية من الحياة اليومية للتمييز بين التطور الخطي والتطور الأسي",
+              "fr": "Activité : situations numériques d’évolution linéaire et géométrique",
+              "weight": 0.75
             },
             {
               "badge": "تعريف",
-              "ar": "المتتالية الحسابية: الحد العام ومجموع حدود متتابعة",
-              "fr": "Suite arithmétique"
+              "ar": "المتتالية العددية (الحد العام، العلاقة الترجعية) ورتابة متتالية",
+              "fr": "Suite numérique (terme général, récurrence) et monotonie",
+              "weight": 1
             },
             {
-              "badge": "تعريف",
-              "ar": "المتتالية الهندسية: الحد العام ومجموع حدود متتابعة",
-              "fr": "Suite géométrique"
+              "badge": "خاصية",
+              "ar": "المتتالية الحسابية: التعريف، الحد العام $u_n=u_p+(n-p)r$ ومجموع حدود متتابعة",
+              "fr": "Suite arithmétique : définition, terme général et somme de termes consécutifs",
+              "weight": 1.25
+            },
+            {
+              "badge": "خاصية",
+              "ar": "المتتالية الهندسية: التعريف، الحد العام $u_n=u_p\\cdot q^{n-p}$ ومجموع حدود متتابعة",
+              "fr": "Suite géométrique : définition, terme général et somme de termes consécutifs",
+              "weight": 1.25
             },
             {
               "badge": "تطبيق",
-              "ar": "الفائدة البسيطة والفائدة المركبة وتطبيقات اقتصادية",
-              "fr": "Intérêts simples et composés"
+              "ar": "وضعيات ومسائل تطبيقية: الفائدة البسيطة والمركبة، النمو السكاني (تمارين جهوية)",
+              "fr": "Applications : intérêts simples/composés, démographie (type Régional)",
+              "weight": 0.75
             }
           ]
         }

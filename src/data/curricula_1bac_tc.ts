@@ -540,20 +540,24 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. مفاهيم أساسية والرتابة والمطاريف',
             fr: 'I. Notions de base, monotonie et extremums',
             items: [
-              { badge: 'تذكير', ar: 'مجموعة تعريف دالة، الزوجية والفردية والتأويل المبياني', fr: 'Domaine, parité et symétries', weight: 1.5 },
-              { badge: 'تعريف', ar: 'الدالة المكبورة، المصغورة والمحدودة — المطاريف المطلقة والنسبية', fr: 'Fonctions majorées, minorées, bornées et extremums', weight: 1.5 },
-              { badge: 'تعريف', ar: 'رتابة دالة ومعدل التغير ومقارنة دالتين جبريا ومبيانيا', fr: 'Monotonie, taux de variation et comparaison', weight: 1.5 },
-              { badge: 'تعريف', ar: 'الدالة الدورية — دور دالة', fr: "Fonction périodique — période d'une fonction", weight: 1 },
+              { badge: 'تذكير', ar: 'مجموعة تعريف دالة، الزوجية والفردية والتأويل المبياني', fr: 'Domaine, parité et symétries', weight: 1.25 },
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقاربة مبيانية للدوال المحدودة والمطاريف انطلاقا من منحنى', fr: 'Activité : approche graphique des fonctions bornées et extremums', weight: 0.75 },
+              { badge: 'تعريف', ar: 'الدالة المكبورة، المصغورة والمحدودة — المطاريف المطلقة والنسبية', fr: 'Fonctions majorées, minorées, bornées et extremums', weight: 1.25 },
+              { badge: 'تعريف', ar: 'رتابة دالة ومعدل التغير على مجال', fr: 'Monotonie et taux de variation sur un intervalle', weight: 1.25 },
+              { badge: 'طريقة', ar: 'مقارنة دالتين جبريا ومبيانيا والوضع النسبي لمنحنيين', fr: 'Comparaison algébrique/graphique de deux fonctions', weight: 1.25 },
+              { badge: 'تعريف', ar: 'الدالة الدورية — دور دالة والتمثيل على مجال من سعة $T$', fr: "Fonction périodique — période d'une fonction", weight: 1 },
             ],
           },
           {
             ar: 'II. الدوال المرجعية ومركب دالتين',
             fr: 'II. Fonctions de référence et composée',
             items: [
-              { badge: 'خاصية', ar: r`الدوال المرجعية: $ax^2+bx+c$، $\frac{ax+b}{cx+d}$، $\sqrt{x+a}$، $ax^3$ وتمثيلها`, fr: 'Fonctions de référence et représentations graphiques', weight: 2 },
-              { badge: 'تعريف', ar: r`مركب دالتين $g\circ f$، مجموعة تعريفه ورتابته`, fr: 'Composée g∘f : domaine et sens de variation', weight: 1.5 },
-              { badge: 'تطبيق', ar: 'التمثيل المبياني لدوال مرتبطة بدالة مرجعية (إزاحة وانعكاس)', fr: 'Courbes déduites par translation/symétrie', weight: 1 },
-              { badge: 'TICE', ar: 'استعمال GeoGebra للحل المبياني للمعادلات والمتراجحات', fr: 'Résolution graphique avec GeoGebra', weight: 1 },
+              { badge: 'خاصية', ar: r`دراسة وتمثيل الدالتين $ax^2+bx+c$ و $\frac{ax+b}{cx+d}$ (تذكير وتعميق)`, fr: 'Fonctions trinôme et homographique : rappels et approfondissement', weight: 1.25 },
+              { badge: 'خاصية', ar: r`دراسة وتمثيل الدالتين $x\mapsto\sqrt{x+a}$ و $x\mapsto ax^3$`, fr: r`Étude et courbe de $x\mapsto\sqrt{x+a}$ et $x\mapsto ax^3$`, weight: 1.5 },
+              { badge: 'تعريف', ar: r`مركب دالتين $g\circ f$ ومجموعة تعريفه`, fr: r`Composée $g\circ f$ et domaine de définition`, weight: 1.25 },
+              { badge: 'خاصية', ar: r`رتابة مركب دالتين $g\circ f$ حسب رتابة $f$ و $g$`, fr: r`Sens de variation de la composée $g\circ f$`, weight: 1.25 },
+              { badge: 'تطبيق', ar: 'التمثيل المبياني لدوال مرتبطة بدالة مرجعية (إزاحة وانعكاس)', fr: 'Courbes déduites par translation/symétrie', weight: 1.25 },
+              { badge: 'TICE', ar: 'استعمال GeoGebra للحل المبياني للمعادلات والمتراجحات $f(x)=k$ و $f(x)=g(x)$', fr: 'Résolution graphique avec GeoGebra', weight: 1.25 },
             ],
           },
         ],
@@ -599,18 +603,23 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. الجداء السلمي والعلاقات المترية',
             fr: 'I. Produit scalaire et relations métriques',
             items: [
-              { badge: 'تذكير', ar: 'تعريف الجداء السلمي وخاصياته والتعامد', fr: 'Produit scalaire, propriétés et orthogonalité', weight: 1.5 },
-              { badge: 'خاصية', ar: 'مبرهنة الكاشي، مبرهنة المتوسط وقانون الجيوب في مثلث', fr: 'Théorème d’Al-Kashi, médiane et loi des sinus', weight: 2 },
+              { badge: 'تذكير', ar: 'تعريف الجداء السلمي وخاصياته والتعامد', fr: 'Produit scalaire, propriétés et orthogonalité', weight: 1 },
+              { badge: 'نشاط بنائي', ar: 'نشاط استكشافي: تعميم فيتاغورس في مثلث (مدخل إلى مبرهنة الكاشي)', fr: 'Activité : généralisation de Pythagore (Al-Kashi)', weight: 0.75 },
+              { badge: 'خاصية', ar: 'مبرهنة الكاشي، مبرهنة المتوسط وقانون الجيوب في مثلث', fr: 'Théorème d’Al-Kashi, médiane et loi des sinus', weight: 1.5 },
             ],
           },
           {
             ar: 'II. تحليلية الجداء السلمي والدائرة',
             fr: 'II. Étude analytique et cercle',
             items: [
-              { badge: 'خاصية', ar: 'الصيغة التحليلية للجداء السلمي وحساب $\\cos(\\vec{u},\\vec{v})$ و$\\sin(\\vec{u},\\vec{v})$', fr: 'Expression analytique, cos et sin d’un angle orienté', weight: 2 },
-              { badge: 'خاصية', ar: 'المتجهة المنظمية لمستقيم ومسافة نقطة عن مستقيم', fr: 'Vecteur normal et distance point-droite', weight: 2 },
-              { badge: 'تعريف', ar: r`معادلة ديكارتية وتمثيل بارامتري لدائرة ودراسة $x^2+y^2+ax+by+c=0$`, fr: 'Équations du cercle et ensembles de points', weight: 3 },
-              { badge: 'طريقة', ar: 'الوضع النسبي لمستقيم ودائرة ومعادلة المماس والحل المبياني لمتراجحات', fr: 'Intersection droite-cercle, tangente et régions du plan', weight: 3.5 },
+              { badge: 'خاصية', ar: 'الصيغة التحليلية للجداء السلمي والمعايير والمسافة في معلم متعامد ممنظم', fr: 'Expression analytique du produit scalaire, norme et distance', weight: 1.25 },
+              { badge: 'خاصية', ar: 'حساب $\\cos(\\vec{u},\\vec{v})$ و$\\sin(\\vec{u},\\vec{v})$ باستعمال $\\det(\\vec{u},\\vec{v})$ ومساحة مثلث', fr: 'Calcul de cos, sin d’un angle orienté et aire d’un triangle', weight: 1.25 },
+              { badge: 'تعريف', ar: 'المتجهة المنظمية لمستقيم ومعادلة مستقيم بمتجهة منظمية ونقطة', fr: 'Vecteur normal et équation cartésienne d’une droite', weight: 1.25 },
+              { badge: 'خاصية', ar: 'حساب مسافة نقطة عن مستقيم وتعامد مستقيمين', fr: 'Distance point-droite et orthogonalité de droites', weight: 1.25 },
+              { badge: 'تعريف', ar: 'معادلة ديكارتية لدائرة (بمركز وشعاع أو بقطر) وتمثيلها البارامتري', fr: 'Équations cartésienne et paramétrique du cercle', weight: 1.5 },
+              { badge: 'طريقة', ar: r`دراسة طبيعة المجموعة $x^2+y^2+ax+by+c=0$ بالكتابة القانونية`, fr: 'Identification d’un cercle par forme canonique', weight: 1.25 },
+              { badge: 'طريقة', ar: 'الوضع النسبي لمستقيم ودائرة (المسافة بين المركز والمستقيم)', fr: 'Positions relatives droite-cercle', weight: 1.5 },
+              { badge: 'تطبيق', ar: 'معادلة المماس لدائرة والحل المبياني لمتراجحات تحددها دائرة', fr: 'Tangente au cercle et régions du plan', weight: 1.5 },
             ],
           },
         ],
@@ -627,14 +636,23 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
         capacitiesFR: ['Étudier monotonie, suites bornées, arithmétiques et géométriques'],
         sections: [
           {
-            ar: 'I. عموميات والمتتاليات الحسابية والهندسية',
-            fr: 'I. Généralités, suites arithmétiques et géométriques',
+            ar: 'I. عموميات والرتابة والمحدودية',
+            fr: 'I. Généralités, monotonie et bornes',
             items: [
-              { badge: 'نشاط بنائي', ar: 'أنشطة تمهيدية للنمذجة بمتتالية ترجعية', fr: 'Activité : modélisation par suite récurrente', weight: 0.75 },
-              { badge: 'تعريف', ar: 'الحد العام، المتتالية الترجعية، المحدودية، الرتابة والاستدلال بالترجع', fr: 'Terme général, récurrence, monotonie et bornes', weight: 2.25 },
-              { badge: 'تعريف', ar: 'المتتالية الحسابية والهندسية: الحد العام والمجموع', fr: 'Suites arithmétiques et géométriques : terme et somme', weight: 3 },
-              { badge: 'تطبيق', ar: r`دراسة متتاليات من نوع $u_{n+1}=au_n+b$ باستعمال متتالية مساعدة`, fr: r`Suites $u_{n+1}=au_n+b$ via suite auxiliaire`, weight: 2.5 },
-              { badge: 'TICE', ar: 'تمثيل حدود متتالية عددية واستكشاف سلوكها بالمجدول / GeoGebra', fr: 'Exploration numérique des suites (tableur/GeoGebra)', weight: 1.5 },
+              { badge: 'نشاط بنائي', ar: 'أنشطة تمهيدية للنمذجة بمتتالية صريحة ومتتالية ترجعية', fr: 'Activité : modélisation par suite explicite et récurrente', weight: 0.75 },
+              { badge: 'تعريف', ar: 'طرق تعريف متتالية عددية (الحد العام، العلاقة الترجعية)', fr: 'Modes de génération d’une suite numérique', weight: 1 },
+              { badge: 'تعريف', ar: 'المتتالية المكبورة والمصغورة والمحدودة، ورتابة متتالية', fr: 'Suites majorées, minorées, bornées et monotonie', weight: 1.25 },
+              { badge: 'طريقة', ar: 'توظيف الاستدلال بالترجع في إثبات المحدودية والرتابة', fr: 'Utilisation de la récurrence pour bornes et monotonie', weight: 1.25 },
+            ],
+          },
+          {
+            ar: 'II. المتتاليات الحسابية والهندسية',
+            fr: 'II. Suites arithmétiques et géométriques',
+            items: [
+              { badge: 'تعريف', ar: 'المتتالية الحسابية: الحد العام، خاصية الوسط ومجموع حدود متتابعة', fr: 'Suite arithmétique : terme général et somme de termes', weight: 1.5 },
+              { badge: 'تعريف', ar: 'المتتالية الهندسية: الحد العام، خاصية الوسط ومجموع حدود متتابعة', fr: 'Suite géométrique : terme général et somme de termes', weight: 1.5 },
+              { badge: 'تطبيق', ar: r`دراسة متتاليات من نوع $u_{n+1}=au_n+b$ باستعمال متتالية مساعدة`, fr: r`Suites $u_{n+1}=au_n+b$ via suite auxiliaire`, weight: 1.5 },
+              { badge: 'TICE', ar: 'تمثيل حدود متتالية عددية واستكشاف سلوكها بالمجدول / GeoGebra', fr: 'Exploration numérique des suites (tableur/GeoGebra)', weight: 1.25 },
             ],
           },
         ],
@@ -649,12 +667,22 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
         capacitiesFR: ['Appliquer les formules de transformation et résoudre équations/inéquations'],
         sections: [
           {
-            ar: 'I. صيغ التحويل والمعادلات المثلثية',
-            fr: 'I. Transformations et équations trigonométriques',
+            ar: 'I. صيغ التحويل المثلثية',
+            fr: 'I. Formules de transformation trigonométriques',
             items: [
-              { badge: 'خاصية', ar: 'صيغ الجمع $\\cos(a\\pm b)$ و$\\sin(a\\pm b)$ و$\\tan(a\\pm b)$ وصيغ الضعف', fr: 'Formules d’addition et de duplication', weight: 2.5 },
-              { badge: 'خاصية', ar: r`تحويل مجموع إلى جداء وجداء إلى مجموع، وتحويل $a\cos x+b\sin x$`, fr: 'Transformation somme↔produit et a cos x + b sin x', weight: 2.5 },
-              { badge: 'طريقة', ar: 'حل معادلات ومتراجحات مثلثية وتوظيف الدائرة المثلثية', fr: 'Équations et inéquations trigonométriques', weight: 3 },
+              { badge: 'نشاط بنائي', ar: r`استنتاج $\cos(a-b)$ انطلاقا من الجداء السلمي على الدائرة المثلثية`, fr: r`Activité : démonstration de $\cos(a-b)$ par produit scalaire`, weight: 0.75 },
+              { badge: 'خاصية', ar: 'صيغ الجمع $\\cos(a\\pm b)$ و$\\sin(a\\pm b)$ و$\\tan(a\\pm b)$', fr: 'Formules d’addition pour cos, sin et tan', weight: 1.25 },
+              { badge: 'خاصية', ar: 'صيغ ضعف الزاوية ونصف الزاوية وتطبيقات في الحساب المثلثي', fr: 'Formules de duplication et de l’arc moitié', weight: 1 },
+              { badge: 'خاصية', ar: 'تحويل مجموع إلى جداء وجداء إلى مجموع', fr: 'Transformations somme ↔ produit', weight: 1.25 },
+            ],
+          },
+          {
+            ar: 'II. المعادلات والمتراجحات المثلثية',
+            fr: 'II. Équations et inéquations trigonométriques',
+            items: [
+              { badge: 'طريقة', ar: r`تحويل التعبير $a\cos x+b\sin x$ باستعمال $\sqrt{a^2+b^2}$`, fr: r`Transformation de $a\cos x+b\sin x$`, weight: 1.25 },
+              { badge: 'تطبيق', ar: 'حل المعادلات المثلثية في $\\mathbb{R}$ وفي مجال معلوم', fr: 'Résolution d’équations trigonométriques sur $\\mathbb{R}$ et sur un intervalle', weight: 1.25 },
+              { badge: 'تطبيق', ar: 'حل المتراجحات المثلثية باستعمال الدائرة المثلثية', fr: 'Résolution d’inéquations à l’aide du cercle trigonométrique', weight: 1.25 },
             ],
           },
         ],
@@ -709,10 +737,21 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. النهاية في نقطة وعند اللانهاية',
             fr: 'I. Limites en un point et à l’infini',
             items: [
-              { badge: 'نشاط بنائي', ar: 'نشاط عددي ومبياني حول سلوك دالة بجوار نقطة أو عند اللانهاية', fr: 'Activité : comportement d’une fonction près d’un point/infini', weight: 1 },
-              { badge: 'تعريف', ar: 'النهاية المنتهية واللامنتهية في نقطة (على اليمين واليسار) وعند $\\pm\\infty$', fr: 'Limites finies et infinies', weight: 2 },
-              { badge: 'خاصية', ar: 'نهايات الدوال المرجعية والحدودية والجذرية، والعمليات على النهايات', fr: 'Limites de référence et opérations', weight: 2.5 },
-              { badge: 'طريقة', ar: 'إزالة الأشكال غير المحددة (التعميل، المرافق)، النهايات المثلثية والمقارنة', fr: 'Levée d’indétermination, trigonométrie et comparaison', weight: 4.5 },
+              { badge: 'نشاط بنائي', ar: 'نشاط عددي ومبياني حول سلوك دالة بجوار نقطة أو عند اللانهاية', fr: 'Activité : comportement d’une fonction près d’un point/infini', weight: 0.75 },
+              { badge: 'تعريف', ar: 'النهاية المنتهية واللامنتهية في نقطة $x_0$ والنهاية على اليمين واليسار', fr: 'Limites finies/infinies en $x_0$, à droite et à gauche', weight: 1.25 },
+              { badge: 'تعريف', ar: 'النهاية المنتهية واللامنتهية عند $+\\infty$ و $-\\infty$', fr: 'Limites finies et infinies en $+\\infty$ et $-\\infty$', weight: 1 },
+              { badge: 'خاصية', ar: 'النهايات الاعتيادية للدوال المرجعية والعمليات الجبرية على النهايات', fr: 'Limites usuelles et opérations algébriques sur les limites', weight: 1.25 },
+            ],
+          },
+          {
+            ar: 'II. تقنيات حساب النهايات والمقارنة',
+            fr: 'II. Techniques de calcul et comparaison',
+            items: [
+              { badge: 'خاصية', ar: 'نهايات الدوال الحدودية والجذرية عند $\\pm\\infty$', fr: 'Limites des fonctions polynômes et rationnelles à l’infini', weight: 1 },
+              { badge: 'طريقة', ar: 'إزالة الأشكال غير المحددة بالتعميل والاختزال', fr: 'Levée d’indétermination par factorisation', weight: 1.25 },
+              { badge: 'طريقة', ar: 'إزالة الأشكال غير المحددة بالضرب في المرافق', fr: 'Levée d’indétermination par expression conjuguée', weight: 1.25 },
+              { badge: 'خاصية', ar: r`النهايات المثلثية الأساسية ($\frac{\sin x}{x}$, $\frac{\tan x}{x}$, $\frac{1-\cos x}{x^2}$ عند $0$)`, fr: 'Limites trigonométriques usuelles en 0', weight: 1.25 },
+              { badge: 'خاصية', ar: 'مصاديق النهاية والترتيب (المقارنة والتأطير)', fr: 'Théorèmes de comparaison et d’encadrement', weight: 1 },
             ],
           },
         ],
@@ -730,9 +769,12 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. تعريف وخاصيات الدوران',
             fr: 'I. Définition et propriétés',
             items: [
-              { badge: 'تعريف', ar: 'الدوران ذو المركز والزاوية الموجهة — الخاصية المميزة', fr: 'Définition de la rotation et propriété caractéristique', weight: 2 },
-              { badge: 'خاصية', ar: 'الحفاظ على المسافة، قياس الزوايا، الاستقامية والمرجح', fr: 'Conservation des distances, angles et barycentre', weight: 2 },
-              { badge: 'تطبيق', ar: 'صور الأشكال الاعتيادية ومسائل هندسية في المثلثات والمضلعات', fr: 'Images des figures usuelles et exercices', weight: 2 },
+              { badge: 'نشاط بنائي', ar: 'نشاط هندسي استكشافي للتعرف على الدوران وتحديد عناصره المميزة', fr: 'Activité : découverte géométrique de la rotation', weight: 0.75 },
+              { badge: 'تعريف', ar: 'الدوران ذو المركز والزاوية الموجهة وتحديد صورة نقطة', fr: 'Définition de la rotation et image d’un point', weight: 1 },
+              { badge: 'خاصية', ar: 'الخاصية المميزة للدوران والتقابل العكسي', fr: 'Propriété caractéristique de la rotation et réciproque', weight: 1 },
+              { badge: 'خاصية', ar: 'الحفاظ على المسافة، قياس الزوايا الموجهة، الاستقامية والمرجح', fr: 'Conservation des distances, angles orientés et barycentre', weight: 1 },
+              { badge: 'خاصية', ar: 'صور الأشكال الاعتيادية بدوران (قطعة، مستقيم، دائرة)', fr: 'Images des figures usuelles par une rotation', weight: 1 },
+              { badge: 'تطبيق', ar: 'توظيف الدوران في حل مسائل هندسية (تقايس، تعامد، نقط متداورة)', fr: 'Applications géométriques et exercices de synthèse', weight: 1.25 },
             ],
           },
         ],
@@ -756,17 +798,23 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             ar: 'I. الاشتقاق في نقطة وعلى مجال',
             fr: 'I. Dérivabilité en un point et sur un intervalle',
             items: [
-              { badge: 'تعريف', ar: 'العدد المشتق في نقطة، معادلة المماس، والتقريب التآلفي', fr: 'Nombre dérivé, tangente et approximation affine', weight: 2.5 },
-              { badge: 'تعريف', ar: 'الاشتقاق على اليمين واليسار — أنصاف المماس', fr: 'Dérivabilité à droite/gauche — demi-tangentes', weight: 2 },
-              { badge: 'خاصية', ar: 'الدالة المشتقة، العمليات ومشتقات الدوال الاعتيادية و$f(ax+b)$', fr: 'Opérations et tableau des dérivées', weight: 4 },
+              { badge: 'نشاط بنائي', ar: 'نشاط مقاربة لمعدل التغير وميل القاطع نحو ميل المماس (السرعة اللحظية)', fr: 'Activité : taux de variation, sécante et tangente', weight: 0.75 },
+              { badge: 'تعريف', ar: 'قابلية الاشتقاق في نقطة والعدد المشتق $f\'(x_0)$', fr: 'Dérivabilité en un point et nombre dérivé $f\'(x_0)$', weight: 1.25 },
+              { badge: 'خاصية', ar: 'التأويل الهندسي: معادلة المماس والتقريب التآلفي لدالة', fr: 'Équation de la tangente et approximation affine', weight: 1.25 },
+              { badge: 'تعريف', ar: 'الاشتقاق على اليمين وعلى اليسار — أنصاف المماس والنقط المزواة', fr: 'Dérivabilité à droite/gauche et demi-tangentes', weight: 1.5 },
+              { badge: 'خاصية', ar: 'الدالة المشتقة ومشتقات الدوال الاعتيادية', fr: 'Fonction dérivée et tableau des dérivées usuelles', weight: 1.25 },
+              { badge: 'خاصية', ar: 'العمليات على الدوال المشتقة ($u+v$, $\\lambda u$, $u\\cdot v$, $u/v$)', fr: 'Opérations sur les fonctions dérivées', weight: 1.5 },
+              { badge: 'خاصية', ar: r`مشتقة الدوال من الشكل $f(ax+b)$ و $u^n$ و $\sqrt{u}$`, fr: r`Dérivées de $f(ax+b)$, $u^n$ et $\sqrt{u}$`, weight: 1.5 },
             ],
           },
           {
             ar: 'II. تطبيقات الاشتقاق',
             fr: 'II. Applications de la dérivation',
             items: [
-              { badge: 'مبرهنة', ar: 'إشارة المشتقة ورتابة دالة — المطاريف المحلية والمطلقة', fr: 'Sens de variation et extremums', weight: 3.5 },
-              { badge: 'تطبيق', ar: 'مسائل الاستمثال (Optimisation) والمشتقة الثانية', fr: "Problèmes d'optimisation et dérivée seconde", weight: 2 },
+              { badge: 'مبرهنة', ar: 'العلاقة بين إشارة المشتقة الأولى ورتابة دالة على مجال', fr: 'Signe de la dérivée et sens de variation', weight: 1.5 },
+              { badge: 'خاصية', ar: 'المطاريف المحلية والمطلقة لدالة قابلة للاشتقاق', fr: 'Extremums locaux et globaux d’une fonction dérivable', weight: 1.25 },
+              { badge: 'تعريف', ar: 'المشتقة الثانية والمشتقات المتتالية وتوظيفاتها الأولية', fr: 'Dérivée seconde et applications', weight: 1 },
+              { badge: 'تطبيق', ar: 'مسائل الاستمثال (Optimisation) باستعمال المشتقة', fr: "Problèmes d'optimisation et modélisation", weight: 1.25 },
             ],
           },
         ],
@@ -781,13 +829,25 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
         capacitiesFR: ['Déterminer asymptotes, symétries, concavité et tracer les courbes'],
         sections: [
           {
-            ar: 'I. الفروع اللانهائية والتمثيل المبياني',
-            fr: 'I. Branches infinies et courbes',
+            ar: 'I. الفروع اللانهائية وعناصر التماثل',
+            fr: 'I. Branches infinies et éléments de symétrie',
             items: [
-              { badge: 'طريقة', ar: 'المقاربات الأفقية والعمودية والمائلة والفروع الشلجمية', fr: 'Asymptotes et branches paraboliques', weight: 3.5 },
-              { badge: 'خاصية', ar: 'التقعر، نقط الانعطاف وعناصر التماثل (محور ومركز التماثل)', fr: 'Concavité, inflexion et éléments de symétrie', weight: 2.5 },
-              { badge: 'تطبيق', ar: 'دراسة شاملة لدوال حدودية، متخاطة وجذرية وتمثيلها', fr: 'Études complètes de fonctions rationnelles/irrationnelles', weight: 4 },
-              { badge: 'TICE', ar: 'التحقق المبياني والحلول البارامترية باستعمال GeoGebra', fr: 'Vérification et exploration graphique avec GeoGebra', weight: 2 },
+              { badge: 'نشاط بنائي', ar: 'نشاط مبياني لاستكشاف السلوك المقارب لمنحنى عند اللانهاية وبجوار نقطة', fr: 'Activité : observation graphique du comportement asymptotique', weight: 0.75 },
+              { badge: 'طريقة', ar: 'المقاربات الأفقية والعمودية وتأويل النهايات هندسيا', fr: 'Asymptotes horizontales et verticales', weight: 1 },
+              { badge: 'طريقة', ar: 'المقارب المائل والوضع النسبي للمنحنى والمستقيم المقارب', fr: 'Asymptote oblique et position relative', weight: 1.25 },
+              { badge: 'طريقة', ar: 'الاتجاهات المقاربة والفروع الشلجمية في اتجاه المحورين أو مستقيم $y=ax$', fr: 'Branches paraboliques et directions asymptotiques', weight: 1.25 },
+              { badge: 'خاصية', ar: 'عناصر التماثل لمنحنى: محور التماثل ومركز التماثل', fr: 'Axe et centre de symétrie d’une courbe', weight: 1.25 },
+              { badge: 'خاصية', ar: 'مقاربة التقعر ونقطة الانعطاف عبر إشارة $f\'\'$ (تمهيد للثانية باك)', fr: 'Approche de la concavité et point d’inflexion via $f\'\'$', weight: 1 },
+            ],
+          },
+          {
+            ar: 'II. دراسة دوال وتمثيلها المبياني',
+            fr: 'II. Étude et représentation graphique',
+            items: [
+              { badge: 'تطبيق', ar: 'دراسة شاملة لدوال حدودية وتمثيلها المبياني', fr: 'Étude complète de fonctions polynômes', weight: 1.25 },
+              { badge: 'تطبيق', ar: 'دراسة شاملة لدوال متخاطة وجذرية وتمثيلها المبياني', fr: 'Étude complète de fonctions homographiques et rationnelles', weight: 1.5 },
+              { badge: 'تطبيق', ar: 'دراسة دوال لاجذرية ومثلثية بسيطة وتمثيلها المبياني', fr: 'Étude de fonctions irrationnelles et trigonométriques simples', weight: 1.5 },
+              { badge: 'TICE', ar: 'التحقق المبياني والحلول البارامترية باستعمال GeoGebra', fr: 'Vérification et exploration graphique avec GeoGebra', weight: 1.25 },
             ],
           },
         ],
@@ -802,13 +862,25 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
         capacitiesFR: ['Colinéarité, coplanarité et représentations analytiques dans l’espace'],
         sections: [
           {
-            ar: 'I. المتجهات والتحليلية في الفضاء',
-            fr: 'I. Vecteurs et étude analytique',
+            ar: 'I. المتجهات في الفضاء',
+            fr: 'I. Vecteurs dans l’espace',
             items: [
-              { badge: 'تعريف', ar: 'المتجهات في الفضاء، الاستقامية واستوائية ثلاث متجهات', fr: 'Vecteurs, colinéarité et coplanarité', weight: 3 },
-              { badge: 'خاصية', ar: 'الإحداثيات في معلم، التمثيل البارامتري لمستقيم ولمستوى', fr: 'Repère et représentations paramétriques', weight: 3.5 },
-              { badge: 'خاصية', ar: 'المعادلة الديكارتية لمستوى والأوضاع النسبية لمستقيمين ومستويين', fr: 'Équation cartésienne de plan et intersections', weight: 4 },
-              { badge: 'TICE', ar: 'تصور الأوضاع النسبية في الفضاء عبر GeoGebra 3D', fr: 'Visualisation 3D avec GeoGebra 3D', weight: 2.5 },
+              { badge: 'نشاط بنائي', ar: 'نشاط استكشافي حول الإزاحة والمتجهات في مجسمات اعتيادية', fr: 'Activité : vecteurs et translations dans un solide usuel', weight: 0.75 },
+              { badge: 'تعريف', ar: 'المتجهات في الفضاء، العمليات، واستقامية متجهتين واستقامية ثلاث نقط', fr: 'Vecteurs de l’espace, opérations et colinéarité', weight: 1.25 },
+              { badge: 'تعريف', ar: 'المتجهات المستوائية وتعبير متجهة بدلالة متجهتين غير مستقيميتين', fr: 'Coplanarité de trois vecteurs', weight: 1.25 },
+              { badge: 'خاصية', ar: 'الأساس والمعلم في الفضاء، الإحداثيات، والشرط التحليلي للاستوائية (المحددة)', fr: 'Base, repère, coordonnées et déterminant de coplanarité', weight: 1.5 },
+            ],
+          },
+          {
+            ar: 'II. التحليلية في الفضاء',
+            fr: 'II. Géométrie analytique dans l’espace',
+            items: [
+              { badge: 'خاصية', ar: 'التمثيل البارامتري لمستقيم في الفضاء معرف بنقطة ومتجهة موجهة', fr: 'Représentation paramétrique d’une droite dans l’espace', weight: 1.25 },
+              { badge: 'خاصية', ar: 'التمثيل البارامتري لمستوى معرف بنقطة ومتجهتين غير مستقيميتين', fr: 'Représentation paramétrique d’un plan', weight: 1.25 },
+              { badge: 'خاصية', ar: 'المعادلة الديكارتية لمستوى في الفضاء', fr: 'Équation cartésienne d’un plan', weight: 1.5 },
+              { badge: 'طريقة', ar: 'الأوضاع النسبية لمستقيمين في الفضاء تحليليا (التوازي، التقاطع، عدم الاستوائية)', fr: 'Positions relatives de deux droites dans l’espace', weight: 1.25 },
+              { badge: 'طريقة', ar: 'الأوضاع النسبية لمستقيم ومستوى ولمستويين في الفضاء', fr: 'Intersections droite-plan et plan-plan', weight: 1.5 },
+              { badge: 'TICE', ar: 'تصور الأوضاع النسبية والتقاطعات في الفضاء عبر GeoGebra 3D', fr: 'Visualisation 3D avec GeoGebra 3D', weight: 1.5 },
             ],
           },
         ],
@@ -1567,161 +1639,12 @@ CURRICULA_1BAC_TC['TCLSH_S2'] = {
 
 // =========================================================================
 // 1BAC LETTRES & SCIENCES HUMAINES (1BLSH) — S1 (2h/semaine, 24h+6h=30h)
+// 1BLSH_S1 معرَّفة في src/data/curricula_lsh.ts وفق التوزيع الدوري الرسمي (4 دروس، معامل 1)
 // المرجع: التوجيهات التربوية والأطر المرجعية للامتحان الجهوي الموحد — 1BAC LSH
-// =========================================================================
-CURRICULA_1BAC_TC['1BLSH_S1'] = {
-  key: '1BLSH_S1',
-  trackCode: '1BLSH',
-  semester: 1,
-  name: 'الأولى باكالوريا آداب وعلوم إنسانية — الأسدس الأول',
-  nameFR: '1ère Bac Lettres & Sciences Humaines — Semestre I',
-  short: '1BAC LSH · S1',
-  cover: 'السنة الأولى من سلك الباكالوريا — شعبة الآداب والعلوم الإنسانية (امتحان جهوي)',
-  coverFR: r`1\textsuperscript{ère} Bac Lettres et Sciences Humaines`,
-  weeklyHours: 2,
-  coefficient: 2,
-  dsCount: 2,
-  dsDurationHours: 1,
-  dmCount: 2,
-  file: 'cahier_textes_1BAC_LSH_S1',
-  defaultClasses: ['1BAC LSH1', '1BAC LSH2'],
-  diagnosticItems: [
-    ...BASE_DIAG_COMMON,
-    { id: 'D4', badge: 'دعم 1', ar: 'النسب المئوية، التناسبية والمعادلات من الدرجة الأولى والثانية', fr: 'Pourcentages, proportionnalité et équations 1er/2nd degré' },
-    { id: 'D5', badge: 'دعم 2', ar: 'عموميات حول الدوال العددية والنظمات (الجذع المشترك)', fr: 'Généralités sur les fonctions et systèmes 2×2 (TC)' },
-  ],
-  chapters: [
-    {
-      id: 'L1',
-      ar: 'مبادئ في المنطق',
-      fr: 'Notions de Logique',
-      h: 6,
-      w: '1 – 3',
-      capacities: [
-        'التعرف على العبارة الرياضية وتحديد قيمة حقيقتها وبناء نفي عبارة وعبارات مركبة باستعمال الروابط المنطقية',
-        'استعمال المكممين الكوني $\\forall$ والوجودي $\\exists$ في صياغة عبارات بسيطة ونفيها',
-        'توظيف أنماط الاستدلال البسيط (المثال المضاد، فصل الحالات، التكافؤات المتتالية) في براهين ملائمة',
-      ],
-      capacitiesFR: [
-        'Identifier une proposition, déterminer sa valeur de vérité et utiliser les connecteurs logiques',
-        'Utiliser les quantificateurs $\\forall$ et $\\exists$ et exprimer la négation d’une proposition',
-        'Employer le contre-exemple, la disjonction des cas et les équivalences successives',
-      ],
-      sections: [
-        {
-          ar: 'I. العبارات والعمليات المنطقية وجداول الحقيقة',
-          fr: 'I. Propositions, connecteurs logiques et tables de vérité',
-          items: [
-            { badge: 'نشاط بنائي', ar: 'أنشطة تمهيدية حول العبارة الرياضية وقيمة الحقيقة والنفي $\\overline{P}$', fr: 'Activité : proposition, valeur de vérité et négation', weight: 1.5 },
-            { badge: 'تعريف', ar: 'العمليات المنطقية: العطف ($P \\land Q$)، الفصل ($P \\lor Q$)، الاستلزام ($P \\Rightarrow Q$) والتكافؤ ($P \\Leftrightarrow Q$)', fr: 'Connecteurs : conjonction, disjonction, implication et équivalence', weight: 2 },
-          ],
-        },
-        {
-          ar: 'II. الدوال العبارية والمكممات وأنماط الاستدلال',
-          fr: 'II. Quantificateurs et modes de raisonnement',
-          items: [
-            { badge: 'تعريف', ar: r`الدالة العبارية، المكمم الكوني $\forall$ والمكمم الوجودي $\exists$ ونفي عبارة مكممة`, fr: r`Fonction propositionnelle, quantificateurs $\forall, \exists$ et négation`, weight: 1.5 },
-            { badge: 'طريقة', ar: 'أنماط الاستدلال البسيط: المثال المضاد، فصل الحالات، والاستلزام المضاد للعكس', fr: 'Contre-exemple, disjonction des cas et contraposée', weight: 1 },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'L2',
-      ar: 'الحساب العددي: التناسبية، المعادلات والمتراجحات والنظمات',
-      fr: 'Calcul Numérique : Proportionnalité, Équations, Inéquations et Systèmes',
-      h: 10,
-      w: '4 – 10',
-      capacities: [
-        'حل مسائل تؤول إلى التناسبية وحساب النسب المئوية (الزيادة، التخفيض، السلم)',
-        'حل معادلات ومتراجحات من الدرجة الثانية بمجهول واحد باستعمال المميز $\\Delta$ ودراسة إشارة ثلاثية الحدود',
-        'حل نظمات معادلتين من الدرجة الأولى بمجهولين جبريا ومبيانيا وتوظيفها في ترييض مسائل',
-      ],
-      capacitiesFR: [
-        'Résoudre des problèmes de proportionnalité, pourcentages (hausse, baisse) et échelles',
-        'Résoudre équations et inéquations du 2nd degré par $\\Delta$ et étudier le signe d’un trinôme',
-        'Résoudre des systèmes 2×2 algébriquement et graphiquement et modéliser des problèmes',
-      ],
-      sections: [
-        {
-          ar: 'I. التناسبية والنسب المئوية وسلم التصاميم',
-          fr: 'I. Proportionnalité, pourcentages et échelles',
-          items: [
-            { badge: 'نشاط بنائي', ar: 'جدول التناسبية، معامل التناسبية، الرابع المتناسب وتطبيقات في الحياة اليومية', fr: 'Tableau de proportionnalité, coefficient et quatrième proportionnelle', weight: 1.5 },
-            { badge: 'خاصية', ar: 'النسب المئوية: حساب نسبة مئوية، نسبة الزيادة ونسبة التخفيض ($1\\pm \\frac{t}{100}$) والسلم', fr: 'Pourcentages : hausse, baisse $(1\\pm t/100)$ et échelle', weight: 2 },
-          ],
-        },
-        {
-          ar: 'II. المعادلات والمتراجحات من الدرجة الثانية بمجهول واحد',
-          fr: 'II. Équations et inéquations du second degré à une inconnue',
-          items: [
-            { badge: 'طريقة', ar: r`حل المعادلة $ax^2+bx+c=0$ بالمميز $\Delta=b^2-4ac$ وتعميل ثلاثية الحدود`, fr: r`Résolution de $ax^2+bx+c=0$ par $\Delta$ et factorisation`, weight: 2 },
-            { badge: 'خاصية', ar: r`إشارة ثلاثية الحدود $ax^2+bx+c$ وحل متراجحات من الدرجة الثانية (ومعادلات تؤول إليها)`, fr: r`Signe du trinôme $ax^2+bx+c$ et inéquations du 2nd degré`, weight: 2 },
-          ],
-        },
-        {
-          ar: 'III. نظمات معادلتين من الدرجة الأولى بمجهولين',
-          fr: 'III. Systèmes de deux équations du 1er degré à deux inconnues',
-          items: [
-            { badge: 'طريقة', ar: 'حل نظمة معادلتين بمجهولين: التعويض، التأليفة الخطية وطريقة المحددة', fr: 'Résolution de systèmes 2×2 : substitution, combinaison et déterminant', weight: 1.5 },
-            { badge: 'تطبيق', ar: 'ترييض وحل مسائل اقتصادية واجتماعية باستعمال المعادلات والنظمات', fr: 'Mise en équation et résolution de problèmes concrets', weight: 1 },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'L3',
-      ar: 'عموميات حول الدوال العددية',
-      fr: 'Généralités sur les Fonctions Numériques',
-      h: 8,
-      w: '10 – 15',
-      capacities: [
-        'تحديد مجموعة تعريف دالة عددية ودراسة زوجيتها وفرديتها وتأويل ذلك مبيانيا',
-        'تحديد رتابة دالة ومطاريفها ومقارنة دالتين انطلاقا من صيغتيهما أو من تمثيلهما المبياني',
-        'استعمال التمثيل المبياني لحل معادلات $f(x)=k$ و $f(x)=g(x)$ ومتراجحات مرتبطة بها',
-      ],
-      capacitiesFR: [
-        'Déterminer le domaine de définition et étudier la parité d’une fonction',
-        'Étudier monotonie, extremums et comparer deux fonctions algébriquement et graphiquement',
-        'Résoudre graphiquement des équations $f(x)=k$, $f(x)=g(x)$ et inéquations associées',
-      ],
-      sections: [
-        {
-          ar: 'I. مجموعة التعريف، الزوجية، الرتابة والمطاريف',
-          fr: 'I. Domaine, parité, monotonie et extremums',
-          items: [
-            { badge: 'تذكير', ar: 'مجموعة تعريف دالة حدودية أو جذرية، وصورة وسوابق عدد، ومنحنى دالة', fr: 'Domaine de définition, images, antécédents et courbe', weight: 2 },
-            { badge: 'تعريف', ar: 'الدالة الزوجية والدالة الفردية وعناصر التماثل في معلم متعامد', fr: 'Fonctions paires/impaires et symétries de la courbe', weight: 2 },
-            { badge: 'خاصية', ar: 'معدل التغير، رتابة دالة على مجال، جدول التغيرات والقيم القصوى والدنيا', fr: 'Taux de variation, monotonie, tableau de variations et extremums', weight: 2 },
-          ],
-        },
-        {
-          ar: 'II. الدوال المحدودة ومقارنة دالتين والحل المبياني',
-          fr: 'II. Fonctions bornées, comparaison et résolution graphique',
-          items: [
-            { badge: 'تعريف', ar: 'الدالة المكبورة، المصغورة، المحدودة ومقارنة دالتين (الوضع النسبي لمنحنيين)', fr: 'Fonctions majorées, minorées, bornées et position relative', weight: 1 },
-            { badge: 'تطبيق', ar: 'الحل المبياني لمعادلات ومتراجحات $f(x)=k$ و $f(x)\\le g(x)$ (أنشطة تطبيقية)', fr: 'Résolution graphique de $f(x)=k$ et $f(x)\\le g(x)$', weight: 1 },
-          ],
-        },
-      ],
-    },
-  ],
-  weeks: [
-    [['L1', 2]], [['L1', 2]], [['DM1g', 0], ['L1', 2]], [['L2', 2]], [['DM1c', 1], ['L2', 1]],
-    [['DS1', 1], ['L2', 1]], [['DS1c', 1], ['L2', 1]], [['L2', 2]], [['DM2g', 0], ['L2', 2]], [['L2', 1], ['L3', 1]],
-    [['DM2c', 1], ['L3', 1]], [['L3', 2]], [['L3', 2]], [['L3', 1], ['DS2', 1]], [['L3', 1], ['DS2c', 1]],
-  ],
-  evals: [
-    { id: 'DM1', type: 'DM', n: 1, g: 'DM1g', c: 'DM1c', after: 'L1', ch: 'مبادئ في المنطق + بداية التناسبية', chFR: 'Notions de logique & proportionnalité', durationHours: 1 },
-    { id: 'DS1', type: 'DS', n: 1, g: 'DS1', c: 'DS1c', after: 'L1', ch: 'مبادئ في المنطق + التناسبية والنسب المئوية', chFR: 'Logique & proportionnalité/pourcentages', durationHours: 1, comp: [['مبادئ في المنطق', 55], ['التناسبية والنسب المئوية', 45]] },
-    { id: 'DM2', type: 'DM', n: 2, g: 'DM2g', c: 'DM2c', after: 'L2', ch: 'المعادلات والمتراجحات من الدرجة 2 والنظمات', chFR: 'Équations/inéquations 2nd degré & systèmes', durationHours: 1 },
-    { id: 'DS2', type: 'DS', n: 2, g: 'DS2', c: 'DS2c', after: 'L3', ch: 'المعادلات والنظمات + عموميات حول الدوال العددية', chFR: 'Équations/systèmes & généralités sur les fonctions', durationHours: 1, comp: [['المعادلات والمتراجحات والنظمات', 50], ['عموميات حول الدوال العددية', 50]] },
-  ],
-};
 
 // =========================================================================
 // 1BAC LETTRES & SCIENCES HUMAINES (1BLSH) — S2 (2h/semaine, 24h+6h=30h)
-// تحضير للامتحان الجهوي الموحد (المتتاليات، التعداد، النهايات، الاشتقاق ودراسة الدوال)
+// تحضير للامتحان الجهوي الموحد (التعداد، النهايات، الاشتقاق ودراسة الدوال)
 // =========================================================================
 CURRICULA_1BAC_TC['1BLSH_S2'] = {
   key: '1BLSH_S2',
@@ -1764,16 +1687,18 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
           ar: 'I. المبدأ الأساسي للتعداد وشجرة الاختيارات',
           fr: 'I. Principe fondamental du dénombrement et arbres',
           items: [
-            { badge: 'نشاط بنائي', ar: 'شجرة الاختيارات، المبدأ الأساسي للتعداد (مبدأ الجداء) ورئيسي مجموعة منتهية', fr: 'Arbre de choix, principe fondamental et cardinal', weight: 1.5 },
+            { badge: 'نشاط بنائي', ar: 'أنشطة ملموسة وشجرة الاختيارات لاكتشاف المبدأ الأساسي للتعداد', fr: 'Activité : situations concrètes et arbre de choix', weight: 0.75 },
+            { badge: 'تعريف', ar: 'المبدأ الأساسي للتعداد (مبدأ الجداء) ورئيسي مجموعة منتهية', fr: 'Principe fondamental du dénombrement et cardinal d’un ensemble fini', weight: 1 },
           ],
         },
         {
-          ar: 'II. الترتيبات، التبديلات والتأليفات',
-          fr: 'II. Arrangements, permutations et combinaisons',
+          ar: 'II. الترتيبات، التبديلات والتأليفات ونمذجة السحبات',
+          fr: 'II. Arrangements, permutations, combinaisons et tirages',
           items: [
-            { badge: 'تعريف', ar: 'الترتيبات بتكرار $n^p$، الترتيبات بدون تكرار $A_n^p$ والتبديلات $n!$', fr: 'Arrangements avec/sans répétition ($n^p$, $A_n^p$) et permutations ($n!$)', weight: 2 },
-            { badge: 'تعريف', ar: 'التأليفات $C_n^p=\\frac{A_n^p}{p!}$ وخاصياتها ($C_n^p=C_n^{n-p}$)', fr: 'Combinaisons $C_n^p$ et propriétés', weight: 1.5 },
-            { badge: 'تطبيق', ar: 'وضعيات السحب (في آن واحد، بالتتابع وبإحلال، بالتتابع وبدون إحلال) وتمارين الامتحان الجهوي', fr: 'Modélisation des tirages et exercices type examen régional', weight: 1 },
+            { badge: 'تعريف', ar: 'الترتيبات بتكرار $n^p$ والترتيبات بدون تكرار $A_n^p$', fr: 'Arrangements avec répétition ($n^p$) et sans répétition ($A_n^p$)', weight: 1 },
+            { badge: 'تعريف', ar: 'التبديلات $n!$ والتأليفات $C_n^p=\\frac{A_n^p}{p!}$ وخاصياتها ($C_n^p=C_n^{n-p}$)', fr: 'Permutations ($n!$) et combinaisons ($C_n^p$)', weight: 1.25 },
+            { badge: 'طريقة', ar: 'نمذجة وضعيات السحب (تآنيا، بالتتابع وبإحلال، بالتتابع وبدون إحلال)', fr: 'Modélisation des tirages (simultané, successif avec/sans remise)', weight: 1 },
+            { badge: 'تطبيق', ar: 'تطبيقات وتمارين نموذجية من الامتحان الجهوي الموحد', fr: 'Exercices d’application type Examen Régional', weight: 1 },
           ],
         },
       ],
@@ -1794,11 +1719,20 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
       ],
       sections: [
         {
-          ar: 'I. النهايات الاعتيادية والعمليات على النهايات',
-          fr: 'I. Limites usuelles et opérations sur les limites',
+          ar: 'I. مقاربة مفهوم النهاية والنهايات الاعتيادية',
+          fr: 'I. Approche de la notion de limite et limites usuelles',
           items: [
-            { badge: 'تعريف', ar: 'النهاية عند نقطة $x_0$، النهاية على اليمين وعلى اليسار، والنهاية عند $\\pm\\infty$', fr: 'Limite en $x_0$, limites à droite/gauche et limites en $\\pm\\infty$', weight: 2 },
-            { badge: 'خاصية', ar: 'نهايات الدوال الحدودية والجذرية عند $\\pm\\infty$ وإزالة الشكل غير المحدد $\\frac{0}{0}$ بالتعميل', fr: 'Limites des polynômes/rationnelles et levée de FI $0/0$', weight: 2 },
+            { badge: 'نشاط بنائي', ar: 'مقاربة حدسية ومبيانية لسلوك دالة بجوار نقطة وعند اللانهاية', fr: 'Activité : approche intuitive et graphique des limites', weight: 0.75 },
+            { badge: 'تعريف', ar: 'النهاية عند نقطة $x_0$، النهاية على اليمين وعلى اليسار، والنهاية عند $\\pm\\infty$', fr: 'Limite en $x_0$, limites à droite/à gauche et limites en $\\pm\\infty$', weight: 1 },
+            { badge: 'خاصية', ar: 'النهايات الاعتيادية والعمليات الجبرية على النهايات', fr: 'Limites usuelles et opérations sur les limites', weight: 1 },
+          ],
+        },
+        {
+          ar: 'II. نهايات الدوال الحدودية والجذرية وإزالة الأشكال غير المحددة',
+          fr: 'II. Limites des polynômes/rationnelles et formes indéterminées',
+          items: [
+            { badge: 'خاصية', ar: 'نهايات الدوال الحدودية والدوال الجذرية عند $+\\infty$ و $-\\infty$', fr: 'Limites des fonctions polynômes et rationnelles en $\\pm\\infty$', weight: 1 },
+            { badge: 'طريقة', ar: 'إزالة الشكل غير المحدد $\\frac{0}{0}$ بالتعميل + تمارين من الامتحان الجهوي', fr: 'Levée de l’indétermination $0/0$ par factorisation (type Régional)', weight: 1.25 },
           ],
         },
       ],
@@ -1824,16 +1758,22 @@ CURRICULA_1BAC_TC['1BLSH_S2'] = {
           ar: 'I. العدد المشتق، المماس والدالة المشتقة',
           fr: 'I. Nombre dérivé, tangente et fonction dérivée',
           items: [
-            { badge: 'تعريف', ar: 'قابلية الاشتقاق في نقطة $x_0$، العدد المشتق $f\'(x_0)$ ومعادلة المماس $y=f\'(x_0)(x-x_0)+f(x_0)$', fr: 'Nombre dérivé $f\'(x_0)$ et équation de la tangente', weight: 1.5 },
-            { badge: 'خاصية', ar: 'مشتقات الدوال الاعتيادية والعمليات على الدوال المشتقة ($u+v$, $ku$, $u\\cdot v$, $u/v$)', fr: 'Dérivées usuelles et opérations sur les fonctions dérivées', weight: 1.5 },
+            { badge: 'نشاط بنائي', ar: 'مقاربة مبيانية للعدد المشتق انطلاقا من ميل القاطع نحو ميل المماس', fr: 'Activité : du coefficient directeur de la sécante au nombre dérivé', weight: 0.75 },
+            { badge: 'تعريف', ar: 'قابلية الاشتقاق في نقطة $x_0$ والعدد المشتق $f\'(x_0)$', fr: 'Dérivabilité en un point $x_0$ et nombre dérivé $f\'(x_0)$', weight: 1 },
+            { badge: 'خاصية', ar: 'التأويل الهندسي للعدد المشتق: معادلة المماس $y=f\'(x_0)(x-x_0)+f(x_0)$', fr: 'Interprétation géométrique et équation de la tangente', weight: 1 },
+            { badge: 'خاصية', ar: 'الدالة المشتقة ومشتقات الدوال الاعتيادية ($c$, $ax+b$, $x^n$, $\\frac{1}{x}$)', fr: 'Fonction dérivée et dérivées des fonctions usuelles', weight: 1 },
+            { badge: 'خاصية', ar: 'العمليات على الدوال المشتقة ($u+v$, $ku$, $u\\cdot v$, $u/v$)', fr: 'Opérations sur les fonctions dérivées ($u+v$, $ku$, $uv$, $u/v$)', weight: 1.25 },
           ],
         },
         {
           ar: 'II. تطبيقات الاشتقاق ودراسة وتمثيل الدوال',
           fr: 'II. Applications de la dérivation et représentation graphique',
           items: [
-            { badge: 'مبرهنة', ar: 'العلاقة بين إشارة $f\'(x)$ ورتابة الدالة $f$ والمطاريف (جدول التغيرات)', fr: 'Signe de $f\'$, monotonie, extremums et tableau de variations', weight: 1.5 },
-            { badge: 'تطبيق', ar: 'دراسة وتمثيل دوال حدودية من الدرجة 2 و3 ودوال متخاطة $\\frac{ax+b}{cx+d}$ (تحضير للجهوي)', fr: 'Étude et tracé de polynômes (deg 2, 3) et fonctions homographiques', weight: 1.5 },
+            { badge: 'مبرهنة', ar: 'العلاقة بين إشارة $f\'(x)$ ورتابة الدالة $f$ على مجال', fr: 'Signe de $f\'$ et sens de variation sur un intervalle', weight: 1 },
+            { badge: 'خاصية', ar: 'المطاريف (القيم القصوى والدنيا) وإنشاء جدول التغيرات', fr: 'Extremums et construction du tableau de variations', weight: 1 },
+            { badge: 'تطبيق', ar: 'دراسة شاملة وتمثيل دوال حدودية من الدرجة 2 و 3', fr: 'Étude et courbe de fonctions polynômes de degré 2 et 3', weight: 1.5 },
+            { badge: 'تطبيق', ar: 'دراسة شاملة وتمثيل دوال متخاطة $\\frac{ax+b}{cx+d}$ (المقاربات وجدول التغيرات)', fr: 'Étude et courbe de fonctions homographiques $\\frac{ax+b}{cx+d}$', weight: 1.25 },
+            { badge: 'تطبيق', ar: 'القراءة والحل المبياني للمعادلات والمتراجحات + مواضيع الامتحان الجهوي', fr: 'Résolutions graphiques et sujets de l’Examen Régional Unifié', weight: 1.25 },
           ],
         },
       ],
