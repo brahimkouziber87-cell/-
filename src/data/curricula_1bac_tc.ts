@@ -1571,7 +1571,8 @@ CURRICULA_1BAC_TC['TCLSH_S2'] = {
           fr: 'I. Définition, parité, monotonie et extremums',
           items: [
             { badge: 'نشاط بنائي', ar: 'قراءة مبيانية لجدول قيم ومنحنى وتحديد الصور والسوابق', fr: 'Activité : lecture graphique de courbe, images et antécédents', weight: 1 },
-            { badge: 'تعريف', ar: 'مفهوم الدالة العددية ومجموعة التعريف والتمثيل المبياني', fr: 'Fonction numérique, domaine et courbe représentative', weight: 1 },
+            { badge: 'تعريف', ar: 'مفهوم الدالة العددية ومجموعة التعريف والتمثيل المبياني', fr: 'Fonction numérique, domaine et courbe représentative', weight: 0.75 },
+          { badge: 'تذكير', ar: r`تذكير بالدوال الخطية والتآلفية $x\mapsto ax+b$ وتمثيلها المبياني (مستقيم)`, fr: r`Rappel : fonctions linéaires et affines $x\mapsto ax+b$ et leur représentation`, weight: 0.5 },
             { badge: 'تعريف', ar: 'الدالة الزوجية والدالة الفردية وتناظر منحنييهما', fr: 'Fonctions paires/impaires et symétries de la courbe', weight: 1.25 },
             { badge: 'تعريف', ar: 'تغيرات دالة، التزايد والتناقص ومعدل التغير', fr: 'Sens de variation et taux de variation', weight: 1.25 },
             { badge: 'خاصية', ar: 'جدول التغيرات والقيم القصوى والدنيا (المطاريف)', fr: 'Tableau de variations et extremums', weight: 1 },
@@ -1583,7 +1584,7 @@ CURRICULA_1BAC_TC['TCLSH_S2'] = {
           items: [
             { badge: 'خاصية', ar: r`دراسة وتمثيل الدالة $x\mapsto ax^2$ (الشلجم ومحور التماثل)`, fr: r`Étude de la fonction carrée $x\mapsto ax^2$ (parabole)`, weight: 1.25 },
             { badge: 'خاصية', ar: r`دراسة وتمثيل الدالة $x\mapsto \frac{a}{x}$ (الهذلول ومركز التماثل)`, fr: r`Étude de la fonction inverse $x\mapsto a/x$ (hyperbole)`, weight: 1.25 },
-            { badge: 'تطبيق', ar: 'الحل المبياني لمعادلات $f(x)=k$ ومتراجحات بسيطة', fr: 'Résolution graphique d’équations et d’inéquations', weight: 1 },
+            { badge: 'تطبيق', ar: 'الحل المبياني لمعادلات $f(x)=k$ ومتراجحات بسيطة', fr: 'Résolution graphique d’équations et d’inéquations', weight: 0.75 },
           ],
         },
       ],
