@@ -6,6 +6,7 @@ import type {
 } from '../types';
 import { CURRICULA_1BAC_TC } from './curricula_1bac_tc';
 import { CURRICULA_2BAC } from './curricula_2bac';
+import { CURRICULA_EXTRA } from './curricula_extra';
 import { CURRICULA_LSH } from './curricula_lsh';
 import { getTrackNorm } from './norms';
 
@@ -14,6 +15,8 @@ const BASE_RAW_CURRICULA: Record<string, LevelCurriculum> = {
   ...CURRICULA_1BAC_TC,
   // TCLSH_S1 و 1BLSH_S1 حسب التوزيع الدوري الرسمي (5 دروس و 4 دروس)
   ...CURRICULA_LSH,
+  // 2BLSH و 1BECO
+  ...CURRICULA_EXTRA,
 };
 
 function deriveSharedTrackSemesters(

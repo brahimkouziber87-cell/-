@@ -10,6 +10,7 @@ import type {
   AppConfig,
   ChapterRaw,
   ClassConfig,
+  DiagMastery,
   EvalAbsentStudent,
   EvalPaperAttachment,
   EvalRecord,
@@ -400,6 +401,12 @@ export function sanitizeState(raw: unknown, def: SemesterState): SemesterState {
     if (isPlainObject(v)) Object.entries(v).forEach(([k, s]) => typeof s === 'string' && (out[k] = s));
     return out;
   };
+  const grid: Record<string, DiagMastery> = {};
+  if (isPlainObject(diag.grid)) {
+    Object.entries(diag.grid).forEach(([k, val]) => {
+      if (val === 'M' || val === 'P' || val === 'N') grid[k] = val;
+    });
+  }
   const customChapters = sanitizeCustomChapters(obj.customChapters);
   const lessonSheets = sanitizeLessonSheets(obj.lessonSheets);
   return {
@@ -418,6 +425,7 @@ export function sanitizeState(raw: unknown, def: SemesterState): SemesterState {
         struggling: numOrEmpty(t.struggling, 0, 200),
         plan: str(t.plan),
       })),
+      ...(Object.keys(grid).length > 0 ? { grid } : {}),
     },
     students: sanitizeStudents(obj.students),
     meetings: Array.isArray(obj.meetings) ? sanitizeMeetings(obj.meetings) : def.meetings,

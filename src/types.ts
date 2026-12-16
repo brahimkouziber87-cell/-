@@ -146,6 +146,8 @@ export interface FreeSessionEntry {
   homework?: string;
 }
 
+export type DiagMastery = 'M' | 'P' | 'N';
+
 export interface DiagnosticRecord {
   dates: Record<string, string>; // key: `${classId}|${diagId}` -> date
   notes: Record<string, string>; // key: `${classId}|${diagId}` -> note
@@ -158,6 +160,7 @@ export interface DiagnosticRecord {
       plan: string;
     }
   >; // key: classId
+  grid?: Record<string, DiagMastery>; // key: `${studentId}|${diagId}` -> M/P/N
 }
 
 export interface ExerciseDiagnosis {

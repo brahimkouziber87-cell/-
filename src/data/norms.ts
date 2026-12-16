@@ -285,7 +285,8 @@ export const OFFICIAL_MATH_NORMS: TrackNormSpec[] = [
     dmCount: 3,
     dmCountLabel: '3 فروض',
     mathCoefficient: 4,
-    hasAppCurriculum: false,
+    hasAppCurriculum: true,
+    defaultLevelKey: '1BECO_Y',
     otherSubjects: [
       { subject: 'الاقتصاد العام والإحصاء', coeff: 6 },
       { subject: 'المحاسبة والرياضيات المالية', coeff: 4 },
@@ -490,7 +491,8 @@ export const OFFICIAL_MATH_NORMS: TrackNormSpec[] = [
     dmCount: 2,
     dmCountLabel: 'فرضين (2)',
     mathCoefficient: 1,
-    hasAppCurriculum: false,
+    hasAppCurriculum: true,
+    defaultLevelKey: '2BLSH_Y',
     otherSubjects: [
       { subject: 'العربية', coeff: 4 },
       { subject: 'الفرنسية', coeff: 4 },

@@ -44,6 +44,7 @@ import {
 } from '../utils/schedule';
 import { LessonPrepPrintDocument } from './LessonPrepPrintDocument';
 import { triggerDownload } from '../utils/download';
+import { computeClassRemediationImpact } from '../utils/remediationImpact';
 
 interface InspectionViewProps {
   state: SemesterState;
@@ -175,6 +176,15 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
         return row;
       });
   }, [state, curriculum]);
+
+  const remediationByClass = useMemo(
+    () =>
+      state.config.classes.map((cls) => ({
+        cls,
+        transitions: computeClassRemediationImpact(state, curriculum, cls.id),
+      })),
+    [state, curriculum]
+  );
 
   // Compliance Audit Checklist (Note 142-08 & Orientations Pédagogiques)
   const auditChecks = useMemo(() => {
@@ -962,6 +972,129 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                 </ResponsiveContainer>
               </div>
             </div>
+          </div>
+
+          {/* Remediation Impact & Progression Tracker */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                قياس أثر الدعم والمعالجة البيداغوجية (تطور فئة التعثر بين الفروض)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                يرصد تلقائياً تحسن التلاميذ المتعثرين (&lt; 10/20) وتجاوزهم لعتبة التحكم بين الفروض المحروسة المتتالية في نفس الأسدس.
+              </p>
+            </div>
+
+            {remediationByClass.every((r) => r.transitions.length === 0) ? (
+              <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3">
+                يتفعّل مؤشر قياس أثر الدعم تلقائياً فور إدخال نقط تلاميذ القسم في فرضين محروسين متتاليين داخل تبويب «التلاميذ ومسار».
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {remediationByClass.map(({ cls, transitions }) => {
+                  if (!transitions.length) return null;
+                  return (
+                    <div
+                      key={cls.id}
+                      className="border border-slate-200 rounded-xl p-4 bg-slate-50/40 space-y-3"
+                    >
+                      <div className="font-bold text-sm text-teal-950 ltr-inline border-b border-slate-200 pb-2">
+                        {cls.nom}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {transitions.map((tr) => {
+                          const deltaSign = tr.avgDelta >= 0 ? '+' : '';
+                          const strDeltaSign =
+                            tr.strugglingAvgDelta !== null && tr.strugglingAvgDelta >= 0
+                              ? '+'
+                              : '';
+                          return (
+                            <div
+                              key={`${tr.fromEvalId}-${tr.toEvalId}`}
+                              className="bg-white border border-slate-200 rounded-lg p-3 space-y-2 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-slate-900 ltr-inline font-mono-num">
+                                  {tr.fromEvalId} → {tr.toEvalId}
+                                </span>
+                                <span className="text-[11px] text-slate-500 tabular-nums">
+                                  تلاميذ مقارنون: {tr.pairedCount}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
+                                <div className="bg-slate-50 border border-slate-200 rounded p-1.5">
+                                  <div className="text-[10.5px] text-slate-500">متوسط التطور</div>
+                                  <div
+                                    className={`font-bold ltr-inline font-mono-num ${
+                                      tr.avgDelta >= 0 ? 'text-emerald-700' : 'text-red-700'
+                                    }`}
+                                  >
+                                    {deltaSign}
+                                    {tr.avgDelta.toFixed(2)}
+                                  </div>
+                                </div>
+                                <div className="bg-slate-50 border border-slate-200 rounded p-1.5">
+                                  <div className="text-[10.5px] text-slate-500">
+                                    متعثرون سابقاً (&lt;10)
+                                  </div>
+                                  <div className="font-bold text-slate-900 font-mono-num">
+                                    {tr.strugglingBefore}
+                                  </div>
+                                </div>
+                                <div className="bg-emerald-50/70 border border-emerald-200 rounded p-1.5">
+                                  <div className="text-[10.5px] text-emerald-800">
+                                    تجاوزوا 10/20
+                                  </div>
+                                  <div className="font-bold text-emerald-900 font-mono-num">
+                                    {tr.recoveredCount}
+                                    {tr.recoveryPct !== null ? ` (${tr.recoveryPct}%)` : ''}
+                                  </div>
+                                </div>
+                                <div className="bg-sky-50/70 border border-sky-200 rounded p-1.5">
+                                  <div className="text-[10.5px] text-sky-900">
+                                    تحسن فئة التعثر
+                                  </div>
+                                  <div className="font-bold text-sky-950 font-mono-num">
+                                    {tr.improvedStrugglingCount}
+                                    {tr.strugglingAvgDelta !== null
+                                      ? ` (${strDeltaSign}${tr.strugglingAvgDelta.toFixed(2)})`
+                                      : ''}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {tr.persistentStruggling.length > 0 && (
+                                <details className="border-t border-slate-100 pt-1.5">
+                                  <summary className="cursor-pointer text-[11px] font-semibold text-amber-900 hover:text-amber-950">
+                                    تلاميذ يحتاجون دعماً فردياً متواصلاً (
+                                    {tr.persistentStruggling.length})
+                                  </summary>
+                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                    {tr.persistentStruggling.map((ps) => (
+                                      <span
+                                        key={ps.studentId}
+                                        className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-950"
+                                      >
+                                        {ps.fullName}:{' '}
+                                        <span className="ltr-inline font-mono-num font-bold">
+                                          {ps.fromGrade} → {ps.toGrade}
+                                        </span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                </details>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Evaluations Calendar Audit Table */}

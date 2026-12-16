@@ -24,6 +24,7 @@ import {
 } from '../utils/schedule';
 import { MathText } from './MathText';
 import { isSafeImageSrc } from '../utils/sanitize';
+import { computeClassRemediationImpact } from '../utils/remediationImpact';
 
 /** semester: المستوى الحالي (الدفتر السنوي)؛ all_classes: كل المستويات المختارة */
 export type PrintScope = 'semester' | 'all_classes';
@@ -3255,6 +3256,71 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                       </div>
                     );
                   })}
+
+                {(() => {
+                  const classRemediations = curCfg.classes
+                    .map((k) => ({
+                      cls: k,
+                      transitions: computeClassRemediationImpact(curState, curCurriculum, k.id),
+                    }))
+                    .filter((item) => item.transitions.length > 0);
+                  if (!classRemediations.length) return null;
+                  return (
+                    <div className="mb-2 avoid-break">
+                      <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
+                        قياس أثر الدعم البيداغوجي بين الفروض المحروسة :
+                      </div>
+                      <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)]">
+                        <thead>
+                          <tr className="bg-teal-50 text-teal-950 print-exact">
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">الانتقال</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متوسط التطور</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متعثرون (&lt;10)</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">استدركوا (≥10)</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">تحسن فئة التعثر</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {classRemediations.flatMap(({ cls, transitions }) =>
+                            transitions.map((tr) => {
+                              const sign = tr.avgDelta >= 0 ? '+' : '';
+                              const sSign =
+                                tr.strugglingAvgDelta !== null && tr.strugglingAvgDelta >= 0 ? '+' : '';
+                              return (
+                                <tr key={`${cls.id}-${tr.fromEvalId}-${tr.toEvalId}`}>
+                                  <td className="border border-slate-400 p-1 text-center font-bold ltr-inline whitespace-nowrap">
+                                    {cls.nom}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.fromEvalId} → {tr.toEvalId}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num font-bold whitespace-nowrap">
+                                    {sign}
+                                    {tr.avgDelta.toFixed(2)}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
+                                    {tr.strugglingBefore}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.recoveredCount}
+                                    {tr.recoveryPct !== null ? ` (${tr.recoveryPct}%)` : ''}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.improvedStrugglingCount}
+                                    {tr.strugglingAvgDelta !== null
+                                      ? ` (${sSign}${tr.strugglingAvgDelta.toFixed(2)})`
+                                      : ''}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
 
                 <div className="border border-slate-400 rounded p-2.5 text-[length:calc(var(--print-base-size)*0.955)] mb-3 min-h-[48px] avoid-break">
                   <strong>خلاصة الحصيلة والتعديلات البيداغوجية المقترحة: </strong>
