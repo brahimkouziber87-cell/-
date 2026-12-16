@@ -122,7 +122,8 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الاشتقاق في نقطة',
             fr: 'I. Dérivabilité en un point',
             items: [
-              { badge: 'تذكير', ar: 'الاشتقاق في نقطة والتأويل الهندسي: معادلة المماس والتقريب التآلفي', fr: r`Dérivabilité en $x_0$, tangente et approximation affine`, weight: 1 },
+              { badge: 'نشاط بنائي', ar: 'أنشطة تذكيرية ومقاربة مبيانية لأنصاف المماسات ومشتقة مركب دالتين', fr: 'Activité : approche graphique des demi-tangentes et de la composée', weight: 0.75 },
+              { badge: 'تذكير', ar: 'الاشتقاق في نقطة والتأويل الهندسي: معادلة المماس والتقريب التآلفي', fr: r`Dérivabilité en $x_0$, tangente et approximation affine`, weight: 0.75 },
               { badge: 'تعريف', ar: 'الاشتقاق على اليمين وعلى اليسار — نصف المماس (الأفقي، المائل والعمودي)', fr: 'Dérivabilité à droite / à gauche — demi-tangentes', weight: 1 },
               { badge: 'خاصية', ar: 'كل دالة قابلة للاشتقاق في نقطة متصلة فيها — مثال مضاد ($|x|$ أو $\\sqrt{x}$)', fr: 'Dérivabilité implique continuité — contre-exemple', weight: 0.5 },
             ],
@@ -247,6 +248,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. تعريف وخاصيات',
             fr: 'I. Définition et propriétés',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: الانتقال العكسي من المشتقة إلى الدالة الأصلية عبر أمثلة بسيطة', fr: 'Activité : passage inverse de la dérivée à une primitive', weight: 0.35 },
               { badge: 'تعريف', ar: 'الدالة الأصلية لدالة على مجال، ووجودها لكل دالة متصلة', fr: 'Primitive sur un intervalle — existence', weight: 0.5 },
               { badge: 'خاصية', ar: r`مجموعة الدوال الأصلية $F+c$، والدالة الأصلية التي تحقق $F(x_0)=y_0$`, fr: 'Ensemble des primitives et condition initiale', weight: 0.5 },
             ],
@@ -256,7 +258,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             fr: 'II. Opérations et tableau',
             items: [
               { badge: 'خاصية', ar: r`الدالة الأصلية لـ $f+g$ و $\lambda f$، وجدول الدوال الأصلية الاعتيادية`, fr: 'Linéarité et tableau des primitives usuelles', weight: 0.5 },
-              { badge: 'تطبيق', ar: r`الأشكال المركبة: $u'u^r$، $\frac{u'}{u^2}$، $\frac{u'}{\sqrt{u}}$، $u'\cdot(v'\circ u)$`, fr: 'Formes composées usuelles', weight: 0.75 },
+              { badge: 'تطبيق', ar: r`الأشكال المركبة: $u'u^r$، $\frac{u'}{u^2}$، $\frac{u'}{\sqrt{u}}$، $u'\cdot(v'\circ u)$`, fr: 'Formes composées usuelles', weight: 0.65 },
             ],
           },
         ],
@@ -407,8 +409,9 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الترميز الأسي والمعادلات من الدرجة الثانية في $\\mathbb{C}$',
             fr: 'I. Notation exponentielle et équations du 2nd degré',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط استكشافي: من الشكل المثلثي إلى الترميز الأسي $e^{i\theta}$ وصيغتي أولير`, fr: r`Activité : passage de la forme trigonométrique à $e^{i\theta}$ et formules d'Euler`, weight: 0.5 },
               { badge: 'تذكير', ar: 'تذكير بالشكل المثلثي، العمدة، وصيغة موافر (مكتسبات الجزء الأول)', fr: 'Rappels : forme trigonométrique, argument et Moivre', weight: 0.5 },
-              { badge: 'تعريف', ar: r`الترميز الأسي $e^{i\theta}$ وصيغتا أولير، وتطبيقات (الإخطاط والتحويلات)`, fr: "Notation exponentielle, formules d'Euler et linéarisation", weight: 1.25 },
+              { badge: 'تعريف', ar: r`الترميز الأسي $e^{i\theta}$ وصيغتا أولير، وتطبيقات (الإخطاط والتحويلات)`, fr: "Notation exponentielle, formules d'Euler et linéarisation", weight: 1 },
               { badge: 'طريقة', ar: r`حل المعادلة من الدرجة الثانية ذات المعاملات الحقيقية في $\mathbb{C}$`, fr: 'Équation du second degré à coefficients réels dans C', weight: 1 },
             ],
           },
@@ -455,7 +458,8 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             items: [
               { badge: 'خاصية', ar: r`النهايات الاعتيادية: $\lim_{+\infty}\frac{e^x}{x^n}$، $\lim_{-\infty}x^ne^x$، $\lim_{0}\frac{e^x-1}{x}$`, fr: 'Limites usuelles et croissances comparées', weight: 1.5 },
               { badge: 'خاصية', ar: r`مشتقة الدالة $e^{u(x)}$ والدوال الأصلية لدالة من الشكل $u'e^u$`, fr: r`Dérivée de $e^u$ et primitives de $u'e^u$`, weight: 1.25 },
-              { badge: 'تطبيق', ar: 'دراسة شاملة لدوال أسية وتمثيلها المبياني (مع توظيف نماذج وطنية)', fr: 'Étude complète de fonctions exponentielles (sujets Bac)', weight: 2 },
+              { badge: 'تطبيق', ar: 'دراسة دوال أسية: مجموعة التعريف، النهايات، التغيرات والفروع اللانهائية والمنحنى', fr: 'Étude complète de fonctions exponentielles et courbes', weight: 1 },
+              { badge: 'تطبيق', ar: 'مسائل وطنية توليفية تجمع الدالة الأسية واللوغاريتم والمتتاليات', fr: 'Problèmes de synthèse Bac National (exp, ln et suites)', weight: 1 },
               { badge: 'TICE', ar: 'تمثيل ومقارنة سرعة تزايد الدوال $\\ln x$، $x^n$، $e^x$ بواسطة GeoGebra', fr: 'Comparaison graphique des croissances avec GeoGebra', weight: 0.5 },
             ],
           },
@@ -569,6 +573,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الجداء السلمي في الفضاء وتطبيقاته',
             fr: "I. Produit scalaire dans l'espace",
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: تمديد الجداء السلمي من المستوى إلى الفضاء واستكشاف المتجهة المنظمية', fr: "Activité : extension du produit scalaire à l'espace et vecteur normal", weight: 0.75 },
               { badge: 'تعريف', ar: 'الجداء السلمي في الفضاء وخاصياته، والصيغة التحليلية في معلم متعامد ممنظم', fr: 'Produit scalaire, expression analytique et norme', weight: 1.25 },
               { badge: 'خاصية', ar: 'التعامد، المسافة بين نقطتين، ومعادلة ديكارتية لمستوى معرف بنقطة ومتجهة منظمية', fr: "Orthogonalité, distance AB et équation cartésienne d'un plan", weight: 1.5 },
               { badge: 'خاصية', ar: 'توازي وتعامد مستويين، ومسافة نقطة عن مستوى $d(A,(P))$', fr: 'Parallélisme/orthogonalité de plans et distance point-plan', weight: 1.25 },
@@ -580,7 +585,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             items: [
               { badge: 'تعريف', ar: 'معادلة ديكارتية لفلكة معرفة بمركز وشعاع، وفلكة معرفة بقطر $[AB]$', fr: 'Équation cartésienne d’une sphère (centre-rayon, diamètre)', weight: 1.25 },
               { badge: 'طريقة', ar: r`تحديد طبيعة المجموعة $x^2+y^2+z^2+ax+by+cz+d=0$`, fr: 'Identification du centre et rayon par forme canonique', weight: 1.25 },
-              { badge: 'طريقة', ar: 'الوضع النسبي لفلكة ومستوى (التقاطع دائرة، المستوى المماس في نقطة)', fr: 'Intersection sphère-plan et plan tangent', weight: 1.75 },
+              { badge: 'طريقة', ar: 'الوضع النسبي لفلكة ومستوى (التقاطع دائرة، المستوى المماس في نقطة)', fr: 'Intersection sphère-plan et plan tangent', weight: 1.5 },
               { badge: 'طريقة', ar: 'الوضع النسبي لفلكة ومستقيم معرف بتمثيل بارامتري', fr: 'Intersection sphère-droite (représentation paramétrique)', weight: 1.25 },
             ],
           },

@@ -31,7 +31,7 @@ import type {
   LessonPrepSheetData,
   SemesterState,
 } from '../types';
-import { buildLessonPrepTex, generateLessonPrepSheet } from '../utils/lessonPrep';
+import { buildAllLessonPrepsTex, buildLessonPrepTex, generateLessonPrepSheet } from '../utils/lessonPrep';
 import {
   computeClassCCAverage,
   computeEvalStats,
@@ -127,6 +127,12 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
     const tex = buildLessonPrepTex(activeSheet, state, curriculum);
     triggerDownload(`fiche_pedagogique_${curriculum.level.trackCode}_${activeSheet.chapterId}.tex`, tex);
     onToast?.('تم تحميل ملف LaTeX لبطاقة إعداد الدرس');
+  };
+
+  const handleDownloadAllTex = () => {
+    const tex = buildAllLessonPrepsTex(state, curriculum, sheetLang);
+    triggerDownload(`dossier_fiches_${curriculum.level.trackCode}_${sheetLang}.tex`, tex);
+    onToast?.('تم تحميل الملف الكامل لجميع جذاذات المستوى بصيغة XeLaTeX');
   };
 
   const evalIds = useMemo(
@@ -350,6 +356,14 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   تصدير LaTeX (.tex)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadAllTex}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-teal-700 bg-teal-50 text-teal-900 text-xs font-semibold rounded-lg hover:bg-teal-100 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  تصدير ملف جميع الجذاذات (.tex)
                 </button>
               </div>
             </div>

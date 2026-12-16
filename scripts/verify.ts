@@ -9,9 +9,14 @@ import {
 } from '../src/data/curricula';
 import { getLessonDidactics } from '../src/data/lessonDidactics';
 import { OFFICIAL_MATH_NORMS } from '../src/data/norms';
+import { getOfficialTextbooksForTrack } from '../src/data/textbookRefs';
 import { buildDsScheduleRows } from '../src/utils/dsSchedule';
 import { buildStandalonePairTex } from '../src/utils/latexExport';
-import { buildLessonPrepTex, generateLessonPrepSheet } from '../src/utils/lessonPrep';
+import {
+  buildAllLessonPrepsTex,
+  buildLessonPrepTex,
+  generateLessonPrepSheet,
+} from '../src/utils/lessonPrep';
 import { latexTextToPlain } from '../src/utils/massarText';
 import { computeClassRemediationImpact } from '../src/utils/remediationImpact';
 import { sanitizeState } from '../src/utils/sanitize';
@@ -66,25 +71,13 @@ assert.equal(ANNUAL_SOURCES['2BSE_Y'].chapterMap['L1'], 'L8');
 // 4. All 15 annual tracks: didactics, granularity, نشاط بنائي, durations, BIOF & core engines
 const arabicBadgeRegex = /\[(تذكير|نشاط بنائي|تعريف|خاصية|مبرهنة|طريقة|تطبيق)\]/;
 const arabicCharRegex = /[\u0600-\u06FF]/;
-const tracksRequiringConstructive = new Set([
-  'TCS_Y',
-  'TCT_Y',
-  '1BSE_Y',
-  '1BSTE_Y',
-  '1BLSH_Y',
-  '2BSM_Y',
-  '1BSM_Y',
-  '2BECO_Y',
-  '2BSGC_Y',
-  '1BECO_Y',
-  '2BLSH_Y',
-  'TCLSH_Y',
-  'TCO_Y',
-]);
-
 for (const k of annKeys) {
   const built = getBuiltCurriculum(k);
   const state = createDefaultState(k);
+  const tbBi = getOfficialTextbooksForTrack(built.level.trackCode, 'bilingual');
+  const tbBiof = getOfficialTextbooksForTrack(built.level.trackCode, 'biof');
+  assert(tbBi.length > 0, `Missing bilingual textbook refs for ${k}`);
+  assert(tbBiof.length > 0, `Missing BIOF textbook refs for ${k}`);
 
   for (const ch of built.chapters) {
     const did = getLessonDidactics(k, ch.id);
@@ -107,7 +100,8 @@ for (const k of annKeys) {
       `Bare Unicode math symbol outside $...$ in didactics ${k}|${ch.id}`
     );
 
-    if (tracksRequiringConstructive.has(k)) {
+    const isBacRevisionChapter = (k === '2BSE_Y' || k === '2BSTE_Y') && ch.id === 'L14';
+    if (!isBacRevisionChapter) {
       assert(
         ch.sections.some((s) => s.items.some((it) => it.badge === 'نشاط بنائي')),
         `Missing نشاط بنائي in ${k}|${ch.id} (${ch.ar})`
@@ -115,6 +109,10 @@ for (const k of annKeys) {
     }
 
     const shBi = generateLessonPrepSheet(state, built, ch.id, 'ALL', 'bilingual');
+    assert(
+      shBi.tools.includes(tbBi),
+      `Missing official bilingual textbook ref in tools on ${k}|${ch.id}`
+    );
     const sumBi = shBi.phases.reduce((a, p) => a + p.durationMin, 0);
     assert.equal(
       sumBi,
@@ -123,13 +121,16 @@ for (const k of annKeys) {
     );
 
     const maxPhase = Math.max(0, ...shBi.phases.map((p) => p.durationMin));
-    const phaseLimit = k === '2BSE_Y' || k === '2BSTE_Y' ? 115 : 105;
     assert(
-      maxPhase <= phaseLimit,
-      `Phase too long on ${k}|${ch.id}: ${maxPhase} min > ${phaseLimit} min`
+      maxPhase <= 105,
+      `Phase too long on ${k}|${ch.id}: ${maxPhase} min > 105 min`
     );
 
     const shBiof = generateLessonPrepSheet(state, built, ch.id, 'ALL', 'biof');
+    assert(
+      shBiof.tools.includes(tbBiof),
+      `Missing official BIOF textbook ref in tools on ${k}|${ch.id}`
+    );
     const sumBiof = shBiof.phases.reduce((a, p) => a + p.durationMin, 0);
     assert.equal(
       sumBiof,
@@ -168,6 +169,24 @@ for (const k of annKeys) {
   assert.equal(sanitized.config.classes.length, state.config.classes.length);
   const fullTex = buildStandalonePairTex(state, built, [cls.id]);
   assert(fullTex.includes('\\begin{document}') && fullTex.includes('\\end{document}'));
+  const allPrepsBi = buildAllLessonPrepsTex(state, built, 'bilingual');
+  assert(
+    allPrepsBi.includes('\\begin{document}') &&
+      allPrepsBi.includes('\\end{document}') &&
+      allPrepsBi.includes('\\newpage'),
+    `Invalid bilingual all-preps TeX on ${k}`
+  );
+  const allPrepsBiof = buildAllLessonPrepsTex(state, built, 'biof');
+  assert(
+    allPrepsBiof.includes('\\begin{document}') &&
+      allPrepsBiof.includes('\\end{document}') &&
+      allPrepsBiof.includes('\\newpage') &&
+      allPrepsBiof.includes('\\setdefaultlanguage{french}'),
+    `Invalid BIOF all-preps TeX on ${k}`
+  );
+  assert(!allPrepsBiof.includes('\\setRL'), `BIOF all-preps TeX leaked \\setRL on ${k}`);
+  assert(!allPrepsBiof.includes('RTLdocument'), `BIOF all-preps TeX leaked RTLdocument on ${k}`);
+  assert(!allPrepsBiof.includes('المقطع'), `BIOF all-preps TeX leaked Arabic column header on ${k}`);
 }
 
 const massarSample = latexTextToPlain('حساب $\\lim_{x\\to +\\infty} \\frac{\\ln x}{x} = 0$ و $\\mathbb{R}$');
