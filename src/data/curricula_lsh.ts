@@ -76,24 +76,28 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "fr": "I. Ensembles de nombres et opérations",
           "items": [
             {
-              "badge": "تذكير",
-              "ar": "مجموعات الأعداد ℕ و ℤ و 𝔻 و ℚ و ℝ",
-              "fr": "Les ensembles de nombres"
+              "badge": "نشاط بنائي",
+              "ar": "وضعيات عددية من الحياة اليومية للتمييز بين مجموعات الأعداد ℕ و ℤ و 𝔻 و ℚ و ℝ",
+              "fr": "Activité : situations concrètes et ensembles de nombres $\\mathbb{N}, \\mathbb{Z}, \\mathbb{D}, \\mathbb{Q}, \\mathbb{R}$",
+              "weight": 0.75
             },
             {
               "badge": "خاصية",
               "ar": "العمليات على الأعداد الحقيقية والكسور وخاصياتها",
-              "fr": "Opérations et fractions"
+              "fr": "Opérations sur les nombres réels et calcul fractionnaire",
+              "weight": 1
             },
             {
               "badge": "خاصية",
-              "ar": "القوى والجذور المربعة وخاصياتها",
-              "fr": "Puissances et racines carrées"
+              "ar": "القوى الصحيحة النسبية والجذور المربعة وخاصياتها",
+              "fr": "Puissances entières, racines carrées et propriétés",
+              "weight": 1.25
             },
             {
               "badge": "خاصية",
-              "ar": "المتطابقات الهامة، النشر والتعميل",
-              "fr": "Identités remarquables, développement, factorisation"
+              "ar": "المتطابقات الهامة، النشر والتعميل والتبسيط",
+              "fr": "Identités remarquables, développement et factorisation",
+              "weight": 1
             }
           ]
         }
@@ -119,24 +123,28 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "fr": "I. Ordre et valeur absolue",
           "items": [
             {
+              "badge": "نشاط بنائي",
+              "ar": "مقارنة أعداد حقيقية وتمثيل المجالات على المستقيم المدرج",
+              "fr": "Activité : comparaison de réels et représentation d’intervalles",
+              "weight": 0.75
+            },
+            {
               "badge": "خاصية",
-              "ar": "الترتيب والعمليات — مقارنة عددين",
-              "fr": "Ordre et opérations, comparaison"
+              "ar": "الترتيب والعمليات (الجمع والضرب والمقلوب) ومقارنة عددين",
+              "fr": "Ordre, opérations et comparaison de deux réels",
+              "weight": 1.25
             },
             {
               "badge": "تعريف",
-              "ar": "المجالات في ℝ",
-              "fr": "Intervalles"
+              "ar": "المجالات في ℝ والقيمة المطلقة لعدد حقيقي وخاصياتها",
+              "fr": "Intervalles dans $\\mathbb{R}$ et valeur absolue",
+              "weight": 1
             },
             {
               "badge": "تعريف",
-              "ar": "القيمة المطلقة لعدد حقيقي وخاصياتها",
-              "fr": "Valeur absolue"
-            },
-            {
-              "badge": "تعريف",
-              "ar": "التأطير والقيمة المقربة لعدد",
-              "fr": "Encadrement et valeurs approchées"
+              "ar": "التأطير والقيمة المقربة لعدد عشري أو حقيقي",
+              "fr": "Encadrement et valeurs approchées d’un nombre réel",
+              "weight": 1
             }
           ]
         }
@@ -162,14 +170,16 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "fr": "I. Premier degré",
           "items": [
             {
-              "badge": "طريقة",
-              "ar": "المعادلات من الدرجة الأولى بمجهول واحد ومعادلات الجداء المنعدم",
-              "fr": "Équations du 1er degré, produit nul"
+              "badge": "نشاط بنائي",
+              "ar": "ترييض مسألة يومية تؤول إلى معادلة أو متراجحة من الدرجة الأولى",
+              "fr": "Activité : mise en équation d’un problème concret",
+              "weight": 0.75
             },
             {
               "badge": "طريقة",
-              "ar": "المتراجحات من الدرجة الأولى بمجهول واحد وإشارة الحدانية $ax+b$",
-              "fr": "Inéquations du 1er degré, signe de $ax+b$"
+              "ar": "المعادلات والمتراجحات من الدرجة الأولى بمجهول واحد وإشارة $ax+b$",
+              "fr": "Équations et inéquations du 1er degré, signe de $ax+b$",
+              "weight": 1
             }
           ]
         },
@@ -180,17 +190,20 @@ CURRICULA_LSH['TCLSH_S1'] = {
             {
               "badge": "طريقة",
               "ar": "المعادلات من الدرجة الثانية بمجهول واحد (المميز $\\Delta$)",
-              "fr": "Équations du second degré"
+              "fr": "Équations du second degré à une inconnue ($\\Delta$)",
+              "weight": 1.25
             },
             {
               "badge": "طريقة",
               "ar": "إشارة ثلاثية الحدود والمتراجحات من الدرجة الثانية",
-              "fr": "Signe du trinôme, inéquations"
+              "fr": "Signe du trinôme et résolution d’inéquations du 2nd degré",
+              "weight": 1
             },
             {
               "badge": "تطبيق",
-              "ar": "مسائل تؤول إلى معادلات أو متراجحات",
-              "fr": "Problèmes"
+              "ar": "ترييض وحل مسائل من الحياة اليومية تؤول إلى معادلات أو متراجحات",
+              "fr": "Modélisation et résolution de problèmes du 1er et 2nd degré",
+              "weight": 1
             }
           ]
         }
@@ -216,14 +229,22 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "fr": "I. Systèmes de deux équations",
           "items": [
             {
+              "badge": "نشاط بنائي",
+              "ar": "وضعية ملموسة بمجهولين تقود إلى نظمة معادلتين من الدرجة الأولى",
+              "fr": "Activité : introduction d’un système linéaire par un problème",
+              "weight": 0.5
+            },
+            {
               "badge": "طريقة",
               "ar": "حل نظمة معادلتين من الدرجة الأولى بمجهولين: التعويض، التأليفة الخطية، المحددة",
-              "fr": "Substitution, combinaison, déterminant"
+              "fr": "Résolution de systèmes $2\\times 2$ : substitution, combinaison, déterminant",
+              "weight": 0.75
             },
             {
               "badge": "تطبيق",
-              "ar": "مسائل تؤول إلى نظمات",
-              "fr": "Problèmes"
+              "ar": "مسائل تطبيقية تؤول إلى نظمات معادلتين",
+              "fr": "Modélisation et résolution de problèmes par des systèmes",
+              "weight": 0.75
             }
           ]
         }
@@ -249,19 +270,28 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "fr": "I. Organisation et représentation",
           "items": [
             {
+              "badge": "نشاط بنائي",
+              "ar": "جمع وتنظيم معطيات إحصائية واقعية من القسم في جدول",
+              "fr": "Activité : recueil et organisation de données statistiques réelles",
+              "weight": 1
+            },
+            {
               "badge": "تعريف",
               "ar": "المصطلحات الإحصائية: الساكنة، الوحدة، الميزة الكمية والكيفية",
-              "fr": "Vocabulaire statistique"
+              "fr": "Vocabulaire statistique : population, individu, caractère",
+              "weight": 1
             },
             {
               "badge": "طريقة",
               "ar": "الجداول الإحصائية: الحصيص، التردد، الحصيص والتردد المتراكمان",
-              "fr": "Effectifs, fréquences, cumuls"
+              "fr": "Effectifs, fréquences, effectifs et fréquences cumulés",
+              "weight": 1.25
             },
             {
               "badge": "طريقة",
               "ar": "التمثيلات المبيانية: المخطط بالعصي، المدراج، المضلع، المخطط الدائري",
-              "fr": "Représentations graphiques"
+              "fr": "Représentations graphiques : bâtons, histogramme, polygone, secteur",
+              "weight": 1.25
             }
           ]
         },
@@ -271,18 +301,27 @@ CURRICULA_LSH['TCLSH_S1'] = {
           "items": [
             {
               "badge": "تعريف",
-              "ar": "مقاييس الوضع: المنوال، المعدل الحسابي، الوسيط",
-              "fr": "Mode, moyenne, médiane"
+              "ar": "مقاييس الوضع: المنوال والمعدل الحسابي (المتوسط)",
+              "fr": "Paramètres de position : mode et moyenne arithmétique",
+              "weight": 1
+            },
+            {
+              "badge": "تعريف",
+              "ar": "الوسيط (القيمة الوسطية) في الحالتين المتقطعة والمتصلة",
+              "fr": "Médiane d’une série discrète ou continue",
+              "weight": 1.25
             },
             {
               "badge": "تعريف",
               "ar": "مقاييس التشتت: المدى، الانحراف المتوسط، المغايرة والانحراف الطرازي",
-              "fr": "Étendue, écart moyen, variance, écart-type"
+              "fr": "Étendue, écart moyen, variance et écart-type",
+              "weight": 1.25
             },
             {
               "badge": "تطبيق",
-              "ar": "دراسة سلسلة إحصائية ومقارنة سلسلتين",
-              "fr": "Étude et comparaison de séries"
+              "ar": "دراسة سلسلة إحصائية ومقارنة سلسلتين بالآلة الحاسبة أو المجدول",
+              "fr": "Étude complète et comparaison de deux séries statistiques",
+              "weight": 1
             }
           ]
         }
