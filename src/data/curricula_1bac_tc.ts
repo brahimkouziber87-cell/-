@@ -1131,7 +1131,7 @@ export const CURRICULA_1BAC_TC: Record<string, LevelCurriculum> = {
             fr: "I. Repère et équations d'une droite",
             items: [
               { badge: 'نشاط بنائي', ar: 'ربط استقامية متجهتين بإحداثياتهما في معلم (مدخل إلى المحددة)', fr: 'Activité : colinéarité en repère et déterminant', weight: 0.75 },
-              { badge: 'تذكير', ar: 'المعلم، إحداثيات نقطة ومتجهة، ومحددة متجهتين $\\det(\\vec{u},\\vec{v})$', fr: 'Repère, coordonnées et déterminant de deux vecteurs', weight: 1 },
+              { badge: 'تعريف', ar: 'المعلم، إحداثيات نقطة ومتجهة (تذكير)، وتعريف محددة متجهتين $\\det(\\vec{u},\\vec{v})$', fr: 'Repère, coordonnées et déterminant de deux vecteurs', weight: 1 },
               { badge: 'تعريف', ar: 'المتجهة الموجهة، والتمثيل البارامتري لمستقيم في المستوى', fr: 'Vecteur directeur et représentation paramétrique d’une droite', weight: 1.25 },
               { badge: 'خاصية', ar: 'المعادلة الديكارتية لمستقيم والمعامل الموجه والانتقال بين التمثيلين', fr: 'Équation cartésienne, coefficient directeur et conversions', weight: 1 },
               { badge: 'خاصية', ar: 'توازي وتقاطع مستقيمين تحليليا (الأوضاع النسبية)', fr: 'Parallélisme et intersection de deux droites', weight: 1 },
