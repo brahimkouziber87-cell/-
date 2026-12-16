@@ -873,3 +873,42 @@ export async function migrateEmbeddedPaperPages(): Promise<number> {
   }
   return migrated;
 }
+
+/** يولّد معرّفاً فريداً آمناً عبر crypto.randomUUID عند توفره */
+export function makeUid(prefix: string): string {
+  const raw =
+    typeof globalThis !== 'undefined' && typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID().slice(0, 12)
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  return `${prefix}_${raw}`;
+}
+
+/** يطلب من المتصفح تثبيت التخزين المحلي لحماية IndexedDB من الحذف التلقائي */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+const LAST_BACKUP_KEY = 'cdt-math-v2:last-backup-at';
+
+export function markBackupExported(): void {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  } catch {
+    // ignore
+  }
+}
+
+export function getLastBackupTimestamp(): string | null {
+  try {
+    return localStorage.getItem(LAST_BACKUP_KEY);
+  } catch {
+    return null;
+  }
+}

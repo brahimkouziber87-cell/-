@@ -1,0 +1,11 @@
+{
+  "name": "دفتر النصوص التفاعلي — الرياضيات",
+  "short_name": "دفتر النصوص",
+  "description": "دفتر النصوص الرقمي لأستاذ الرياضيات بالسلك الثانوي التأهيلي المغربي — يعمل دون اتصال",
+  "start_url": "./",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#f7f9fa",
+  "theme_color": "#115e59"
+}

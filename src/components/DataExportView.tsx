@@ -67,6 +67,7 @@ import {
   getSafetySnapshotInfo,
   getSavedLevelKeys,
   mapLegacyLevelCode,
+  markBackupExported,
   storeImportedLevels,
   loadSemesterState as loadLevelState,
   normalizeState,
@@ -2137,6 +2138,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 JSON.stringify(state, null, 2),
                 'application/json'
               );
+              markBackupExported();
               onToast('تم تصدير نسخة هذا المستوى');
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900"
@@ -2153,6 +2155,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 exportAllLevelsArchive(),
                 'application/json'
               );
+              markBackupExported();
               onToast('تم تصدير الأرشيف الشامل لكل المستويات');
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"

@@ -1,5 +1,6 @@
 import {
   Archive,
+  BarChart3,
   BookOpen,
   CalendarClock,
   CalendarRange,
@@ -16,9 +17,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
+import { DashboardView } from './components/DashboardView';
 import { DataExportView } from './components/DataExportView';
 import { DiagnosticView } from './components/DiagnosticView';
 import {
@@ -131,6 +133,7 @@ import { setPaperStoreErrorListener } from './utils/paperStore';
 
 type TabKey =
   | 'today'
+  | 'dashboard'
   | 'weekly'
   | 'book'
   | 'diagnostic'
@@ -155,6 +158,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
     title: 'التدبير اليومي والبيداغوجي',
     items: [
       { key: 'today', label: 'حصة اليوم', icon: CalendarClock },
+      { key: 'dashboard', label: 'لوحة القيادة', icon: BarChart3 },
       { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange },
       { key: 'book', label: 'الدفتر والبرنامج', icon: BookOpen },
       { key: 'plan', label: 'التوزيع الدوري', icon: FolderKanban },
@@ -553,6 +557,38 @@ export default function App() {
     };
   }, [lessonSheetToPrint, weeklyReportToPrint, dsScheduleToPrint]);
 
+  const pendingSaveRef = useRef<SemesterState | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingSave = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (!pending) return true;
+    pendingSaveRef.current = null;
+    const saved = saveSemesterState(pending);
+    setSaveFailed(!saved);
+    return saved;
+  }, []);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    const onUnload = () => {
+      flushPendingSave();
+    };
+    window.addEventListener('beforeunload', onUnload);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('visibilitychange', onHide);
+      flushPendingSave();
+    };
+  }, [flushPendingSave]);
+
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
       setState((prev) => {
@@ -561,18 +597,29 @@ export default function App() {
           next.levelKey === prev.levelKey
             ? next
             : { ...next, levelKey: prev.levelKey };
-        const saved = saveSemesterState(safeNext);
-        // تنبيه دائم (لا toast عابر) ما دام الحفظ متعذرا؛ يختفي عند أول حفظ ناجح
-        queueMicrotask(() => setSaveFailed(!saved));
+        pendingSaveRef.current = safeNext;
+        if (saveTimerRef.current !== null) {
+          clearTimeout(saveTimerRef.current);
+        }
+        saveTimerRef.current = setTimeout(() => {
+          saveTimerRef.current = null;
+          const toSave = pendingSaveRef.current;
+          if (!toSave) return;
+          pendingSaveRef.current = null;
+          const saved = saveSemesterState(toSave);
+          // تنبيه دائم (لا toast عابر) ما دام الحفظ متعذرا؛ يختفي عند أول حفظ ناجح
+          setSaveFailed(!saved);
+        }, 350);
         return safeNext;
       });
     },
-    [showToast]
+    []
   );
 
   const handleSwitchLevel = useCallback(
     (nextKey: string, preferredClassId?: string) => {
       if (!CURRICULA[nextKey]) return;
+      flushPendingSave();
       if (hiddenLevelKeys.includes(nextKey)) {
         setHiddenLevelKeys(restoreHiddenLevelKeys([nextKey]));
       }
@@ -606,6 +653,11 @@ export default function App() {
 
   const handleReplaceState = useCallback(
     (next: SemesterState, switchToKey?: string) => {
+      if (saveTimerRef.current !== null) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      pendingSaveRef.current = null;
       const targetKey =
         switchToKey && CURRICULA[switchToKey]
           ? switchToKey
@@ -1044,6 +1096,22 @@ export default function App() {
           {/* Main Active View */}
           <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
             <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
+              {tab === 'dashboard' && (
+                <DashboardView
+                  activeState={state}
+                  activeCurriculum={curriculum}
+                  onSwitchToLevelClass={(targetLevelKey, targetClassId) => {
+                    if (targetLevelKey === levelKey) {
+                      setActiveClassId(targetClassId);
+                    } else {
+                      handleSwitchLevel(targetLevelKey, targetClassId);
+                    }
+                    handleSelectTab('today');
+                  }}
+                  onOpenBackupTab={() => handleSelectTab('data')}
+                />
+              )}
+
               {tab === 'today' && (
                 <TodayView
                   state={state}

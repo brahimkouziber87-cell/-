@@ -28,7 +28,7 @@ import {
   type MassarWorkbookAnalysis,
 } from '../utils/massar';
 import { computeClassCCAverage, computeStudentCCAverage } from '../utils/schedule';
-import { createSafetySnapshot } from '../utils/storage';
+import { createSafetySnapshot, makeUid } from '../utils/storage';
 
 interface StudentsViewProps {
   state: SemesterState;
@@ -503,7 +503,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     e.preventDefault();
     if (!newName.trim()) return;
     const rec: StudentRecord = {
-      id: `ST_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      id: makeUid('ST'),
       classId: activeClassId,
       massarCode: newCode.trim(),
       fullName: newName.trim(),

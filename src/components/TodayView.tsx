@@ -58,6 +58,8 @@ import {
 } from '../utils/sessionLatex';
 import { MathText } from './MathText';
 import { triggerDownload } from '../utils/download';
+import { getOfficialTextbooksForTrack } from '../data/textbookRefs';
+import { makeUid } from '../utils/storage';
 import {
   buildMassarSessionCard,
   formatExerciseRef,
@@ -115,6 +117,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [showLatexModal, setShowLatexModal] = useState(false);
   const [latexLang, setLatexLang] = useState<LangMode>(langMode);
   const [latexSource, setLatexSource] = useState<SessionLatexSource>('auto');
+  const [copyDateByClass, setCopyDateByClass] = useState<Record<string, string>>({});
+  const confirmRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        confirmRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Refresh live session clock every 60 seconds
   useEffect(() => {
@@ -656,6 +671,43 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setHomeworkNote('');
     onToast(`تم تسجيل الحصة بنجاح (${sessionHours} س)`);
   };
+  confirmRef.current = handleConfirmSession;
+
+  const handlePrefillSession = () => {
+    const pool = dueItems.length > 0 ? dueItems : upcomingItems.slice(0, 2);
+    if (pool.length === 0) {
+      onToast('لا توجد فقرات متبقية للتعبئة المقترحة');
+      return;
+    }
+    const nextSel: Record<string, LogStatus> = { ...selectedItems };
+    pool.forEach((it) => {
+      if (!nextSel[it.id]) nextSel[it.id] = 'done';
+    });
+    setSelectedItems(nextSel);
+
+    const chId = pool[0].ch;
+    const ch = curriculum.chapters.find((c) => c.id === chId);
+    const textbook = getOfficialTextbooksForTrack(curriculum.level.trackCode, langMode);
+    if (!exerciseNote.trim()) {
+      const labels = pool
+        .map((it) => (langMode === 'biof' ? it.fr : it.ar))
+        .slice(0, 2)
+        .join(' — ');
+      setExerciseNote(
+        langMode === 'biof'
+          ? `Activités de cours et exercices d'application (${labels}) — ${textbook}`
+          : `أنشطة الدرس وتمارين تطبيقية (${labels}) — ${textbook}`
+      );
+    }
+    if (!homeworkNote.trim() && ch) {
+      setHomeworkNote(
+        langMode === 'biof'
+          ? `Préparation des exercices d'application du chapitre « ${ch.fr} » pour la prochaine séance.`
+          : `إنجاز تمارين تطبيقية من محور «${ch.ar}» استعداداً للحصة المقبلة.`
+      );
+    }
+    onToast(`تمت التعبئة المقترحة (${pool.length} فقرة) — يمكنك التعديل ثم الحفظ`);
+  };
 
   const handleCatchup = () => {
     const itemsToLog = pendingItems
@@ -700,17 +752,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [state.config.classes, activeClassId]
   );
 
-  const handleCopyTodayToClass = (targetClassId: string) => {
+  const suggestedCopyDates = useMemo(() => {
+    const map: Record<string, string> = {};
+    siblingClasses.forEach((cls) => {
+      const next = findNextScheduledClassSession(state, cls.id, activeDate);
+      map[cls.id] = next?.date || activeDate;
+    });
+    return map;
+  }, [siblingClasses, state, activeDate]);
+
+  const handleCopyTodayToClass = (targetClassId: string, customTargetDate?: string) => {
     const targetCls = state.config.classes.find((c) => c.id === targetClassId);
     if (!targetCls) return;
     if (!doneToday.length && !freeSessionsToday.length) return;
+    const targetDate = customTargetDate || suggestedCopyDates[targetClassId] || activeDate;
 
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
       const targetOfficialDateHours = getOfficialClassDateHours(
         prev,
         targetClassId,
-        activeDate
+        targetDate
       );
       const targetDefaultHours = getOfficialClassDefaultSessionHours(prev, targetClassId);
       const targetSlotHours = targetOfficialDateHours ?? targetDefaultHours;
@@ -720,7 +782,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         if (!srcLog) return;
         const copied = {
           ...srcLog,
-          date: activeDate,
+          date: targetDate,
         };
         if (targetSlotHours !== null) {
           delete copied.actualHours;
@@ -729,9 +791,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
         nextReal[`${targetClassId}|${it.id}`] = copied;
       });
 
-      const copiedFree = freeSessionsToday.map((fs, idx) => ({
+      const copiedFree = freeSessionsToday.map((fs) => ({
         ...fs,
-        id: `FS_${Date.now().toString(36)}_${idx}`,
+        id: makeUid('FS'),
+        date: targetDate,
         classId: targetClassId,
         duration:
           targetOfficialDateHours !== null &&
@@ -749,9 +812,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
     });
 
     onToast(
-      `تم نسخ إنجاز اليوم (${doneToday.length} فقرة${
+      `تم استنساخ إنجاز اليوم (${doneToday.length} فقرة${
         freeSessionsToday.length ? ` + ${freeSessionsToday.length} حصة` : ''
-      }) إلى القسم ${targetCls.nom}`
+      }) إلى القسم ${targetCls.nom} بتاريخ ${formatDateFR(targetDate)}`
     );
   };
 
@@ -1738,24 +1801,36 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={handleCopyMassarCard}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border border-teal-800 text-teal-900 bg-white rounded-lg hover:bg-teal-50 transition-colors"
-              title="ينسخ نوع الحصة ومضمونها والعمل المطلوب بصيغة نصية نظيفة للصق في دفتر النصوص الرقمي بمسار"
+              onClick={handlePrefillSession}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border border-amber-600/40 bg-amber-50 text-amber-900 rounded-lg hover:bg-amber-100 transition-colors"
+              title="يؤشر تلقائياً على الفقرات المقترحة للحصة ويملأ التمارين والواجب من المقرر والمرجع المدرسي"
             >
-              <Copy className="w-4 h-4" />
-              نسخ بطاقة «مسار»
+              <Wand2 className="w-3.5 h-3.5" />
+              تعبئة شبه جاهزة (Pré-rempli)
             </button>
-            <button
-              type="button"
-              onClick={handleConfirmSession}
-              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 transition-colors"
-            >
-              <Check className="w-4 h-4" />
-              تأكيد وتسجيل الحصة
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleCopyMassarCard}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border border-teal-800 text-teal-900 bg-white rounded-lg hover:bg-teal-50 transition-colors"
+                title="ينسخ نوع الحصة ومضمونها والعمل المطلوب بصيغة نصية نظيفة للصق في دفتر النصوص الرقمي بمسار"
+              >
+                <Copy className="w-4 h-4" />
+                نسخ بطاقة «مسار»
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSession}
+                title="تأكيد وتسجيل الحصة (اختصار: Ctrl+S)"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 transition-colors"
+              >
+                <Check className="w-4 h-4" />
+                تأكيد وتسجيل الحصة
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1768,19 +1843,36 @@ export const TodayView: React.FC<TodayViewProps> = ({
               ما تم تسجيله في هذا التاريخ ({formatDateFR(activeDate)})
             </span>
             {siblingClasses.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-slate-600 font-medium">نسخ نفس الإنجاز إلى:</span>
-                {siblingClasses.map((cls) => (
-                  <button
-                    key={cls.id}
-                    type="button"
-                    onClick={() => handleCopyTodayToClass(cls.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-teal-800/30 bg-white text-teal-950 font-semibold hover:bg-teal-50 transition-colors ltr-inline"
-                  >
-                    <Copy className="w-3 h-3 text-teal-700" />
-                    {cls.nom}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-slate-600 font-medium">استنساخ إلى قسم موازٍ:</span>
+                {siblingClasses.map((cls) => {
+                  const targetDate =
+                    copyDateByClass[cls.id] || suggestedCopyDates[cls.id] || activeDate;
+                  return (
+                    <div
+                      key={cls.id}
+                      className="inline-flex items-center gap-1 rounded-md border border-teal-800/30 bg-white px-1.5 py-0.5"
+                    >
+                      <input
+                        type="date"
+                        value={targetDate}
+                        onChange={(e) =>
+                          setCopyDateByClass((prev) => ({ ...prev, [cls.id]: e.target.value }))
+                        }
+                        title={`تاريخ الحصة المستنسخة للقسم ${cls.nom}`}
+                        className="text-[11px] border-0 bg-transparent text-slate-700 px-0.5 py-0.5 w-[112px] ltr-inline focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopyTodayToClass(cls.id, targetDate)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-800 text-white font-semibold hover:bg-teal-900 transition-colors ltr-inline"
+                      >
+                        <Copy className="w-3 h-3" />
+                        {cls.nom}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

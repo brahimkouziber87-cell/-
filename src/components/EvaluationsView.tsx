@@ -41,6 +41,7 @@ import {
 } from '../utils/schedule';
 import { DsScheduleModal, type DsSchedulePrintPayload } from './DsSchedulePrintDocument';
 import { MathText } from './MathText';
+import { makeUid } from '../utils/storage';
 
 interface EvaluationsViewProps {
   state: SemesterState;
@@ -928,7 +929,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                                   updateClassAbsentStudents(cls.id, [
                                     ...absSummary.named,
                                     {
-                                      studentId: `AB_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                                      studentId: makeUid('AB'),
                                       fullName: manualName.trim(),
                                       justified: true,
                                       makeupDone: false,
@@ -952,7 +953,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                                 updateClassAbsentStudents(cls.id, [
                                   ...absSummary.named,
                                   {
-                                    studentId: `AB_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                                    studentId: makeUid('AB'),
                                     fullName: manualName.trim(),
                                     justified: true,
                                     makeupDone: false,

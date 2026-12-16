@@ -24,6 +24,7 @@ import {
   getSavedLevelKeys,
   hasSavedLevelData,
   loadSemesterState,
+  makeUid,
 } from '../utils/storage';
 
 interface SetupViewProps {
@@ -247,7 +248,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
           : (c.classes[Number(newClassTpl)]?.slots || []).map((s) => ({ ...s }));
 
     const newCls: ClassConfig = {
-      id: `C${Math.random().toString(36).slice(2, 7)}`,
+      id: makeUid('C'),
       nom,
       g: newClassBoys === '' ? '' : Number(newClassBoys),
       f: newClassGirls === '' ? '' : Number(newClassGirls),

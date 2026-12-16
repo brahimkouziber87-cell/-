@@ -22,10 +22,11 @@ import '@fontsource/noto-naskh-arabic/latin-700.css';
 import App from './App.tsx';
 import './index.css';
 import { initPaperStore } from './utils/paperStore';
-import { migrateEmbeddedPaperPages } from './utils/storage';
+import { migrateEmbeddedPaperPages, requestPersistentStorage } from './utils/storage';
 
 // تُحمَّل صفحات أوراق الفروض من IndexedDB قبل أول عرض حتى تبقى قراءة الحالة متزامنة،
 // وتُنقل الصفحات المحفوظة بنسخ سابقة داخل localStorage إلى IndexedDB.
+void requestPersistentStorage();
 void initPaperStore()
   .then(() => migrateEmbeddedPaperPages())
   .catch(() => 0)

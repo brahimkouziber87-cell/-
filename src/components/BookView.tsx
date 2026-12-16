@@ -40,6 +40,7 @@ import {
 } from '../utils/schedule';
 import { MathText } from './MathText';
 import { getLessonDidactics } from '../data/lessonDidactics';
+import { makeUid } from '../utils/storage';
 
 interface BookViewProps {
   state: SemesterState;
@@ -63,7 +64,7 @@ const ITEM_BADGES: ItemBadge[] = [
 ];
 
 function makeItemUid(chapterId: string): string {
-  return `${chapterId}.U${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  return makeUid(`${chapterId}.U`);
 }
 
 function cloneChapters(chapters: ChapterRaw[]): ChapterRaw[] {
