@@ -122,7 +122,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
             <div className="font-bold text-slate-900">المملكة المغربية</div>
             <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
             <div>
-              {c.academie} · {c.direction}
+              {[c.academie, c.direction].filter(Boolean).join(' · ')}
             </div>
             <div className="font-bold text-teal-950">{c.lycee}</div>
           </div>
@@ -586,18 +586,20 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
 
   if (isPreview) {
     return (
-      <div className="a4-spread-scroll bg-slate-200/75 border border-slate-300 rounded-xl p-4 sm:p-6">
-        <div className={`a4-preview-sheet ${previewRootClasses} ${zoomClass}`}>
-          <div
-            className="print-page"
-            data-sheet-label={
-              isLandscape
-                ? 'معاينة A4 أفقي (297 × 210 مم) — جذاذة تربوية'
-                : 'معاينة A4 عمودي (210 × 297 مم) — جذاذة تربوية'
-            }
-          >
-            <div className="print-sheet-body">
-              <div className="print-sheet-content">{docContent}</div>
+      <div className="a4-spread-scroll bg-slate-200/75 border border-slate-300 rounded-xl p-4 sm:p-6 overflow-x-auto">
+        <div className="w-fit mx-auto">
+          <div className={`a4-preview-sheet ${previewRootClasses} ${zoomClass}`}>
+            <div
+              className="print-page"
+              data-sheet-label={
+                isLandscape
+                  ? 'معاينة A4 أفقي (297 × 210 مم) — جذاذة تربوية'
+                  : 'معاينة A4 عمودي (210 × 297 مم) — جذاذة تربوية'
+              }
+            >
+              <div className="print-sheet-body">
+                <div className="print-sheet-content">{docContent}</div>
+              </div>
             </div>
           </div>
         </div>

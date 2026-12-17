@@ -944,6 +944,7 @@ export default function App() {
     setPeriodicPlanToPrint(null);
     setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const handleOpenOutputPreview = useCallback(() => {
@@ -953,6 +954,7 @@ export default function App() {
     setPeriodicPlanToPrint(null);
     setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   // Ensure activeClassId always points to a valid class

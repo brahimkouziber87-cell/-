@@ -32,6 +32,7 @@ import type {
   SemesterState,
 } from '../types';
 import { buildAllLessonPrepsTex, buildLessonPrepTex, generateLessonPrepSheet } from '../utils/lessonPrep';
+import { latexTextToPlain } from '../utils/massarText';
 import {
   computeClassCCAverage,
   computeEvalStats,
@@ -90,7 +91,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
     () => printOptions.pageFrame ?? 'double'
   );
   const [showOfficialHeader, setShowOfficialHeader] = useState<boolean>(true);
-  const [previewZoom, setPreviewZoom] = useState<75 | 90 | 100>(90);
+  const [previewZoom, setPreviewZoom] = useState<75 | 90 | 100>(75);
 
   const resolvedChapter = useMemo(
     () =>
@@ -353,7 +354,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
         </div>
 
         <div className="text-xs text-slate-500">
-          {state.config.prof} · {state.config.lycee}
+          {[state.config.prof, state.config.lycee].filter(Boolean).join(' · ')}
         </div>
       </div>
 
@@ -439,7 +440,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                   <option value="ALL">الدرس كاملا ({resolvedChapter?.h || 0} س)</option>
                   {resolvedChapter?.sections.map((sec, idx) => (
                     <option key={idx} value={String(idx)}>
-                      {sec.ar}
+                      {latexTextToPlain(sec.ar)}
                     </option>
                   ))}
                 </select>
@@ -506,7 +507,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                       type="button"
                       onClick={() => {
                         setSheetOrientation('landscape');
-                        setPreviewZoom(90);
+                        setPreviewZoom(75);
                       }}
                       className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
                         sheetOrientation === 'landscape'

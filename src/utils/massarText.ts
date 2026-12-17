@@ -203,7 +203,7 @@ export const MATH_SNIPPETS: Array<{ label: string; tex: string }> = [
   { label: 'ℝ', tex: '\\mathbb{R}' },
   { label: '⇔', tex: '\\Longleftrightarrow ' },
   { label: '≤', tex: '\\le ' },
-  { label: 'u⃗', tex: '\\vec{u}' },
+  { label: 'vec(u)', tex: '\\vec{u}' },
   { label: '∞', tex: '\\infty' },
 ];
 

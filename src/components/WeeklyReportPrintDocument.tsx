@@ -45,7 +45,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
           <div className="font-bold text-slate-900">المملكة المغربية</div>
           <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
           <div>
-            {c.academie} · {c.direction}
+            {[c.academie, c.direction].filter(Boolean).join(' · ')}
           </div>
           <div className="font-bold text-teal-950">{c.lycee}</div>
         </div>
@@ -96,8 +96,8 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
         <tbody>
           <tr>
             <td className="border border-slate-400 p-1.5 w-1/2">
-              <strong>الأستاذ(ة):</strong> {c.prof}{' '}
-              <span className="ltr-inline">({c.profFR})</span>
+              <strong>الأستاذ(ة):</strong> {c.prof || '—'}{' '}
+              {c.profFR ? <span className="ltr-inline">({c.profFR})</span> : null}
             </td>
             <td className="border border-slate-400 p-1.5 w-1/2">
               <strong>الأقسام المشمولة:</strong>{' '}

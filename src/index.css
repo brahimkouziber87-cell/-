@@ -382,10 +382,15 @@
   transition: color 160ms ease, transform 160ms ease;
 }
 
-.app-sidebar-shell .sb-nav-item[data-active="true"] {
+.app-sidebar-shell .sb-nav-item[data-active="true"],
+.app-sidebar-shell .sb-nav-item[data-active="true"]:hover {
   background-color: var(--sb-active-bg);
   color: var(--sb-active-text);
   font-weight: 600;
+}
+
+.app-sidebar-shell .sb-nav-item[data-active="true"] span {
+  color: var(--sb-active-text);
 }
 
 .app-sidebar-shell .sb-nav-item[data-active="true"]::before {
