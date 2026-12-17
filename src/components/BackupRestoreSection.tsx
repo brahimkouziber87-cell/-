@@ -1,0 +1,285 @@
+import { Archive, Download, History, RotateCcw, Trash2, Upload } from 'lucide-react';
+import React, { useState } from 'react';
+import { CURRICULA, type BuiltCurriculum } from '../data/curricula';
+import type { SemesterState } from '../types';
+import { triggerDownload } from '../utils/download';
+import { isoDate } from '../utils/schedule';
+import {
+  createSafetySnapshot,
+  exportAllLevelsArchive,
+  getSafetySnapshotInfo,
+  loadSemesterState as loadLevelState,
+  mapLegacyLevelCode,
+  markBackupExported,
+  normalizeState,
+  restoreSafetySnapshot,
+  storeImportedLevels,
+} from '../utils/storage';
+
+interface BackupRestoreSectionProps {
+  state: SemesterState;
+  curriculum: BuiltCurriculum;
+  hiddenLevelKeys: string[];
+  onReplaceState: (next: SemesterState, switchToKey?: string) => void;
+  onDeleteLevels?: (keysToDelete: string[], hideLevels: boolean) => void;
+  onToast: (msg: string) => void;
+}
+
+export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
+  state,
+  curriculum,
+  hiddenLevelKeys,
+  onReplaceState,
+  onDeleteLevels,
+  onToast,
+}) => {
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteLevel, setConfirmDeleteLevel] = useState(false);
+  const [snapshotInfo, setSnapshotInfo] = useState(() => getSafetySnapshotInfo());
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 80 * 1024 * 1024) {
+      onToast('حجم الملف كبير جدا لنسخة احتياطية (الأقصى 80 ميغابايت)');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        createSafetySnapshot('قبل استيراد ملف JSON', state.levelKey);
+        setSnapshotInfo(getSafetySnapshotInfo());
+
+        if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
+          const { saved, failed } = storeImportedLevels(parsed.levels);
+          const count = saved.length;
+          if (saved.includes(state.levelKey)) {
+            onReplaceState(loadLevelState(state.levelKey));
+          }
+          onToast(
+            failed
+              ? `تعذر حفظ ${failed} من ${count + failed} مستويات: مساحة التخزين في المتصفح غير كافية`
+              : `تم استيراد الأرشيف الكامل (${count} مستويات/أسدس) مع حفظ نقطة أمان`
+          );
+          return;
+        }
+
+        if (!parsed.config) throw new Error('Invalid JSON');
+        const rawCode = parsed.levelKey || parsed.level;
+        const mappedKey = mapLegacyLevelCode(rawCode);
+        if (rawCode && !mappedKey) {
+          onToast('هذا الملف يخص مستوى غير مدعوم في السلك التأهيلي ولا يمكن خلطه مع المستوى الحالي');
+          return;
+        }
+        if (mappedKey && !CURRICULA[mappedKey]) {
+          const { saved } = storeImportedLevels({ [mappedKey]: parsed });
+          const annualKey = saved[0];
+          if (!annualKey) throw new Error('import failed');
+          onReplaceState(loadLevelState(annualKey), annualKey !== state.levelKey ? annualKey : undefined);
+          onToast('تم استيراد معطيات الأسدس ودمجها في الدفتر السنوي، مع حفظ نقطة أمان للرجوع');
+          return;
+        }
+        const targetKey = mappedKey || state.levelKey;
+        const norm = normalizeState(parsed, targetKey);
+        onReplaceState(norm, targetKey !== state.levelKey ? targetKey : undefined);
+        onToast('تم استيراد البيانات مع حفظ نقطة أمان تلقائية للرجوع عند الحاجة');
+      } catch {
+        onToast('ملف JSON غير صالح أو تالف');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleResetProgress = () => {
+    createSafetySnapshot('قبل مسح معطيات المستوى', state.levelKey);
+    setSnapshotInfo(getSafetySnapshotInfo());
+    onReplaceState({
+      ...state,
+      real: {},
+      freeSessions: [],
+      ev: {},
+      diagnostic: { dates: {}, notes: {}, tiers: {} },
+      bilanSummary: '',
+    });
+    setConfirmReset(false);
+    onToast('تم مسح تواريخ الإنجاز والنقط مع حفظ نقطة أمان احتياطية');
+  };
+
+  const handleRestoreSnapshot = () => {
+    const restored = restoreSafetySnapshot(state.levelKey);
+    if (!restored) {
+      onToast('تعذر استرجاع نقطة الأمان');
+      return;
+    }
+    onReplaceState(restored);
+    onToast('تم استرجاع آخر نقطة أمان بنجاح');
+  };
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="flex items-center gap-2">
+        <Archive className="w-5 h-5 text-amber-700" />
+        <h2 className="text-base font-bold text-slate-900">
+          الحفظ المحلي والنسخ الاحتياطي (JSON)
+        </h2>
+      </div>
+      <p className="text-sm text-slate-600">
+        جميع معطياتك محفوظة محليا على جهازك فقط ولا تُرسل إلى أي خادم خارجي. يحتفظ التطبيق تلقائيا بنقطة أمان فورية قبل أي استيراد أو مسح للبيانات لإتاحة التراجع بضغطة واحدة.
+      </p>
+
+      {snapshotInfo && (
+        <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-amber-950">
+            <History className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              <strong>نقطة أمان تلقائية متاحة:</strong> {snapshotInfo.reason} (
+              <span className="ltr-inline font-mono-num">
+                {new Date(snapshotInfo.timestamp).toLocaleString('fr-FR')}
+              </span>
+              )
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRestoreSnapshot}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-700 text-white rounded-md font-semibold hover:bg-amber-800 whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            التراجع واسترجاع الحالة السابقة
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            triggerDownload(
+              `${curriculum.level.file}_${isoDate(new Date())}.json`,
+              JSON.stringify(state, null, 2),
+              'application/json'
+            );
+            markBackupExported();
+            onToast('تم تصدير نسخة هذا المستوى');
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900"
+        >
+          <Download className="w-4 h-4" />
+          تصدير هذا المستوى (JSON)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            triggerDownload(
+              `archive_cahier_textes_${isoDate(new Date())}.json`,
+              exportAllLevelsArchive(),
+              'application/json'
+            );
+            markBackupExported();
+            onToast('تم تصدير الأرشيف الشامل لكل المستويات');
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50"
+        >
+          <Archive className="w-4 h-4" />
+          تصدير كل المستويات
+        </button>
+
+        <label className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold border border-slate-300 text-slate-800 bg-white rounded-lg hover:bg-slate-50 cursor-pointer">
+          <Upload className="w-4 h-4" />
+          استيراد ملف JSON (أو نسخة سابقة)
+          <input type="file" accept=".json" onChange={handleImportJson} hidden />
+        </label>
+      </div>
+
+      <div className="pt-4 border-t border-slate-100 space-y-3">
+        <div className="flex flex-wrap items-center gap-4">
+          {!confirmReset && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmReset(true);
+                setConfirmDeleteLevel(false);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              مسح تواريخ الإنجاز والنقط لهذا المستوى...
+            </button>
+          )}
+
+          {onDeleteLevels && !confirmDeleteLevel && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDeleteLevel(true);
+                setConfirmReset(false);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              حذف هذا المستوى وإزالته من التطبيق...
+            </button>
+          )}
+        </div>
+
+        {confirmReset && (
+          <div className="flex flex-wrap items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
+            <span className="text-red-900 font-semibold">
+              هل تؤكد مسح كل تواريخ الدروس والفروض لهذا المستوى؟ (تبقى الإعدادات ولوائح التلاميذ محفوظة وتُؤخذ نقطة أمان قبل المسح)
+            </span>
+            <button
+              type="button"
+              onClick={handleResetProgress}
+              className="px-3 py-1 bg-red-700 text-white rounded font-semibold"
+            >
+              نعم، امسح
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="px-3 py-1 border border-slate-300 bg-white rounded text-slate-700"
+            >
+              تراجع
+            </button>
+          </div>
+        )}
+
+        {confirmDeleteLevel && onDeleteLevels && (() => {
+          const visibleCount = Object.keys(CURRICULA).filter(
+            (k) => !hiddenLevelKeys.includes(k) || k === state.levelKey
+          ).length;
+          const canHideCurrent = visibleCount > 1;
+          return (
+            <div className="flex flex-wrap items-center gap-2.5 p-3 bg-red-50 border border-red-200 rounded-lg text-xs">
+              <span className="text-red-900 font-semibold">
+                حذف «{curriculum.level.name}» من الذاكرة المحلية{canHideCurrent ? ' وإزالته من قائمة المستويات' : ''}؟ (تُؤخذ نقطة أمان احتياطية قبل الحذف)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteLevels([state.levelKey], canHideCurrent);
+                  setSnapshotInfo(getSafetySnapshotInfo());
+                  setConfirmDeleteLevel(false);
+                }}
+                className="px-3 py-1 bg-red-700 text-white rounded font-semibold hover:bg-red-800"
+              >
+                {canHideCurrent ? 'حذف هذا المستوى' : 'مسح بيانات المستوى الحالي'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteLevel(false)}
+                className="px-3 py-1 border border-slate-300 bg-white rounded text-slate-700"
+              >
+                تراجع
+              </button>
+            </div>
+          );
+        })()}
+      </div>
+    </div>
+  );
+};

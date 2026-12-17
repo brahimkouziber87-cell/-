@@ -265,7 +265,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </td>
                   <td className="py-2.5 px-3 tabular-nums text-slate-600">
-                    {formatHoursLabel(r.lostHours)} / {formatHoursLabel(r.remediationHours)}
+                    <div>
+                      {formatHoursLabel(r.lostHours)} / {formatHoursLabel(r.remediationHours)}
+                    </div>
+                    {r.lostHours > r.remediationHours && (
+                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-semibold">
+                        متبقي {formatHoursLabel(r.lostHours - r.remediationHours)} للاستدراك
+                      </span>
+                    )}
                   </td>
                   <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={r.nextItemTitle}>
                     {r.nextItemTitle}

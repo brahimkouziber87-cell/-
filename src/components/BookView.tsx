@@ -1214,7 +1214,10 @@ export const BookView: React.FC<BookViewProps> = ({
                                     </div>
                                   ) : (
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <span>
+                                      <span
+                                        dir={langMode === 'biof' ? 'ltr' : 'rtl'}
+                                        className={langMode === 'biof' ? 'text-left' : ''}
+                                      >
                                         <MathText text={langMode === 'biof' ? sec.fr : sec.ar} />
                                       </span>
                                       <div className="flex items-center gap-2">

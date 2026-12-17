@@ -266,6 +266,8 @@ export interface AppConfig extends ProfProfile {
   holidays: HolidayItem[];
   /** طباعة رقم البطاقة الوطنية والهاتف والبريد في الدفتر (معطّل افتراضيا حماية للمعطيات الشخصية) */
   printPersonalData?: boolean;
+  /** الكتاب المدرسي المعتمد من طرف الأستاذ لهذا المستوى (يعوّض المرجع المقترح في الجذاذات) */
+  preferredTextbook?: string;
   activitiesWeight: number; // % of الأنشطة المندمجة (default 0% = 100% DS per Note 142-08)
 }
 

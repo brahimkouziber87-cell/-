@@ -260,7 +260,9 @@ export function generateLessonPrepSheet(
 
   // Pedagogical Tools (with official textbook references per track)
   const hasTice = chapter.items.some((it) => it.badge === 'TICE');
-  const officialTextbooks = getOfficialTextbooksForTrack(curriculum.level.trackCode, langVariant);
+  const officialTextbooks =
+    state.config.preferredTextbook?.trim() ||
+    getOfficialTextbooksForTrack(curriculum.level.trackCode, langVariant);
   const tools =
     langVariant === 'biof'
       ? `Tableau, manuel scolaire (${officialTextbooks}), calculatrice scientifique${hasTice ? ', vidéoprojecteur et GeoGebra' : ''}.`

@@ -687,7 +687,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
     const chId = pool[0].ch;
     const ch = curriculum.chapters.find((c) => c.id === chId);
-    const textbook = getOfficialTextbooksForTrack(curriculum.level.trackCode, langMode);
+    const textbook =
+      state.config.preferredTextbook?.trim() ||
+      getOfficialTextbooksForTrack(curriculum.level.trackCode, langMode);
     if (!exerciseNote.trim()) {
       const labels = pool
         .map((it) => (langMode === 'biof' ? it.fr : it.ar))
@@ -891,12 +893,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mb-0.5">
+            <div
+              dir={langMode === 'biof' ? 'ltr' : 'rtl'}
+              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mb-0.5"
+            >
               <span className="font-semibold text-teal-800">{it.badge}</span>
               <span aria-hidden="true">·</span>
-              <span>{curriculum.chapterMap[it.ch]?.ar}</span>
+              <span>
+                {langMode === 'biof'
+                  ? curriculum.chapterMap[it.ch]?.fr || curriculum.chapterMap[it.ch]?.ar
+                  : curriculum.chapterMap[it.ch]?.ar}
+              </span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{it.hours.toFixed(1)} س</span>
+              <span className="tabular-nums">{it.hours.toFixed(1)} h</span>
               {existing.status === 'in_progress' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -1710,10 +1719,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </label>
               <textarea
                 rows={2}
+                dir={langMode === 'biof' ? 'ltr' : 'rtl'}
                 value={exerciseNote}
                 ref={exerciseRef}
                 onChange={(e) => setExerciseNote(e.target.value)}
-                placeholder="مثال: تمرين 2 و 3 من السلسلة 1 — نشاط تطبيقي على السبورة"
+                placeholder={
+                  langMode === 'biof'
+                    ? 'Ex : Exercices 2 et 3 série 1 — application au tableau'
+                    : 'مثال: تمرين 2 و 3 من السلسلة 1 — نشاط تطبيقي على السبورة'
+                }
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-700"
               />
             </div>
@@ -1723,9 +1737,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </label>
               <textarea
                 rows={2}
+                dir={langMode === 'biof' ? 'ltr' : 'rtl'}
                 value={homeworkNote}
                 onChange={(e) => setHomeworkNote(e.target.value)}
-                placeholder="مثال: إعداد التمرين 5 ص 42 للحصة المقبلة"
+                placeholder={
+                  langMode === 'biof'
+                    ? 'Ex : Préparer exercice 5 p. 42 pour la prochaine séance'
+                    : 'مثال: إعداد التمرين 5 ص 42 للحصة المقبلة'
+                }
                 className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-teal-700"
               />
             </div>

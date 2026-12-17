@@ -26,6 +26,7 @@ import {
   loadSemesterState,
   makeUid,
 } from '../utils/storage';
+import { OFFICIAL_TEXTBOOKS_BY_TRACK } from '../data/textbookRefs';
 
 interface SetupViewProps {
   state: SemesterState;
@@ -645,6 +646,30 @@ export const SetupView: React.FC<SetupViewProps> = ({
               <option value="continuous">التوقيت المستمر (08:00–12:00 / 12:30–16:30)</option>
               <option value="custom">توقيت مخصص (يُستنتج آليا من حصصك في LaTeX)</option>
             </select>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-slate-600 mb-1">
+              الكتاب المدرسي المعتمد لهذا المستوى (اختياري — ينعكس تلقائياً في الجذاذات والتمارين)
+            </label>
+            <input
+              type="text"
+              list="track-textbooks-list"
+              value={c.preferredTextbook || ''}
+              onChange={(e) => updateCfg('preferredTextbook', e.target.value)}
+              placeholder={
+                OFFICIAL_TEXTBOOKS_BY_TRACK[curriculum.level.trackCode]?.ar ||
+                'مثال: المفيد في الرياضيات / في رحاب الرياضيات'
+              }
+              className="w-full border border-slate-300 rounded-lg px-3 py-2"
+            />
+            <datalist id="track-textbooks-list">
+              {OFFICIAL_TEXTBOOKS_BY_TRACK[curriculum.level.trackCode] && (
+                <>
+                  <option value={OFFICIAL_TEXTBOOKS_BY_TRACK[curriculum.level.trackCode].ar} />
+                  <option value={OFFICIAL_TEXTBOOKS_BY_TRACK[curriculum.level.trackCode].biof} />
+                </>
+              )}
+            </datalist>
           </div>
         </div>
       </div>
