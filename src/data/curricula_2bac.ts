@@ -122,6 +122,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الاشتقاق في نقطة',
             fr: 'I. Dérivabilité en un point',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقاربة عددية وهندسية لمفهوم العدد المشتق والمماس', fr: 'Activité : approche numérique et géométrique du nombre dérivé et de la tangente', weight: 0.5 },
               { badge: 'تذكير', ar: 'الاشتقاق في نقطة والتأويل الهندسي: معادلة المماس والتقريب التآلفي', fr: r`Dérivabilité en $x_0$, tangente et approximation affine`, weight: 1 },
               { badge: 'تعريف', ar: 'الاشتقاق على اليمين وعلى اليسار — نصف المماس (الأفقي، المائل والعمودي)', fr: 'Dérivabilité à droite / à gauche — demi-tangentes', weight: 1 },
               { badge: 'خاصية', ar: 'كل دالة قابلة للاشتقاق في نقطة متصلة فيها — مثال مضاد ($|x|$ أو $\\sqrt{x}$)', fr: 'Dérivabilité implique continuité — contre-exemple', weight: 0.5 },
@@ -159,6 +160,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. تطبيقات الاشتقاق',
             fr: 'I. Applications de la dérivation',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: العلاقة بين إشارة المشتقة الثانية وتقعر منحنى دالة', fr: 'Activité : signe de la dérivée seconde et concavité d’une courbe', weight: 0.5 },
               { badge: 'مبرهنة', ar: 'رتابة دالة قابلة للاشتقاق على مجال، ومطاريفها', fr: 'Sens de variation et extremums', weight: 0.75 },
               { badge: 'تعريف', ar: r`تقعر وتحدب منحنى ونقطة الانعطاف باستعمال $f''$`, fr: "Concavité, convexité et point d'inflexion", weight: 0.75 },
             ],
@@ -246,6 +248,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. تعريف وخاصيات',
             fr: 'I. Définition et propriétés',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: البحث عن دالة مشتقتها دالة معلومة وعدد الحلول الممكنة', fr: 'Activité : recherche d’une fonction de dérivée donnée', weight: 0.5 },
               { badge: 'تعريف', ar: 'الدالة الأصلية لدالة على مجال، ووجودها لكل دالة متصلة', fr: 'Primitive sur un intervalle — existence', weight: 0.5 },
               { badge: 'خاصية', ar: r`مجموعة الدوال الأصلية $F+c$، والدالة الأصلية التي تحقق $F(x_0)=y_0$`, fr: 'Ensemble des primitives et condition initiale', weight: 0.5 },
             ],
@@ -279,6 +282,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. دالة اللوغاريتم النبيري',
             fr: 'I. Fonction logarithme népérien',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: تحويل الجداء إلى مجموع ومقاربة الدالة الأصلية لـ $x\mapsto\frac{1}{x}$`, fr: r`Activité : transformation produit-somme et primitive de $x\mapsto\frac{1}{x}$`, weight: 0.5 },
               { badge: 'تعريف', ar: r`$\ln$ هي الدالة الأصلية لـ $x\mapsto\frac{1}{x}$ على $]0,+\infty[$ التي تنعدم في 1`, fr: r`Définition de $\ln$`, weight: 1 },
               { badge: 'خاصية', ar: r`الخاصيات الجبرية: $\ln(ab)$، $\ln\frac{a}{b}$، $\ln(a^r)$ — العدد $e$`, fr: 'Propriétés algébriques — le nombre e', weight: 1.5 },
               { badge: 'طريقة', ar: r`حل معادلات ومتراجحات ونظمات تتضمن $\ln$`, fr: 'Équations, inéquations et systèmes', weight: 1.5 },
@@ -322,6 +326,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الشكل الجبري والتمثيل الهندسي',
             fr: 'I. Forme algébrique et représentation géométrique',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: عدم كفاية $\mathbb{R}$ لحل المعادلة $x^2+1=0$ وتقديم العدد التخيلي $i$`, fr: r`Activité : introduction du nombre imaginaire $i$ et de $\mathbb{C}$`, weight: 0.5 },
               { badge: 'تعريف', ar: r`المجموعة $\mathbb{C}$، الشكل الجبري، الجزء الحقيقي والتخيلي، تساوي عددين عقديين`, fr: r`L'ensemble $\mathbb{C}$, forme algébrique, égalité`, weight: 1 },
               { badge: 'تعريف', ar: 'التمثيل الهندسي: لحق نقطة، لحق متجهة، لحق منتصف قطعة ومرجح نقطتين', fr: "Affixe d'un point, d'un vecteur, du milieu et d'un barycentre", weight: 1 },
               { badge: 'خاصية', ar: r`العمليات في $\mathbb{C}$ وتأويلها الهندسي، وشرط استقامية ثلاث نقط`, fr: 'Opérations, interprétation géométrique, alignement', weight: 1.25 },
@@ -450,6 +455,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الترميز الأسي وصيغتا موافر وأولير',
             fr: "I. Notation exponentielle, formules de Moivre et d'Euler",
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: من جداء عددين عقديين بالشكل المثلثي إلى الترميز الأسي $e^{i\theta}$`, fr: r`Activité : du produit trigonométrique à la notation exponentielle $e^{i\theta}$`, weight: 0.5 },
               { badge: 'تذكير', ar: 'تذكير بالشكل المثلثي وخاصيات المعيار والعمدة (الجزء الأول)', fr: 'Rappels : forme trigonométrique, module et argument', weight: 0.75 },
               { badge: 'تعريف', ar: r`الترميز الأسي $e^{i\theta}=\cos\theta+i\sin\theta$ والعمليات على الشكل الأسي`, fr: r`Notation exponentielle $e^{i\theta}$ et opérations`, weight: 1.25 },
               { badge: 'خاصية', ar: r`صيغة موافر $(\cos\theta+i\sin\theta)^n=\cos(n\theta)+i\sin(n\theta)$ وتطبيقاتها`, fr: 'Formule de Moivre et applications', weight: 1.25 },
@@ -494,6 +500,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: r`I. المعادلة التفاضلية من الرتبة الأولى $y'=ay+b$`,
             fr: r`I. Équation différentielle du 1er ordre $y'=ay+b$`,
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: نمذجة ظاهرة فيزيائية (التناقص الإشعاعي) بمعادلة تفاضلية', fr: 'Activité : modélisation d’un phénomène physique par une équation différentielle', weight: 0.5 },
               { badge: 'تعريف', ar: r`مفهوم المعادلة التفاضلية وحل المعادلة $y'=ay$`, fr: r`Notion d'EDO et résolution de $y'=ay$`, weight: 0.75 },
               { badge: 'مبرهنة', ar: r`الحل العام للمعادلة $y'=ay+b$ والحل الوحيد الذي يحقق $y(x_0)=y_0$`, fr: r`Solution générale de $y'=ay+b$ et condition initiale`, weight: 0.75 },
             ],
@@ -575,6 +582,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الجداء السلمي في الفضاء وتطبيقاته',
             fr: "I. Produit scalaire dans l'espace",
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: تمديد الجداء السلمي من المستوى إلى الفضاء وتحديد معادلة مستوى', fr: 'Activité : extension du produit scalaire à l’espace et équation d’un plan', weight: 0.5 },
               { badge: 'تعريف', ar: 'الجداء السلمي في الفضاء وخاصياته، والصيغة التحليلية في معلم متعامد ممنظم', fr: 'Produit scalaire, expression analytique et norme', weight: 1.25 },
               { badge: 'خاصية', ar: 'التعامد، المسافة بين نقطتين، ومعادلة ديكارتية لمستوى معرف بنقطة ومتجهة منظمية', fr: "Orthogonalité, distance AB et équation cartésienne d'un plan", weight: 1.5 },
               { badge: 'خاصية', ar: 'توازي وتعامد مستويين، ومسافة نقطة عن مستوى $d(A,(P))$', fr: 'Parallélisme/orthogonalité de plans et distance point-plan', weight: 1.25 },
@@ -623,6 +631,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. التعداد ونمذجة السحبات',
             fr: 'I. Dénombrement et types de tirages',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: استقرار الترددات ومقاربة مفهوم الاحتمال عبر تجربة عشوائية', fr: 'Activité : stabilisation des fréquences et approche de la probabilité', weight: 0.5 },
               { badge: 'تذكير', ar: 'المبدأ الأساسي للتعداد (مبدأ الجداء) وعدد التطبيقات', fr: 'Principe fondamental du dénombrement', weight: 1 },
               { badge: 'تعريف', ar: r`الترتيبات بتكرار $n^p$، الترتيبات بدون تكرار $A_n^p$، التبديلات $n!$، والتأليفات $C_n^p$`, fr: 'Arrangements, permutations et combinaisons', weight: 1.5 },
               { badge: 'طريقة', ar: 'نمذجة السحبات: تآنيا، بالتتابع وبإحلال، بالتتابع وبدون إحلال (مع معامل الترتيب)', fr: 'Modélisation des tirages (simultanés, successifs avec/sans remise)', weight: 1.5 },
@@ -729,6 +738,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الاتصال، التمديد بالاتصال ومبرهنة القيم الوسيطية',
             fr: 'I. Continuité, prolongement et T.V.I.',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقاربة الاتصال في نقطة والتمديد بالاتصال عبر أمثلة مبيانية', fr: 'Activité : continuité en un point et prolongement par continuité', weight: 0.5 },
               { badge: 'تعريف', ar: 'الاتصال في نقطة وعلى مجال — التمديد بالاتصال في نقطة', fr: 'Continuité et prolongement par continuité', weight: 1.5 },
               { badge: 'خاصية', ar: 'العمليات على الدوال المتصلة ومركب دالتين متصلتين', fr: 'Opérations et composition de fonctions continues', weight: 1.5 },
               { badge: 'مبرهنة', ar: 'صورة قطعة ومجال — مبرهنة القيم الوسيطية وطريقة التفرع الثنائي', fr: 'Image d’un intervalle, T.V.I. et dichotomie', weight: 2 },
@@ -765,6 +775,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الاشتقاق ومشتقات الدوال العكسية والمركبة',
             fr: 'I. Dérivation, composée et réciproque',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: التأويل الهندسي لمبرهنة رول والتزايدات المنتهية على منحنى', fr: 'Activité : approche géométrique de Rolle et du T.A.F.', weight: 0.5 },
               { badge: 'خاصية', ar: 'الاشتقاق في نقطة، نصف المماس، ومشتقة مركب دالتين', fr: 'Dérivabilité, demi-tangentes et composée', weight: 2 },
               { badge: 'مبرهنة', ar: r`مشتقة الدالة العكسية ومشتقة $\sqrt[n]{u}$ و $\arctan(u)$`, fr: r`Dérivée de $f^{-1}$, $\sqrt[n]{u}$ et $\arctan(u)$`, weight: 2.5 },
               { badge: 'خاصية', ar: 'المشتقات المتتالية من الرتبة $n$ (الاستدلال بالترجع)', fr: 'Dérivées successives d’ordre n', weight: 1.5 },
@@ -801,6 +812,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. التقارب والمتتاليات المحاذية',
             fr: 'I. Convergence et suites adjacentes',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: تقارب متتاليتين متقاربتين نحو نفس النهاية (مقاربة المتتاليتين المحاذيتين)', fr: 'Activité : approche des suites adjacentes et convergence', weight: 0.5 },
               { badge: 'تذكير', ar: 'النهايات المرجعية، العمليات، المقارنة والتأطير والرتابة والمحدودية', fr: 'Critères de convergence usuels', weight: 2 },
               { badge: 'تعريف', ar: 'المتتاليتان المحاذيتان ومبرهنة تقاربهما نحو نفس النهاية', fr: 'Suites adjacentes et théorème de convergence', weight: 2.5 },
               { badge: 'تطبيق', ar: r`تطبيقات: متتاليات المجاميع $\sum \frac{1}{k^2}$ وتقريب العدد $e$`, fr: 'Applications : sommes partielles et approximation de e', weight: 2 },
@@ -836,6 +848,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الدوال الأصلية واللوغاريتمية',
             fr: 'I. Primitives et fonctions logarithmiques',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: بناء دالة اللوغاريتم النبيري كدالة أصلية لـ $\frac{1}{x}$ ومعادلتها الدالية`, fr: r`Activité : construction de $\ln$ et équation fonctionnelle`, weight: 0.5 },
               { badge: 'تذكير', ar: 'الدوال الأصلية وجدول الدوال الأصلية الاعتيادية والمركبة', fr: 'Primitives usuelles et composées', weight: 2 },
               { badge: 'تعريف', ar: r`دالة اللوغاريتم النبيري $\ln$، الخاصيات، النهايات، ومشتقة $\ln|u|$`, fr: r`Fonction $\ln$, propriétés, limites et dérivée`, weight: 3 },
               { badge: 'تعريف', ar: r`اللوغاريتم للأساس $a$ ودراسة دوال لوغاريتمية معمقة`, fr: r`Logarithme de base $a$ et études approfondies`, weight: 3 },
@@ -881,6 +894,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الأشكال الجبرية والمثلثية والأسية',
             fr: 'I. Formes algébrique, trigonométrique et exponentielle',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: توسيع $\mathbb{R}$ إلى $\mathbb{C}$ وتأويل العمليات والزاوية هندسيا`, fr: r`Activité : construction de $\mathbb{C}$ et interprétation géométrique`, weight: 0.5 },
               { badge: 'تعريف', ar: r`المجموعة $\mathbb{C}$، المرافق، المعيار، العمدة، والشكلان المثلثي والأسي`, fr: 'Formes algébrique, trigonométrique et exponentielle', weight: 3 },
               { badge: 'خاصية', ar: 'صيغة موافر وصيغتا أولير (الإخطاط وتطبيقات في الحساب المثلثي)', fr: 'Moivre, Euler et linéarisation', weight: 2.5 },
             ],
@@ -962,6 +976,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. تقنيات حساب التكامل',
             fr: 'I. Techniques de calcul intégral',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: حصر مساحة حيز مستو بالمستطيلات والانتقال إلى مفهوم التكامل ومجاميع ريمان', fr: 'Activité : encadrement d’aire par rectangles et sommes de Riemann', weight: 0.5 },
               { badge: 'تعريف', ar: 'تعريف التكامل، الخطانية، علاقة شال، الرتابة والقيمة المتوسطة', fr: 'Définition, propriétés et valeur moyenne', weight: 2.5 },
               { badge: 'طريقة', ar: 'المكاملة بالأجزاء وتقنية تغيير المتغير (الاستبدال)', fr: 'Intégration par parties et changement de variable', weight: 4 },
             ],
@@ -996,6 +1011,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. قابلية القسمة، بيزو وغوص',
             fr: 'I. Divisibilité, Bézout et Gauss',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: خوارزمية إقليدس الممددة والبحث عن حلول صحيحة لمعادلة خطية', fr: 'Activité : algorithme d’Euclide étendu et équation linéaire en entiers', weight: 0.5 },
               { badge: 'تذكير', ar: 'القسمة الإقليدية، الموافقات بترديد n، وPGCD وPPCM وخوارزمية إقليدس', fr: 'Division euclidienne, congruences, PGCD/PPCM', weight: 3 },
               { badge: 'مبرهنة', ar: 'الأعداد الأولية فيما بينها، مبرهنة بيزو، ومبرهنة غوص ونتائجهما', fr: 'Théorèmes de Bézout et de Gauss', weight: 4 },
               { badge: 'طريقة', ar: r`حل المعادلة الديوفنتية $ax+by=c$ في $\mathbb{Z}^2$`, fr: 'Résolution de l’équation diophantienne ax+by=c', weight: 3.5 },
@@ -1033,6 +1049,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. قوانين التركيب الداخلي والزمر',
             fr: 'I. Lois de composition interne et groupes',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقارنة خاصيات الجمع والضرب وتركيب التحويلات لاستخلاص مفهوم البنية الجبرية', fr: 'Activité : comparaison d’opérations usuelles et émergence de la notion de groupe', weight: 0.5 },
               { badge: 'تعريف', ar: 'قانون التركيب الداخلي: التجميعية، التبادلية، العنصر المحايد، المماثل والجزء المستقر', fr: 'LCI : propriétés, neutre, symétrique, partie stable', weight: 3 },
               { badge: 'تعريف', ar: 'بنية الزمرة، الزمرة الجزئية، والتشاكل (التماثل) بين زمرتين', fr: 'Groupe, sous-groupe et morphisme de groupes', weight: 4.5 },
             ],
@@ -1072,6 +1089,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. التعداد، الاحتمال الشرطي والمتغيرات العشوائية',
             fr: 'I. Dénombrement, conditionnement et variables aléatoires',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: تجربة سحب متكررة ومقاربة الاحتمال الشرطي والمتغير العشوائي', fr: 'Activité : tirages répétés, conditionnement et variable aléatoire', weight: 0.5 },
               { badge: 'تذكير', ar: 'التعداد، فرضية تساوي الاحتمالات، وخاصيات الاحتمال', fr: 'Dénombrement et équiprobabilité', weight: 2.5 },
               { badge: 'تعريف', ar: 'الاحتمال الشرطي، الاحتمالات الكلية واستقلالية الأحداث والاختبارات', fr: 'Conditionnement, probabilités totales et indépendance', weight: 3.5 },
               { badge: 'مبرهنة', ar: 'المتغير العشوائي، الأمل، المغايرة، الانحراف الطرازي والقانون الحداني', fr: 'Variable aléatoire, espérance, variance et loi binomiale', weight: 3.5 },
@@ -1138,6 +1156,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الاتصال ومبرهنة القيم الوسيطية والدالة العكسية',
             fr: 'I. Continuité, T.V.I. et bijection réciproque',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقاربة الاتصال والاشتقاق من خلال دالة تكلفة إنتاجية', fr: 'Activité : continuité et dérivation à partir d’une fonction de coût', weight: 0.5 },
               { badge: 'تذكير', ar: 'النهايات الاعتيادية والأشكال غير المحددة', fr: 'Rappels sur les limites', weight: 2 },
               { badge: 'تعريف', ar: 'الاتصال في نقطة وعلى مجال وصورة مجال بدالة متصلة', fr: "Continuité et image d'un intervalle", weight: 2 },
               { badge: 'مبرهنة', ar: 'مبرهنة القيم الوسيطية وتطبيقاتها على حل المعادلات', fr: 'T.V.I. et résolution d’équations', weight: 2 },
@@ -1174,6 +1193,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. نهاية متتالية والمتتاليات الترجعية',
             fr: 'I. Limites et suites récurrentes',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: نمذجة تطور رأسمال بفائدة مركبة ودراسة سلوكه على المدى الطويل', fr: 'Activité : évolution d’un capital à intérêts composés et convergence', weight: 0.5 },
               { badge: 'تذكير', ar: 'المتتاليات الحسابية والهندسية، الرتابة والاستدلال بالترجع', fr: 'Rappels : suites arithmétiques, géométriques, récurrence', weight: 2 },
               { badge: 'خاصية', ar: r`نهايات $n^r$ و $q^n$ ومصاديق التقارب (المقارنة والتأطير والرتابة)`, fr: 'Limites de référence et critères de convergence', weight: 3 },
               { badge: 'مبرهنة', ar: r`المتتالية الترجعية $u_{n+1}=f(u_n)$ ودراستها بمتتالية مساعدة`, fr: 'Suites récurrentes et suites auxiliaires', weight: 3.5 },
@@ -1201,6 +1221,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الدوال الأصلية',
             fr: 'I. Fonctions primitives',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: المرور من التكلفة الحدية إلى دالة التكلفة الإجمالية ومفهوم الدالة الأصلية', fr: 'Activité : du coût marginal au coût total et notion de primitive', weight: 0.5 },
               { badge: 'تعريف', ar: 'الدالة الأصلية، جدول الدوال الأصلية الاعتيادية والأشكال المركبة', fr: 'Définition, tableau et formes composées', weight: 3 },
             ],
           },
@@ -1262,6 +1283,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. الدالة الأسية النبيرية وتطبيقاتها',
             fr: 'I. Fonction exponentielle et applications',
             items: [
+              { badge: 'نشاط بنائي', ar: r`نشاط تمهيدي: نمذجة نمو اقتصادي أسي ومقاربة الدالة العكسية لـ $\ln$`, fr: r`Activité : modélisation d’une croissance exponentielle et réciproque de $\ln$`, weight: 0.5 },
               { badge: 'تعريف', ar: r`تعريف $\exp$، الخاصيات الجبرية، وحل معادلات ومتراجحات أسية`, fr: 'Définition, propriétés, équations et inéquations', weight: 3 },
               { badge: 'خاصية', ar: r`النهايات الاعتيادية، مشتقة $e^u$، والدوال الأصلية لـ $u'e^u$`, fr: 'Limites usuelles, dérivée et primitives', weight: 3.5 },
               { badge: 'تطبيق', ar: 'دراسة دوال أسية وتطبيقات اقتصادية (النمو والتضخم والطلب)', fr: 'Étude complète et applications économiques', weight: 4.5 },
@@ -1284,6 +1306,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. التكامل، المكاملة بالأجزاء والمساحات',
             fr: 'I. Intégrale, IPP et aires',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: مقاربة مساحة تحت منحنى ومفهوم الفائض الاقتصادي عبر التكامل', fr: 'Activité : aire sous une courbe et surplus économique par intégrale', weight: 0.5 },
               { badge: 'تعريف', ar: 'التكامل، الخطانية، علاقة شال، الترتيب والقيمة المتوسطة', fr: 'Définition, propriétés et valeur moyenne', weight: 3 },
               { badge: 'طريقة', ar: 'المكاملة بالأجزاء وتطبيقاتها', fr: 'Intégration par parties', weight: 3.5 },
               { badge: 'تطبيق', ar: 'حساب المساحات وتطبيقات اقتصادية (فائض المستهلك والمنتج)', fr: 'Aires planes et surplus économique', weight: 3.5 },
@@ -1306,6 +1329,7 @@ export const CURRICULA_2BAC: Record<string, LevelCurriculum> = {
             ar: 'I. التعداد والاحتمال الشرطي',
             fr: 'I. Dénombrement et probabilités conditionnelles',
             items: [
+              { badge: 'نشاط بنائي', ar: 'نشاط تمهيدي: شجرة الاختيارات وحساب احتمالات في وضعية مراقبة جودة', fr: 'Activité : arbre de choix et probabilités en contrôle qualité', weight: 0.5 },
               { badge: 'تعريف', ar: 'التعداد (الترتيبات، التبديلات، التأليفات) ونمذجة السحبات', fr: 'Dénombrement et types de tirages', weight: 3.5 },
               { badge: 'خاصية', ar: 'تساوي الاحتمالات، الاحتمال الشرطي، شجرة الاحتمالات والاستقلالية', fr: 'Équiprobabilité, conditionnement et indépendance', weight: 4 },
             ],

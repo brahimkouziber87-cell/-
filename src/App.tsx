@@ -13,6 +13,7 @@ import {
   FileCode2,
   GraduationCap,
   Layers,
+  LayoutDashboard,
   Menu,
   PanelRightClose,
   PanelRightOpen,
@@ -27,8 +28,13 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
+import { DashboardView } from './components/DashboardView';
 import { DataExportView } from './components/DataExportView';
 import { DiagnosticView } from './components/DiagnosticView';
+import {
+  DsSchedulePrintDocument,
+  type DsSchedulePrintPayload,
+} from './components/DsSchedulePrintDocument';
 import { EvaluationsView } from './components/EvaluationsView';
 import { InspectionView } from './components/InspectionView';
 import {
@@ -142,6 +148,7 @@ import { setPaperStoreErrorListener } from './utils/paperStore';
 
 type TabKey =
   | 'today'
+  | 'dashboard'
   | 'weekly'
   | 'book'
   | 'diagnostic'
@@ -182,6 +189,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
     title: 'التدبير اليومي والبيداغوجي',
     items: [
       { key: 'today', label: 'حصة اليوم', icon: CalendarCheck2, tone: 'teal' },
+      { key: 'dashboard', label: 'لوحة القيادة', icon: LayoutDashboard, tone: 'indigo' },
       { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange, tone: 'sky' },
       { key: 'book', label: 'الدفتر والبرنامج', icon: BookOpenText, tone: 'emerald' },
       { key: 'plan', label: 'التوزيع الدوري', icon: CalendarDays, tone: 'indigo' },
@@ -216,9 +224,11 @@ const TRACK_GROUP_ORDER: Array<{ code: string; label: string }> = [
   { code: '2BSTE', label: 'الثانية باكالوريا علوم وتكنولوجيات (2BAC STE/STM)' },
   { code: '2BECO', label: 'الثانية باكالوريا علوم اقتصادية (2BAC ÉCO)' },
   { code: '2BSGC', label: 'الثانية باكالوريا علوم التدبير المحاسباتي (2BAC SGC)' },
+  { code: '2BLSH', label: 'الثانية باكالوريا آداب وعلوم إنسانية (2BAC LSH)' },
   { code: '1BSM', label: 'الأولى باكالوريا علوم رياضية (1BAC SM)' },
   { code: '1BSE', label: 'الأولى باكالوريا علوم تجريبية (1BAC SE)' },
   { code: '1BSTE', label: 'الأولى باكالوريا علوم وتكنولوجيات (1BAC STE/STM)' },
+  { code: '1BECO', label: 'الأولى باكالوريا علوم اقتصادية والتدبير (1BAC ÉCO)' },
   { code: '1BLSH', label: 'الأولى باكالوريا آداب وعلوم إنسانية (1BAC LSH)' },
   { code: 'TCS', label: 'الجذع المشترك العلمي (TCS)' },
   { code: 'TCT', label: 'الجذع المشترك التكنولوجي (TCT)' },
@@ -725,6 +735,8 @@ export default function App() {
     useState<WeeklyReportPrintPayload | null>(null);
   const [periodicPlanToPrint, setPeriodicPlanToPrint] =
     useState<PeriodicPlanPrintPayload | null>(null);
+  const [dsScheduleToPrint, setDsScheduleToPrint] =
+    useState<DsSchedulePrintPayload | null>(null);
 
   const curriculum = useMemo(
     () => getBuiltCurriculum(levelKey, state.customChapters),
@@ -758,11 +770,14 @@ export default function App() {
   }, [toastMsg]);
 
   useEffect(() => {
-    if (!lessonSheetToPrint && !weeklyReportToPrint && !periodicPlanToPrint) return;
+    if (!lessonSheetToPrint && !weeklyReportToPrint && !periodicPlanToPrint && !dsScheduleToPrint) {
+      return;
+    }
     const handleAfterPrint = () => {
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
     };
     window.addEventListener('afterprint', handleAfterPrint);
     const raf = requestAnimationFrame(() => {
@@ -774,7 +789,7 @@ export default function App() {
       cancelAnimationFrame(raf);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
-  }, [lessonSheetToPrint, weeklyReportToPrint, periodicPlanToPrint]);
+  }, [lessonSheetToPrint, weeklyReportToPrint, periodicPlanToPrint, dsScheduleToPrint]);
 
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
@@ -816,6 +831,7 @@ export default function App() {
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
       setMobileMenuOpen(false);
       showToast(`تم الانتقال إلى: ${CURRICULA[nextKey].name}`);
     },
@@ -846,6 +862,7 @@ export default function App() {
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
     },
     [levelKey, showToast]
   );
@@ -885,6 +902,7 @@ export default function App() {
         setLessonSheetToPrint(null);
         setWeeklyReportToPrint(null);
         setPeriodicPlanToPrint(null);
+        setDsScheduleToPrint(null);
       }
 
       setSelectedAllLevelKeys((prev) => {
@@ -924,6 +942,7 @@ export default function App() {
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
     setPeriodicPlanToPrint(null);
+    setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -932,6 +951,7 @@ export default function App() {
     setLessonSheetToPrint(null);
     setWeeklyReportToPrint(null);
     setPeriodicPlanToPrint(null);
+    setDsScheduleToPrint(null);
     setMobileMenuOpen(false);
   }, []);
 
@@ -1258,10 +1278,16 @@ export default function App() {
                     showToast('يرجى تفعيل قسم واحد على الأقل قبل الطباعة');
                     return;
                   }
-                  if (lessonSheetToPrint || weeklyReportToPrint || periodicPlanToPrint) {
+                  if (
+                    lessonSheetToPrint ||
+                    weeklyReportToPrint ||
+                    periodicPlanToPrint ||
+                    dsScheduleToPrint
+                  ) {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
                     setPeriodicPlanToPrint(null);
+                    setDsScheduleToPrint(null);
                     requestAnimationFrame(() => window.print());
                   } else {
                     window.print();
@@ -1359,6 +1385,22 @@ export default function App() {
                   onOpenWeeklyReport={() => setTab('weekly')}
                 />
               )}
+              {tab === 'dashboard' && (
+                <DashboardView
+                  activeState={state}
+                  activeCurriculum={curriculum}
+                  onSwitchToLevelClass={(targetLevelKey, targetClassId) => {
+                    if (targetLevelKey === levelKey) {
+                      setActiveClassId(targetClassId);
+                      setTab('today');
+                    } else {
+                      handleSwitchLevel(targetLevelKey, targetClassId);
+                      setTab('today');
+                    }
+                  }}
+                  onOpenBackupTab={() => handleSelectTab('data')}
+                />
+              )}
               {tab === 'weekly' && (
                 <WeeklyReportView
                   state={state}
@@ -1368,6 +1410,7 @@ export default function App() {
                   onPrintWeeklyReport={(payload) => {
                     setLessonSheetToPrint(null);
                     setPeriodicPlanToPrint(null);
+                    setDsScheduleToPrint(null);
                     setWeeklyReportToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1396,6 +1439,12 @@ export default function App() {
                   curriculum={curriculum}
                   langMode={langMode}
                   onUpdateState={handleUpdateState}
+                  onPrintDsSchedule={(payload) => {
+                    setLessonSheetToPrint(null);
+                    setWeeklyReportToPrint(null);
+                    setPeriodicPlanToPrint(null);
+                    setDsScheduleToPrint(payload);
+                  }}
                   onToast={showToast}
                 />
               )}
@@ -1418,6 +1467,7 @@ export default function App() {
                   onPrintPeriodicPlan={(payload) => {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
+                    setDsScheduleToPrint(null);
                     setPeriodicPlanToPrint(payload);
                   }}
                 />
@@ -1438,6 +1488,7 @@ export default function App() {
                   onPrintLessonSheet={(payload) => {
                     setWeeklyReportToPrint(null);
                     setPeriodicPlanToPrint(null);
+                    setDsScheduleToPrint(null);
                     setLessonSheetToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1622,6 +1673,10 @@ export default function App() {
             state={state}
             curriculum={curriculum}
           />
+        </div>
+      ) : dsScheduleToPrint ? (
+        <div id="print-area" className={sharedPrintAreaClasses} dir="rtl">
+          <DsSchedulePrintDocument payload={dsScheduleToPrint} state={state} />
         </div>
       ) : (
         <PrintDocument

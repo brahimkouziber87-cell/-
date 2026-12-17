@@ -60,13 +60,13 @@ for (const k of semKeys) {
   }
 }
 
-// 3. 2BSE Complex Numbers S1/S2 continuity check
+// 3. 2BSE Complex Numbers S1/S2 continuity check (10h in S1 + 10h in S2)
 const bseY = getBuiltCurriculum('2BSE_Y');
-assert.equal(bseY.chapters[6]?.ar, 'الأعداد العقدية — الجزء الأول');
-assert.equal(bseY.chapters[6]?.h, 8);
-assert.equal(bseY.chapters[7]?.ar, 'الأعداد العقدية — الجزء الثاني');
-assert.equal(bseY.chapters[7]?.h, 5);
-assert.equal(ANNUAL_SOURCES['2BSE_Y'].chapterMap['L1'], 'L8');
+assert.equal(bseY.chapters[6]?.ar, 'الأعداد العقدية (الجزء الأول)');
+assert.equal(bseY.chapters[6]?.h, 10);
+assert.equal(bseY.chapters[8]?.ar, 'الأعداد العقدية (الجزء الثاني)');
+assert.equal(bseY.chapters[8]?.h, 10);
+assert.equal(ANNUAL_SOURCES['2BSE_Y'].chapterMap['L2'], 'L9');
 
 // 4. All 15 annual tracks: didactics, granularity, نشاط بنائي, durations, BIOF & core engines
 // Detects accidental JS escapes ('\f' from \forall, '\v' from \varepsilon...) in curricular strings
