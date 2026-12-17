@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -113,6 +113,8 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
       sheetLang
     );
   }, [state, curriculum, resolvedChapter, sectionScope, sheetLang, sheetStorageKey]);
+
+  const deferredSheet = useDeferredValue(activeSheet);
 
   const updateActiveSheet = (
     updater: (cur: LessonPrepSheetData) => LessonPrepSheetData
@@ -601,7 +603,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
           {/* Preview OR Interactive Editor */}
           {sheetMode === 'preview' ? (
             <LessonPrepPrintDocument
-              sheet={activeSheet}
+              sheet={deferredSheet}
               state={state}
               curriculum={curriculum}
               orientation={sheetOrientation}
