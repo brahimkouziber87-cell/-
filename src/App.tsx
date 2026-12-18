@@ -140,6 +140,7 @@ import {
   savePrintOptions,
   saveSemesterState,
   saveUiTypography,
+  type ApplyAssignedClassesResult,
   type SidebarColorTheme,
   type UiFontFamily,
   type UiFontSize,
@@ -998,6 +999,24 @@ export default function App() {
     [showToast]
   );
 
+  const handleApplyAssignedClasses = useCallback(
+    (res: ApplyAssignedClassesResult) => {
+      const nextLoaded = loadSemesterState(res.primaryLevelKey);
+      setState(nextLoaded);
+      setHiddenLevelKeys(res.hiddenKeys);
+      setSelectedAllLevelKeys(getSavedLevelKeys(res.primaryLevelKey));
+      setActiveClassId(res.primaryClassId);
+      setLessonSheetToPrint(null);
+      setWeeklyReportToPrint(null);
+      setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
+      showToast(
+        `تم اعتماد ${res.recognizedKeys.length} مسالك رسمية و ${res.totalClasses} أقسام بنجاح`
+      );
+    },
+    [showToast]
+  );
+
   const handleSelectTab = useCallback((nextTab: TabKey) => {
     setTab(nextTab);
     setLessonSheetToPrint(null);
@@ -1469,6 +1488,8 @@ export default function App() {
                   }}
                   onOpenTab={(targetTab) => handleSelectTab(targetTab)}
                   onOpenBackupTab={() => handleSelectTab('data')}
+                  onApplyAssignedClasses={handleApplyAssignedClasses}
+                  onToast={showToast}
                 />
               )}
               {tab === 'weekly' && (
@@ -1581,6 +1602,7 @@ export default function App() {
                   onSwitchLevel={handleSwitchLevel}
                   onDeleteLevels={handleDeleteLevels}
                   onRestoreLevels={handleRestoreLevels}
+                  onApplyAssignedClasses={handleApplyAssignedClasses}
                   onUpdateState={handleUpdateState}
                   onToast={showToast}
                 />

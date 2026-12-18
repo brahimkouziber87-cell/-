@@ -25,8 +25,10 @@ import {
   hasSavedLevelData,
   loadSemesterState,
   makeUid,
+  type ApplyAssignedClassesResult,
 } from '../utils/storage';
 import { OFFICIAL_TEXTBOOKS_BY_TRACK } from '../data/textbookRefs';
+import { AssignedClassesPanel } from './AssignedClassesPanel';
 
 interface SetupViewProps {
   state: SemesterState;
@@ -37,6 +39,7 @@ interface SetupViewProps {
   onSwitchLevel: (nextKey: string) => void;
   onDeleteLevels: (targetKeys: string[], hideFromList?: boolean) => void;
   onRestoreLevels: (keysToRestore: string[]) => void;
+  onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
   onToast: (msg: string) => void;
 }
@@ -50,6 +53,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
   onSwitchLevel,
   onDeleteLevels,
   onRestoreLevels,
+  onApplyAssignedClasses,
   onUpdateState,
   onToast,
 }) => {
@@ -559,6 +563,16 @@ export const SetupView: React.FC<SetupViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Automatic Assigned Classes -> Official Tracks Recognition */}
+      {onApplyAssignedClasses && (
+        <AssignedClassesPanel
+          key={state.levelKey}
+          currentState={state}
+          onApplied={onApplyAssignedClasses}
+          onToast={onToast}
+        />
+      )}
+
       {/* General Institution Info */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <h2 className="text-base font-bold text-slate-900">المعطيات المؤسساتية والتنظيمية</h2>

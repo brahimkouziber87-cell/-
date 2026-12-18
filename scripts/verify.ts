@@ -22,6 +22,10 @@ import { computeClassRemediationImpact } from '../src/utils/remediationImpact';
 import { sanitizeState } from '../src/utils/sanitize';
 import { computeClassSlots, computeProgress } from '../src/utils/schedule';
 import { createDefaultState } from '../src/utils/storage';
+import {
+  parseAssignedClassesInput,
+  recognizeTrackFromClassName,
+} from '../src/utils/classMatcher';
 
 // 1. Norms and curriculum registry alignment
 const semKeys = Object.keys(SEMESTER_CURRICULA);
@@ -227,4 +231,43 @@ assert(!didacticsLsh.includes('التكلفة الحدية'), 'Economics leak de
 assert(!didacticsLsh.includes('الاقتصاد: الأمثلة'), 'Economics typo leak detected in didactics_lsh');
 assert(!didacticsTcs.includes('الصيغة التحليلية في معلم متعامد ممنظم'), '1BAC analytical scalar product leak in TCS');
 
+// 6. Auto-recognition of assigned classes -> official tracks (all 15 tracks + BIOF/Arabic/Massar forms)
+const matcherCases: Array<[string, string, boolean?]> = [
+  ['2BAC PC 1', '2BSE_Y'],
+  ['2BAC SVT BIOF 2', '2BSE_Y', true],
+  ['ثانية باك علوم فيزيائية 1', '2BSE_Y'],
+  ['2BSM-1', '2BSM_Y'],
+  ['ثانية باك علوم رياضية أ', '2BSM_Y'],
+  ['2BAC STE 1', '2BSTE_Y'],
+  ['2BSTM-2', '2BSTE_Y'],
+  ['2BAC ECO 1', '2BECO_Y'],
+  ['2BSGC-1', '2BSGC_Y'],
+  ['ثانية باك تدبير محاسباتي 2', '2BSGC_Y'],
+  ['2BAC LSH 1', '2BLSH_Y'],
+  ['1BAC SM BIOF 1', '1BSM_Y', true],
+  ['أولى باك علوم تجريبية 2', '1BSE_Y'],
+  ['1BSTE-1', '1BSTE_Y'],
+  ['1BAC ÉCO 1', '1BECO_Y'],
+  ['1BAC LSH 1', '1BLSH_Y'],
+  ['TCSF 1', 'TCS_Y', true],
+  ['جذع مشترك علمي 3', 'TCS_Y'],
+  ['TCT 1', 'TCT_Y'],
+  ['TC LSH 2', 'TCLSH_Y'],
+  ['TCO 1', 'TCO_Y'],
+];
+for (const [sample, expectedKey, expectedBiof] of matcherCases) {
+  const res = recognizeTrackFromClassName(sample);
+  assert.equal(
+    res.levelKey,
+    expectedKey,
+    `Expected "${sample}" to map to ${expectedKey}, got ${res.levelKey}`
+  );
+  if (expectedBiof !== undefined) {
+    assert.equal(res.isBiofHint, expectedBiof, `Expected BIOF=${expectedBiof} on "${sample}"`);
+  }
+}
+const parsedBatch = parseAssignedClassesInput('2BAC PC 1\n2BAC SVT 2، 1BAC SM 1; TCS 1\n2BAC PC 1');
+assert.equal(parsedBatch.length, 4, 'Expected deduplicated 4 parsed assigned classes');
+
 console.log('ALL_15_TRACKS_VERIFIED_OK');
+

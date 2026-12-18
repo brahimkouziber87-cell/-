@@ -14,6 +14,7 @@ import {
   Layers,
   Radio,
   Settings,
+  Sparkles,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import {
@@ -37,7 +38,9 @@ import {
 import {
   getLastBackupTimestamp,
   getUnifiedHomeSummary,
+  type ApplyAssignedClassesResult,
 } from '../utils/storage';
+import { AssignedClassesPanel } from './AssignedClassesPanel';
 import { MathText } from './MathText';
 
 export type QuickWorkspaceTab =
@@ -60,6 +63,8 @@ interface DashboardViewProps {
   onSwitchToLevelClass: (levelKey: string, classId: string, targetDate?: string) => void;
   onOpenTab: (tab: QuickWorkspaceTab) => void;
   onOpenBackupTab: () => void;
+  onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
+  onToast?: (msg: string) => void;
 }
 
 const LEVEL_BADGE_TONES = [
@@ -95,8 +100,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSwitchToLevelClass,
   onOpenTab,
   onOpenBackupTab,
+  onApplyAssignedClasses,
+  onToast,
 }) => {
   const [timetableView, setTimetableView] = useState<'week_grid' | 'summary_table'>('week_grid');
+  const [showAssignedWizard, setShowAssignedWizard] = useState(false);
 
   const todayIso = isoDate(new Date());
   const selectedDayIndex = parseIsoDate(activeDate).getDay();
@@ -246,8 +254,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <Eye className="w-3.5 h-3.5 text-teal-800" />
             <span>معاينة الدفتر</span>
           </button>
+
+          {onApplyAssignedClasses && (
+            <button
+              type="button"
+              onClick={() => setShowAssignedWizard((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors ${
+                showAssignedWizard
+                  ? 'border-teal-700 bg-teal-50 text-teal-950'
+                  : 'border-teal-700/30 bg-teal-50/70 text-teal-900 hover:bg-teal-100/70'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-teal-800" />
+              <span>الأقسام المسندة (تعرف آلي)</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {showAssignedWizard && onApplyAssignedClasses && (
+        <AssignedClassesPanel
+          currentState={activeState}
+          onApplied={(res) => {
+            setShowAssignedWizard(false);
+            onApplyAssignedClasses(res);
+          }}
+          onToast={(m) => onToast?.(m)}
+          onClose={() => setShowAssignedWizard(false)}
+        />
+      )}
 
       {/* Today's Sessions Across ALL Levels */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">

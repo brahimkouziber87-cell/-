@@ -1172,3 +1172,145 @@ export function getUnifiedHomeSummary(
   };
 }
 
+export interface ApplyAssignedClassesInputItem {
+  className: string;
+  levelKey: string;
+}
+
+export interface ApplyAssignedClassesResult {
+  recognizedKeys: string[];
+  primaryLevelKey: string;
+  primaryClassId: string;
+  hiddenKeys: string[];
+  totalClasses: number;
+  preservedDataClasses: number;
+}
+
+function classHasAnySavedData(st: SemesterState, classId: string): boolean {
+  const prefix = `${classId}|`;
+  if (Object.keys(st.real).some((k) => k.startsWith(prefix))) return true;
+  if (Object.keys(st.ev).some((k) => k.startsWith(prefix))) return true;
+  if (st.students.some((s) => s.classId === classId)) return true;
+  if (st.freeSessions.some((fs) => fs.classId === classId)) return true;
+  return false;
+}
+
+/**
+ * يفعّل الأقسام المسندة والمستويات المعتمدة في مساحة العمل:
+ * - يحفظ نقطة أمان تلقائية قبل التعديل.
+ * - ينشئ/يحدّث أقسام كل مستوى مع الحفاظ التام على الأقسام التي تحتوي على معطيات مسجلة.
+ * - يظهر المستويات المعتمدة ويخفي (اختيارياً) باقي المستويات غير المسندة.
+ */
+export function applyAssignedClassesToWorkspace(
+  items: ApplyAssignedClassesInputItem[],
+  options: {
+    isolateToAssignedLevels: boolean;
+    currentState?: SemesterState;
+  }
+): ApplyAssignedClassesResult | null {
+  const grouped = new Map<string, string[]>();
+  for (const item of items) {
+    const cleanName = item.className.trim().replace(/\s+/g, ' ');
+    if (!cleanName || !CURRICULA[item.levelKey]) continue;
+    const list = grouped.get(item.levelKey) || [];
+    if (!list.some((n) => n.toLowerCase() === cleanName.toLowerCase())) {
+      list.push(cleanName);
+    }
+    grouped.set(item.levelKey, list);
+  }
+
+  const recognizedKeys = Array.from(grouped.keys());
+  if (recognizedKeys.length === 0) return null;
+
+  createSafetySnapshot(
+    'قبل اعتماد الأقسام المسندة تلقائياً',
+    options.currentState?.levelKey || recognizedKeys[0]
+  );
+
+  let totalClasses = 0;
+  let preservedDataClasses = 0;
+
+  for (const lk of recognizedKeys) {
+    const targetNames = grouped.get(lk) || [];
+    const baseState =
+      options.currentState && options.currentState.levelKey === lk
+        ? options.currentState
+        : loadSemesterState(lk);
+    const weeklyHours = CURRICULA[lk].weeklyHours;
+
+    const remainingExisting = [...baseState.config.classes];
+    const usedIds = new Set<string>();
+    const nextClasses = targetNames.map((nom, idx) => {
+      const matchIdx = remainingExisting.findIndex(
+        (c) => c.nom.trim().replace(/\s+/g, ' ').toLowerCase() === nom.toLowerCase()
+      );
+      if (matchIdx >= 0) {
+        const matched = remainingExisting.splice(matchIdx, 1)[0];
+        usedIds.add(matched.id);
+        return {
+          ...matched,
+          nom,
+          slots:
+            matched.slots && matched.slots.length > 0
+              ? matched.slots
+              : getDefaultSlots(weeklyHours, idx),
+        };
+      }
+      return {
+        id: makeUid('C'),
+        nom,
+        g: '' as const,
+        f: '' as const,
+        slots: getDefaultSlots(weeklyHours, idx),
+      };
+    });
+
+    // احتفظ بأي قسم قديم يضم معطيات فعلية حتى لا يضيع أي سجل
+    for (const leftover of remainingExisting) {
+      if (!usedIds.has(leftover.id) && classHasAnySavedData(baseState, leftover.id)) {
+        nextClasses.push(leftover);
+        preservedDataClasses++;
+      }
+    }
+
+    const updatedState: SemesterState = {
+      ...baseState,
+      config: {
+        ...baseState.config,
+        classes: nextClasses,
+      },
+    };
+    saveSemesterState(updatedState);
+    totalClasses += nextClasses.length;
+  }
+
+  let hiddenKeys: string[];
+  if (options.isolateToAssignedLevels) {
+    const recognizedSet = new Set(recognizedKeys);
+    const unassigned = Object.keys(CURRICULA).filter((k) => !recognizedSet.has(k));
+    hiddenKeys = saveHiddenLevelKeys(unassigned);
+  } else {
+    hiddenKeys = restoreHiddenLevelKeys(recognizedKeys);
+  }
+
+  const currentLevelKey = options.currentState?.levelKey;
+  const primaryLevelKey =
+    currentLevelKey && grouped.has(currentLevelKey)
+      ? currentLevelKey
+      : recognizedKeys[0];
+  saveActiveLevelKey(primaryLevelKey);
+
+  const primaryLoaded = loadSemesterState(primaryLevelKey);
+  const primaryClassId = primaryLoaded.config.classes[0]?.id || 'A';
+
+  return {
+    recognizedKeys,
+    primaryLevelKey,
+    primaryClassId,
+    hiddenKeys,
+    totalClasses,
+    preservedDataClasses,
+  };
+}
+
+
