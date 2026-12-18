@@ -4,14 +4,20 @@ import {
   DEFAULT_LEVEL_KEY,
   SEMESTER_CURRICULA,
   SEMESTER_TO_ANNUAL,
+  getBuiltCurriculum,
   resolveLevelKey,
+  type BuiltCurriculum,
 } from '../data/curricula';
 import { mergeSemesterStates } from './annualMigration';
 import { sanitizeState } from './sanitize';
 import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
+  DAYS_AR,
+  computeProgress,
   detectDaySessionsForState,
+  doSlotsOverlap,
   getDefaultSlots,
+  getLogEntry,
   sortHolidaysByDate,
   type DetectedClassSession,
 } from './schedule';
@@ -912,3 +918,257 @@ export function getLastBackupTimestamp(): string | null {
     return null;
   }
 }
+
+export interface UnifiedWeeklySlot {
+  levelKey: string;
+  levelShort: string;
+  trackCode: string;
+  classId: string;
+  className: string;
+  dayIndex: number;
+  startH: string;
+  endH: string;
+  rangeLabel: string;
+  durationHours: number;
+  startMinutes: number;
+  pct: number;
+  delayHours: number;
+  nextItemAr: string;
+  nextItemFr: string;
+  loggedOnDateCount: number;
+}
+
+export interface UnifiedDaySessionItem {
+  levelKey: string;
+  levelShort: string;
+  trackCode: string;
+  session: DetectedClassSession;
+  pct: number;
+  delayHours: number;
+  nextItemAr: string;
+  nextItemFr: string;
+  loggedOnDateCount: number;
+}
+
+export interface UnifiedScheduleConflict {
+  dayIndex: number;
+  dayName: string;
+  a: UnifiedWeeklySlot;
+  b: UnifiedWeeklySlot;
+}
+
+export interface UnifiedClassRow {
+  levelKey: string;
+  levelShort: string;
+  trackCode: string;
+  classId: string;
+  className: string;
+  label: string;
+  pct: number;
+  hours: number;
+  totalHours: number;
+  delayHours: number;
+  lostHours: number;
+  remediationHours: number;
+  studentsCount: number;
+  weeklyHours: number;
+  nextItemAr: string;
+  nextItemFr: string;
+  loggedOnDateCount: number;
+}
+
+export interface UnifiedHomeSummary {
+  classRows: UnifiedClassRow[];
+  weeklySlotsByDay: Record<number, UnifiedWeeklySlot[]>;
+  daySessions: UnifiedDaySessionItem[];
+  conflicts: UnifiedScheduleConflict[];
+}
+
+function parseSlotTimeMinutes(h: string): number {
+  const [hh, mm] = (h || '').split(':').map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
+  return hh * 60 + mm;
+}
+
+function formatSlotEndHHMM(startH: string, durHours: number): string {
+  const start = parseSlotTimeMinutes(startH);
+  const end = start + Math.max(1, Number(durHours) || 1) * 60;
+  return `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+}
+
+export function getUnifiedHomeSummary(
+  dateStr: string,
+  activeState: SemesterState,
+  activeCurriculum: BuiltCurriculum,
+  now: Date = new Date()
+): UnifiedHomeSummary {
+  const keys = getSavedLevelKeys(activeState.levelKey);
+  const classRows: UnifiedClassRow[] = [];
+  const weeklySlotsByDay: Record<number, UnifiedWeeklySlot[]> = {
+    1: [],
+    2: [],
+    3: [],
+    4: [],
+    5: [],
+    6: [],
+  };
+  const daySessions: UnifiedDaySessionItem[] = [];
+
+  interface RawSlotCheck {
+    slot: UnifiedWeeklySlot;
+    raw: { d: number; h: string; dur: number };
+  }
+  const slotsForOverlap: RawSlotCheck[] = [];
+
+  for (const key of keys) {
+    const st = key === activeState.levelKey ? activeState : loadSemesterState(key);
+    const cur =
+      key === activeState.levelKey
+        ? activeCurriculum
+        : getBuiltCurriculum(key, st.customChapters);
+
+    const progressByClass = new Map<string, ReturnType<typeof computeProgress>>();
+    const loggedCountByClass = new Map<string, number>();
+
+    for (const cls of st.config.classes) {
+      const prog = computeProgress(st, cur, cls.id);
+      progressByClass.set(cls.id, prog);
+
+      let loggedToday = 0;
+      for (const it of cur.items) {
+        if (getLogEntry(st, cls.id, it.id).date === dateStr) {
+          loggedToday++;
+        }
+      }
+      for (const fs of st.freeSessions) {
+        if (fs.classId === cls.id && fs.date === dateStr) {
+          loggedToday++;
+        }
+      }
+      loggedCountByClass.set(cls.id, loggedToday);
+
+      const clsFree = st.freeSessions.filter((fs) => fs.classId === cls.id);
+      const lostHours = clsFree
+        .filter((fs) => fs.kind === 'تغيب / تعليق')
+        .reduce((a, f) => a + (Number(f.duration) || 0), 0);
+      const remediationHours = clsFree
+        .filter((fs) => fs.kind === 'تمارين ودعم' || fs.kind === 'تعويض حصة')
+        .reduce((a, f) => a + (Number(f.duration) || 0), 0);
+      const studentsCount = st.students.filter((s) => s.classId === cls.id).length;
+      const weeklyHours = (cls.slots || []).reduce(
+        (acc, s) => acc + Math.max(1, Number(s.dur) || 1),
+        0
+      );
+
+      const nextItemAr = prog.nextItem ? prog.nextItem.ar : 'منجز بالكامل';
+      const nextItemFr = prog.nextItem ? prog.nextItem.fr : 'Programme achevé';
+
+      classRows.push({
+        levelKey: key,
+        levelShort: cur.level.short,
+        trackCode: cur.level.trackCode,
+        classId: cls.id,
+        className: cls.nom,
+        label: `${cur.level.short} · ${cls.nom}`,
+        pct: prog.pct,
+        hours: prog.hours,
+        totalHours: prog.totalHours,
+        delayHours: prog.delayHours,
+        lostHours,
+        remediationHours,
+        studentsCount,
+        weeklyHours,
+        nextItemAr,
+        nextItemFr,
+        loggedOnDateCount: loggedToday,
+      });
+
+      for (const rawSlot of cls.slots || []) {
+        const d = Number(rawSlot.d);
+        if (d < 1 || d > 6) continue;
+        const dur = Math.max(1, Number(rawSlot.dur) || 1);
+        const startH = rawSlot.h || '08:00';
+        const endH = formatSlotEndHHMM(startH, dur);
+        const startMinutes = parseSlotTimeMinutes(startH);
+        const unifiedSlot: UnifiedWeeklySlot = {
+          levelKey: key,
+          levelShort: cur.level.short,
+          trackCode: cur.level.trackCode,
+          classId: cls.id,
+          className: cls.nom,
+          dayIndex: d,
+          startH,
+          endH,
+          rangeLabel: `${startH}–${endH}`,
+          durationHours: dur,
+          startMinutes,
+          pct: prog.pct,
+          delayHours: prog.delayHours,
+          nextItemAr,
+          nextItemFr,
+          loggedOnDateCount: loggedToday,
+        };
+        if (!weeklySlotsByDay[d]) weeklySlotsByDay[d] = [];
+        weeklySlotsByDay[d].push(unifiedSlot);
+        slotsForOverlap.push({
+          slot: unifiedSlot,
+          raw: { d, h: startH, dur },
+        });
+      }
+    }
+
+    const sessionsOnDate = detectDaySessionsForState(st, dateStr, now);
+    for (const session of sessionsOnDate) {
+      const prog = progressByClass.get(session.classId);
+      daySessions.push({
+        levelKey: key,
+        levelShort: cur.level.short,
+        trackCode: cur.level.trackCode,
+        session,
+        pct: prog?.pct ?? 0,
+        delayHours: prog?.delayHours ?? 0,
+        nextItemAr: prog?.nextItem ? prog.nextItem.ar : 'منجز بالكامل',
+        nextItemFr: prog?.nextItem ? prog.nextItem.fr : 'Programme achevé',
+        loggedOnDateCount: loggedCountByClass.get(session.classId) ?? 0,
+      });
+    }
+  }
+
+  for (const d of Object.keys(weeklySlotsByDay)) {
+    weeklySlotsByDay[Number(d)].sort(
+      (a, b) =>
+        a.startMinutes - b.startMinutes || a.className.localeCompare(b.className)
+    );
+  }
+
+  daySessions.sort(
+    (a, b) =>
+      a.session.startMinutes - b.session.startMinutes ||
+      a.session.className.localeCompare(b.session.className)
+  );
+
+  const conflicts: UnifiedScheduleConflict[] = [];
+  for (let i = 0; i < slotsForOverlap.length; i++) {
+    for (let j = i + 1; j < slotsForOverlap.length; j++) {
+      const first = slotsForOverlap[i];
+      const second = slotsForOverlap[j];
+      if (first.raw.d !== second.raw.d) continue;
+      if (doSlotsOverlap(first.raw, second.raw)) {
+        conflicts.push({
+          dayIndex: first.raw.d,
+          dayName: DAYS_AR[first.raw.d] || '',
+          a: first.slot,
+          b: second.slot,
+        });
+      }
+    }
+  }
+
+  return {
+    classRows,
+    weeklySlotsByDay,
+    daySessions,
+    conflicts,
+  };
+}
+

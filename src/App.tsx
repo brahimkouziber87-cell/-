@@ -4,6 +4,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   ChevronUp,
   ChevronsLeft,
   ChevronsRight,
@@ -186,37 +187,43 @@ function loadDesktopSidebarMode(): DesktopSidebarMode {
 
 const NAV_GROUPS: Array<{ title: string; items: NavItemDef[] }> = [
   {
-    title: 'التدبير اليومي والبيداغوجي',
+    title: 'العمل اليومي',
     items: [
-      { key: 'today', label: 'حصة اليوم', icon: CalendarCheck2, tone: 'teal' },
-      { key: 'dashboard', label: 'لوحة القيادة', icon: LayoutDashboard, tone: 'indigo' },
-      { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange, tone: 'sky' },
+      { key: 'dashboard', label: 'الرئيسية والجدول الموحد', icon: LayoutDashboard, tone: 'indigo' },
+      { key: 'today', label: 'تدوين الحصة', icon: CalendarCheck2, tone: 'teal' },
       { key: 'book', label: 'الدفتر والبرنامج', icon: BookOpenText, tone: 'emerald' },
-      { key: 'plan', label: 'التوزيع الدوري', icon: CalendarDays, tone: 'indigo' },
+      { key: 'weekly', label: 'التقرير الأسبوعي', icon: CalendarRange, tone: 'sky' },
     ],
   },
   {
-    title: 'التقويم والتلاميذ',
+    title: 'التلاميذ والتقويم',
     items: [
-      { key: 'diagnostic', label: 'التقويم التشخيصي', icon: Stethoscope, tone: 'teal' },
       { key: 'evals', label: 'الفروض (142-08)', icon: FileBarChart2, tone: 'amber' },
       { key: 'students', label: 'التلاميذ ومسار', icon: GraduationCap, tone: 'sky' },
+      { key: 'diagnostic', label: 'التقويم التشخيصي', icon: Stethoscope, tone: 'teal' },
     ],
   },
   {
-    title: 'الإدارة والإخراج الرسمي',
+    title: 'الطباعة والإعداد',
     items: [
       { key: 'preview', label: 'معاينة وطباعة الدفتر', icon: Eye, tone: 'teal' },
-      { key: 'inspection', label: 'المعاينة والجذاذات', icon: ClipboardCheck, tone: 'emerald' },
-      { key: 'admin', label: 'السجلات الإدارية', icon: Briefcase, tone: 'indigo' },
-      { key: 'norms', label: 'المعاملات والحصص', icon: Scale, tone: 'amber' },
+      { key: 'inspection', label: 'الجذاذات والمراقبة', icon: ClipboardCheck, tone: 'emerald' },
       { key: 'setup', label: 'الأقسام والإعداد', icon: Settings, tone: 'slate' },
-      { key: 'data', label: 'التصدير و LaTeX', icon: FileCode2, tone: 'sky' },
+      { key: 'data', label: 'النسخ الاحتياطي و LaTeX', icon: FileCode2, tone: 'sky' },
     ],
   },
 ];
 
-const NAV_ITEMS: NavItemDef[] = NAV_GROUPS.flatMap((g) => g.items);
+const SECONDARY_NAV_ITEMS: NavItemDef[] = [
+  { key: 'plan', label: 'التوزيع الدوري', icon: CalendarDays, tone: 'indigo' },
+  { key: 'admin', label: 'السجلات الإدارية', icon: Briefcase, tone: 'amber' },
+  { key: 'norms', label: 'المعاملات والحصص', icon: Scale, tone: 'slate' },
+];
+
+const NAV_ITEMS: NavItemDef[] = [
+  ...NAV_GROUPS.flatMap((g) => g.items),
+  ...SECONDARY_NAV_ITEMS,
+];
 
 const TRACK_GROUP_ORDER: Array<{ code: string; label: string }> = [
   { code: '2BSE', label: 'الثانية باكالوريا علوم تجريبية (2BAC SE)' },
@@ -305,6 +312,8 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
   onSelectTab,
 }) => {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const isSecondaryActive = SECONDARY_NAV_ITEMS.some((i) => i.key === tab);
+  const [secondaryToolsOpen, setSecondaryToolsOpen] = useState(isSecondaryActive);
   const sidebarLogo = resolveInstitutionLogo(customLogo);
   const hiddenSet = new Set(hiddenLevelKeys);
   const groupedLevels = TRACK_GROUP_ORDER.map((grp) => ({
@@ -490,6 +499,58 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
             })}
           </div>
         ))}
+
+        {/* Collapsible Secondary Reference & Administrative Tools */}
+        <div className={compact ? 'sb-divider pt-2.5 border-t space-y-1' : 'pt-1 space-y-1'}>
+          {!compact && (
+            <button
+              type="button"
+              onClick={() => setSecondaryToolsOpen((v) => !v)}
+              aria-expanded={secondaryToolsOpen || isSecondaryActive}
+              className="sb-group-title w-full flex items-center justify-between px-2 py-1 text-[10.5px] font-semibold tracking-wide opacity-80 hover:opacity-100 rounded-lg transition-opacity"
+            >
+              <span>أدوات مرجعية وإدارية (3)</span>
+              {secondaryToolsOpen || isSecondaryActive ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+          {(compact || secondaryToolsOpen || isSecondaryActive) &&
+            SECONDARY_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-active={active}
+                  title={compact ? item.label : undefined}
+                  aria-label={item.label}
+                  onClick={() => onSelectTab(item.key)}
+                  className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
+                    compact
+                      ? 'justify-center p-1.5'
+                      : 'gap-2.5 px-2 py-1.5 text-[13px] text-right'
+                  }`}
+                >
+                  <span
+                    data-tone={item.tone}
+                    className={`sb-icon-box flex items-center justify-center shrink-0 rounded-lg ${
+                      compact ? 'w-9 h-9' : 'w-7 h-7'
+                    }`}
+                  >
+                    <Icon
+                      className={`sb-nav-icon ${compact ? 'w-[18px] h-[18px]' : 'w-[15px] h-[15px]'}`}
+                      strokeWidth={active ? 2.15 : 1.85}
+                    />
+                  </span>
+                  {!compact && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
+        </div>
       </nav>
 
       {/* Collapsible Appearance & Typography Drawer (expanded mode) */}
@@ -643,7 +704,7 @@ export default function App() {
     loadSemesterState(loadActiveLevelKey())
   );
   const levelKey = CURRICULA[state.levelKey] ? state.levelKey : DEFAULT_LEVEL_KEY;
-  const [tab, setTab] = useState<TabKey>('today');
+  const [tab, setTab] = useState<TabKey>('dashboard');
   const [printOptions, setPrintOptionsState] = useState<PrintOptions>(() =>
     (() => {
       const saved = loadSavedPrintOptions(DEFAULT_PRINT_OPTIONS);
@@ -1225,7 +1286,7 @@ export default function App() {
               >
                 {(
                   [
-                    ['bilingual', 'AR/FR'],
+                    ['bilingual', 'ثنائي AR/FR'],
                     ['ar', 'عربية'],
                     ['biof', 'BIOF'],
                   ] as Array<[LangMode, string]>
@@ -1309,7 +1370,7 @@ export default function App() {
             <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-200/70 rounded-lg">
               {(
                 [
-                  ['bilingual', 'AR/FR'],
+                  ['bilingual', 'ثنائي AR/FR'],
                   ['ar', 'عربية'],
                   ['biof', 'BIOF'],
                 ] as Array<[LangMode, string]>
@@ -1391,15 +1452,22 @@ export default function App() {
                 <DashboardView
                   activeState={state}
                   activeCurriculum={curriculum}
-                  onSwitchToLevelClass={(targetLevelKey, targetClassId) => {
+                  activeDate={activeDate}
+                  langMode={langMode}
+                  onChangeDate={setActiveDate}
+                  onSwitchToLevelClass={(targetLevelKey, targetClassId, targetDate) => {
+                    if (targetDate) {
+                      setActiveDate(targetDate);
+                    }
                     if (targetLevelKey === levelKey) {
                       setActiveClassId(targetClassId);
-                      setTab('today');
+                      handleSelectTab('today');
                     } else {
                       handleSwitchLevel(targetLevelKey, targetClassId);
-                      setTab('today');
+                      handleSelectTab('today');
                     }
                   }}
+                  onOpenTab={(targetTab) => handleSelectTab(targetTab)}
                   onOpenBackupTab={() => handleSelectTab('data')}
                 />
               )}

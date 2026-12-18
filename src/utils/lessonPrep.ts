@@ -16,7 +16,7 @@ import { getOfficialTextbooksForTrack } from '../data/textbookRefs';
 import { formatDateFR, getLogEntry, isoDate } from './schedule';
 import { texifyInlineMath, texifyMathAware, wrapFrenchWithMath } from './texHelpers';
 
-function badgeLabelFR(badge: ItemBadge): string {
+export function badgeLabelFR(badge: ItemBadge): string {
   switch (badge) {
     case 'تذكير':
       return 'Rappel';

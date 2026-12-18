@@ -59,6 +59,7 @@ import {
 import { MathText } from './MathText';
 import { triggerDownload } from '../utils/download';
 import { getOfficialTextbooksForTrack } from '../data/textbookRefs';
+import { badgeLabelFR } from '../utils/lessonPrep';
 import { makeUid } from '../utils/storage';
 import {
   buildMassarSessionCard,
@@ -897,7 +898,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               dir={langMode === 'biof' ? 'ltr' : 'rtl'}
               className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 mb-0.5"
             >
-              <span className="font-semibold text-teal-800">{it.badge}</span>
+              <span className="font-semibold text-teal-800">
+                {langMode === 'biof'
+                  ? badgeLabelFR(it.badge)
+                  : langMode === 'bilingual'
+                    ? `${it.badge} · ${badgeLabelFR(it.badge)}`
+                    : it.badge}
+              </span>
               <span aria-hidden="true">·</span>
               <span>
                 {langMode === 'biof'
