@@ -10,7 +10,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -80,6 +80,15 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
   const evalSpec =
     curriculum.level.evals.find((e) => e.id === selectedEvalId) ||
     curriculum.level.evals[0];
+
+  useEffect(() => {
+    if (!previewPaperModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewPaperModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewPaperModal]);
 
   const slotsByClass = useMemo(
     () =>

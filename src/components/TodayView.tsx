@@ -951,7 +951,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              منجز
+              {langMode === 'biof' ? 'Fait' : 'منجز'}
             </button>
             <button
               type="button"
@@ -964,7 +964,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              قيد الإنجاز
+              {langMode === 'biof' ? 'En cours' : 'قيد الإنجاز'}
             </button>
           </div>
           <span className="font-mono-num text-xs text-slate-500 ltr-inline w-20 text-left">

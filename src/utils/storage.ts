@@ -32,6 +32,7 @@ const STORAGE_PREFIX = 'cdt-math-v2:';
 const ACTIVE_LEVEL_KEY = 'cdt-math-v2:active-level';
 const HIDDEN_LEVELS_KEY = 'cdt-math-v2:hidden-levels';
 const LANG_MODE_KEY = 'cdt-math-v2:lang-mode';
+const LANG_BY_LEVEL_KEY = 'cdt-math-v2:lang-by-level';
 const PRINT_OPTIONS_KEY = 'cdt-math-v2:print-options';
 const UI_TYPOGRAPHY_KEY = 'cdt-math-v2:ui-typography';
 
@@ -405,6 +406,30 @@ export function loadLangMode(): 'bilingual' | 'ar' | 'biof' {
 export function saveLangMode(mode: 'bilingual' | 'ar' | 'biof'): void {
   try {
     localStorage.setItem(LANG_MODE_KEY, mode);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLevelLangMode(levelKey: string): 'bilingual' | 'ar' | 'biof' | null {
+  try {
+    const raw = localStorage.getItem(LANG_BY_LEVEL_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, unknown>;
+    const v = Object.hasOwn(map, levelKey) ? map[levelKey] : null;
+    if (v === 'bilingual' || v === 'ar' || v === 'biof') return v;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveLevelLangMode(levelKey: string, mode: 'bilingual' | 'ar' | 'biof'): void {
+  try {
+    const raw = localStorage.getItem(LANG_BY_LEVEL_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    map[levelKey] = mode;
+    localStorage.setItem(LANG_BY_LEVEL_KEY, JSON.stringify(map));
   } catch {
     // ignore
   }

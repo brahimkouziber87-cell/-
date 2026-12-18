@@ -33,6 +33,8 @@ interface PlanViewProps {
   langMode: LangMode;
   printOptions: PrintOptions;
   onPrintPeriodicPlan: (payload: PeriodicPlanPrintPayload) => void;
+  onOpenToday?: () => void;
+  onOpenBook?: () => void;
 }
 
 const FRAME_LABELS: Array<[PrintPageFrame, string]> = [
@@ -55,6 +57,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
   langMode,
   printOptions,
   onPrintPeriodicPlan,
+  onOpenToday,
+  onOpenBook,
 }) => {
   const lv = curriculum.level;
   const hasSplitSemesters =
@@ -673,11 +677,27 @@ export const PlanView: React.FC<PlanViewProps> = ({
                                     const ch = curriculum.chapterMap[k];
                                     if (!ch) return null;
                                     return (
-                                      <div key={`${k}-${i}`}>
-                                        <span className="font-bold text-teal-900 ml-1">
-                                          د{ch.n}:
-                                        </span>
-                                        {docLangMode === 'biof' ? ch.fr : ch.ar}
+                                      <div key={`${k}-${i}`} className="flex flex-wrap items-center gap-1">
+                                        {onOpenToday ? (
+                                          <button
+                                            type="button"
+                                            onClick={onOpenToday}
+                                            title="الانتقال لتدوين هذا الدرس في حصة اليوم"
+                                            className="text-right hover:text-teal-800 hover:underline transition-colors"
+                                          >
+                                            <span className="font-bold text-teal-900 ml-1">
+                                              د{ch.n}:
+                                            </span>
+                                            {docLangMode === 'biof' ? ch.fr : ch.ar}
+                                          </button>
+                                        ) : (
+                                          <>
+                                            <span className="font-bold text-teal-900 ml-1">
+                                              د{ch.n}:
+                                            </span>
+                                            {docLangMode === 'biof' ? ch.fr : ch.ar}
+                                          </>
+                                        )}
                                         {docLangMode === 'bilingual' && (
                                           <span className="ltr-inline text-[11px] text-slate-500 mr-1.5">
                                             — {ch.fr}
@@ -782,7 +802,20 @@ export const PlanView: React.FC<PlanViewProps> = ({
                           <td className="py-2 px-3 text-center font-mono-num font-bold text-slate-700">
                             {ch.n}
                           </td>
-                          <td className="py-2 px-3 font-medium text-slate-900">{ch.ar}</td>
+                          <td className="py-2 px-3 font-medium text-slate-900">
+                            {onOpenBook ? (
+                              <button
+                                type="button"
+                                onClick={onOpenBook}
+                                title="فتح الدرس في الدفتر والبرنامج"
+                                className="text-right hover:text-teal-800 hover:underline transition-colors"
+                              >
+                                {ch.ar}
+                              </button>
+                            ) : (
+                              ch.ar
+                            )}
+                          </td>
                           <td className="py-2 px-3 text-slate-600 ltr-inline text-left">
                             {ch.fr}
                           </td>

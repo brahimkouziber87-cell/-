@@ -130,6 +130,7 @@ import {
   loadActiveLevelKey,
   loadHiddenLevelKeys,
   loadLangMode,
+  loadLevelLangMode,
   loadSavedPrintOptions,
   loadSemesterState,
   loadUiTypography,
@@ -137,6 +138,7 @@ import {
   restoreHiddenLevelKeys,
   saveActiveLevelKey,
   saveLangMode,
+  saveLevelLangMode,
   savePrintOptions,
   saveSemesterState,
   saveUiTypography,
@@ -890,6 +892,11 @@ export default function App() {
         detectDaySessionsForState(loaded, activeDate)
       )?.classId;
       setActiveClassId(validPreferred || autoDetected || loaded.config.classes[0]?.id || 'A');
+      const savedLevelLang = loadLevelLangMode(nextKey);
+      if (savedLevelLang) {
+        setLangMode(savedLevelLang);
+        saveLangMode(savedLevelLang);
+      }
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
@@ -903,6 +910,7 @@ export default function App() {
   const handleLangChange = (mode: LangMode) => {
     setLangMode(mode);
     saveLangMode(mode);
+    saveLevelLangMode(levelKey, mode);
   };
 
   const handleReplaceState = useCallback(
@@ -1275,7 +1283,7 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setTab('norms')}
+                  onClick={() => handleSelectTab('norms')}
                   title={`${curriculum.level.name} — الموسم ${state.config.annee}`}
                   className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors truncate"
                 >
@@ -1297,6 +1305,23 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {/* Quick Active Class Switcher across tabs */}
+              {state.config.classes.length > 1 && (
+                <select
+                  aria-label="تبديل القسم النشط"
+                  title="تبديل سريع بين الأقسام المتوازية"
+                  value={activeClassId}
+                  onChange={(e) => setActiveClassId(e.target.value)}
+                  className="hidden sm:inline-block text-[11.5px] font-semibold text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2 py-1 ltr-inline focus:outline-none focus:border-teal-700"
+                >
+                  {state.config.classes.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.nom}
+                    </option>
+                  ))}
+                </select>
+              )}
+
               {/* Compact Language Switcher integrated in header */}
               <div
                 className="hidden md:inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-[11.5px]"
@@ -1446,6 +1471,7 @@ export default function App() {
           {/* Main Active View */}
           <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
             <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
+              <div key={tab} className="view-fade-in">
               {tab === 'today' && (
                 <TodayView
                   state={state}
@@ -1555,6 +1581,8 @@ export default function App() {
                   curriculum={curriculum}
                   langMode={langMode}
                   printOptions={printOptions}
+                  onOpenToday={() => handleSelectTab('today')}
+                  onOpenBook={() => handleSelectTab('book')}
                   onPrintPeriodicPlan={(payload) => {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
@@ -1627,6 +1655,7 @@ export default function App() {
                   onOpenWeeklyReport={() => setTab('weekly')}
                 />
               )}
+              </div>
             </TabErrorBoundary>
           </main>
         </div>
