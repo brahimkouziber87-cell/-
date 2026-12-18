@@ -126,6 +126,11 @@ export function sanitizeConfig(raw: unknown, def: AppConfig): AppConfig {
       ? r.scheduleSystem
       : def.scheduleSystem;
   if (typeof r.printPersonalData === 'boolean') out.printPersonalData = r.printPersonalData;
+  if (typeof r.preferredTextbook === 'string') {
+    const tb = r.preferredTextbook.trim();
+    if (tb) out.preferredTextbook = tb;
+    else delete out.preferredTextbook;
+  }
   // الشعار: صورة مضمَّنة، أو NONE (بدون شعار)
   if (r.customLogo === 'NONE' || isSafeImageSrc(r.customLogo)) out.customLogo = r.customLogo as string;
   else delete out.customLogo;

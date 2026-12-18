@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   FileCode2,
-  History,
   Layers,
   ListOrdered,
   Package,
@@ -17,7 +16,6 @@ import {
   Printer,
   RotateCcw,
   SlidersHorizontal,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
