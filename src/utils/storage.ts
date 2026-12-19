@@ -10,6 +10,7 @@ import {
 } from '../data/curricula';
 import { mergeSemesterStates } from './annualMigration';
 import { sanitizeState } from './sanitize';
+import { getSnapshotText, putSnapshotText } from './snapshotStore';
 import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
   DAYS_AR,
@@ -598,7 +599,9 @@ export function getSavedLevelKeys(alwaysIncludeKey?: string): string[] {
 
 export function deleteLevelFromWorkspace(
   levelKeysToDelete: string[],
-  hideFromSidebar = true
+  hideFromSidebar = true,
+  /** أنشأ المستدعي نقطة الأمان مسبقا (ensureSafetySnapshot) */
+  snapshotTaken = false
 ): { deletedCount: number; hiddenKeys: string[]; nextActiveKey: string } {
   const validTargets = Array.from(
     new Set(levelKeysToDelete.filter((k) => Boolean(CURRICULA[k])))
@@ -617,7 +620,9 @@ export function deleteLevelFromWorkspace(
     .filter(Boolean)
     .slice(0, 3)
     .join('، ');
-  createSafetySnapshot(`قبل حذف المستوى (${labels || validTargets[0]})`, validTargets[0]);
+  if (!snapshotTaken) {
+    createSafetySnapshot(`قبل حذف المستوى (${labels || validTargets[0]})`, validTargets[0]);
+  }
 
   let deletedCount = 0;
   validTargets.forEach((key) => {
@@ -770,7 +775,7 @@ export function syncInstitutionProfileAcrossSavedLevels(
  * أرشيف JSON لكل المستويات. includePapers: إدراج صفحات أوراق الفروض (من IndexedDB) حتى تكون النسخة
  * الاحتياطية كاملة؛ نسخة الأمان الداخلية لا تحتاجها لأن الصفحات لا تُحذف من IndexedDB.
  */
-export function exportAllLevelsArchive(includePapers = true): string {
+export function exportAllLevelsArchive(includePapers = true, pretty = true): string {
   const archive: Record<string, SemesterState> = {};
   for (const key of [...Object.keys(CURRICULA), ...Object.keys(SEMESTER_CURRICULA)]) {
     try {
@@ -790,11 +795,19 @@ export function exportAllLevelsArchive(includePapers = true): string {
       levels: archive,
     },
     null,
-    2
+    pretty ? 2 : undefined
   );
 }
 
+/**
+ * نقطة الأمان: النسخة الدائمة في IndexedDB مضغوطة (snapshotStore). المفتاح القديم في localStorage
+ * يُستعمل نسخةً فورية متزامنة عابرة، ويُحذف بعد نجاح كتابة IndexedDB حتى لا يتضاعف حجم المعطيات.
+ * معلومات النقطة (التاريخ والسبب) في مفتاح صغير مستقل لتبقى قراءتها متزامنة.
+ * نقاط الأمان القديمة (في localStorage فقط) تبقى مقروءة وقابلة للاسترجاع.
+ */
 const SAFETY_SNAPSHOT_KEY = 'cdt-math-v2:safety-snapshot';
+const SAFETY_SNAPSHOT_INFO_KEY = 'cdt-math-v2:safety-snapshot-info';
+let snapshotSeq = 0;
 
 export interface SafetySnapshotInfo {
   timestamp: string;
@@ -806,23 +819,100 @@ interface StoredSafetySnapshot extends SafetySnapshotInfo {
   archiveJson: string;
 }
 
-export function createSafetySnapshot(reason: string, activeLevelKey?: string): boolean {
+/** ينشئ نقطة الأمان ويعيد نتيجة النسخة المتزامنة، ووعدا بنتيجة النسخة الدائمة (IndexedDB). */
+function writeSafetySnapshot(
+  reason: string,
+  activeLevelKey?: string
+): { syncOk: boolean; durable: Promise<boolean> } {
+  let text: string;
+  let info: SafetySnapshotInfo;
   try {
-    const payload: StoredSafetySnapshot = {
+    info = {
       timestamp: new Date().toISOString(),
       reason,
       levelKey: activeLevelKey || loadActiveLevelKey(),
-      archiveJson: exportAllLevelsArchive(false),
     };
-    localStorage.setItem(SAFETY_SNAPSHOT_KEY, JSON.stringify(payload));
-    return true;
+    const payload: StoredSafetySnapshot = { ...info, archiveJson: exportAllLevelsArchive(false, false) };
+    text = JSON.stringify(payload);
   } catch {
-    return false;
+    return { syncOk: false, durable: Promise.resolve(false) };
   }
+  const writeInfo = () => {
+    try {
+      localStorage.setItem(SAFETY_SNAPSHOT_INFO_KEY, JSON.stringify(info));
+    } catch {
+      // ignore
+    }
+  };
+
+  let syncOk = false;
+  try {
+    localStorage.setItem(SAFETY_SNAPSHOT_KEY, text);
+    syncOk = true;
+  } catch {
+    // المساحة ممتلئة: تُحرَّر النسخة القديمة ثم إعادة المحاولة مرة واحدة
+    try {
+      localStorage.removeItem(SAFETY_SNAPSHOT_KEY);
+      localStorage.setItem(SAFETY_SNAPSHOT_KEY, text);
+      syncOk = true;
+    } catch {
+      syncOk = false;
+    }
+  }
+  if (syncOk) writeInfo();
+
+  const seq = ++snapshotSeq;
+  const durable = putSnapshotText(text).then((ok) => {
+    if (ok) {
+      if (!syncOk) writeInfo();
+      // النسخة الدائمة جاهزة: تُحذف النسخة العابرة (إلا إذا أُنشئت نقطة أحدث في الأثناء)
+      if (seq === snapshotSeq) {
+        try {
+          localStorage.removeItem(SAFETY_SNAPSHOT_KEY);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return ok;
+  });
+  return { syncOk, durable };
+}
+
+/** نسخة متزامنة (للاستعمال داخل دوال متزامنة). تعيد false إذا تعذرت النسخة الفورية. */
+export function createSafetySnapshot(reason: string, activeLevelKey?: string): boolean {
+  return writeSafetySnapshot(reason, activeLevelKey).syncOk;
+}
+
+/** تنتظر النسخة الدائمة أيضا: true إذا حُفظت نقطة الأمان في أحد الموضعين على الأقل. */
+export async function createSafetySnapshotAsync(
+  reason: string,
+  activeLevelKey?: string
+): Promise<boolean> {
+  const { syncOk, durable } = writeSafetySnapshot(reason, activeLevelKey);
+  const ok = await durable;
+  return syncOk || ok;
+}
+
+export const SNAPSHOT_FAILED_CONFIRM =
+  'تعذر إنشاء نقطة أمان قبل هذه العملية (مساحة التخزين في المتصفح غير كافية على الأرجح).\n' +
+  'إن تابعت فلن يمكن التراجع عنها. يُنصح بتصدير نسخة احتياطية JSON أولا.\n\nهل تريد المتابعة رغم ذلك؟';
+
+/**
+ * قبل عملية خطرة: ينشئ نقطة الأمان، وإن فشل يسأل الأستاذ. يعيد true للمتابعة، false للإيقاف.
+ */
+export async function ensureSafetySnapshot(reason: string, activeLevelKey?: string): Promise<boolean> {
+  if (await createSafetySnapshotAsync(reason, activeLevelKey)) return true;
+  return typeof window !== 'undefined' && window.confirm(SNAPSHOT_FAILED_CONFIRM);
 }
 
 export function getSafetySnapshotInfo(): SafetySnapshotInfo | null {
   try {
+    const infoRaw = localStorage.getItem(SAFETY_SNAPSHOT_INFO_KEY);
+    if (infoRaw) {
+      const info = JSON.parse(infoRaw) as SafetySnapshotInfo;
+      if (info?.timestamp) return info;
+    }
     const raw = localStorage.getItem(SAFETY_SNAPSHOT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredSafetySnapshot;
@@ -837,9 +927,16 @@ export function getSafetySnapshotInfo(): SafetySnapshotInfo | null {
   }
 }
 
-export function restoreSafetySnapshot(currentLevelKey: string): SemesterState | null {
+export async function restoreSafetySnapshot(currentLevelKey: string): Promise<SemesterState | null> {
   try {
-    const raw = localStorage.getItem(SAFETY_SNAPSHOT_KEY);
+    // النسخة العابرة في localStorage (إن وُجدت) هي الأحدث، وإلا فالنسخة الدائمة في IndexedDB
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(SAFETY_SNAPSHOT_KEY);
+    } catch {
+      raw = null;
+    }
+    if (!raw) raw = await getSnapshotText();
     if (!raw) return null;
     const snap = JSON.parse(raw) as StoredSafetySnapshot;
     const parsedArchive = JSON.parse(snap.archiveJson) as {
@@ -1266,6 +1363,8 @@ export function applyAssignedClassesToWorkspace(
   options: {
     isolateToAssignedLevels: boolean;
     currentState?: SemesterState;
+    /** أنشأ المستدعي نقطة الأمان مسبقا (ensureSafetySnapshot) */
+    snapshotTaken?: boolean;
   }
 ): ApplyAssignedClassesResult | null {
   const grouped = new Map<string, string[]>();
@@ -1282,10 +1381,12 @@ export function applyAssignedClassesToWorkspace(
   const recognizedKeys = Array.from(grouped.keys());
   if (recognizedKeys.length === 0) return null;
 
-  createSafetySnapshot(
-    'قبل اعتماد الأقسام المسندة تلقائياً',
-    options.currentState?.levelKey || recognizedKeys[0]
-  );
+  if (!options.snapshotTaken) {
+    createSafetySnapshot(
+      'قبل اعتماد الأقسام المسندة تلقائياً',
+      options.currentState?.levelKey || recognizedKeys[0]
+    );
+  }
 
   let totalClasses = 0;
   let preservedDataClasses = 0;

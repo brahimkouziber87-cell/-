@@ -22,6 +22,9 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -30,6 +33,7 @@ import {
 import type { BuiltCurriculum } from '../data/curricula';
 import type { LangMode, SemesterState } from '../types';
 import {
+  computeProgressCurve,
   DAYS_AR,
   formatDateFR,
   formatHoursLabel,
@@ -109,6 +113,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [timetableView, setTimetableView] = useState<'week_grid' | 'summary_table'>('week_grid');
   const [showAssignedWizard, setShowAssignedWizard] = useState(false);
+  const [curveClassId, setCurveClassId] = useState<string>('');
+
+  const curveClass =
+    activeState.config.classes.find((c) => c.id === curveClassId) || activeState.config.classes[0];
+  const progressCurve = useMemo(
+    () => (curveClass ? computeProgressCurve(activeState, activeCurriculum, curveClass.id) : []),
+    [activeState, activeCurriculum, curveClass]
+  );
 
   const todayIso = isoDate(new Date());
   const selectedDayIndex = parseIsoDate(activeDate).getDay();
@@ -738,6 +750,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <Tooltip formatter={(v) => [`${v}%`, 'نسبة الإنجاز']} />
                 <Bar dataKey="pct" fill="#115e59" radius={[6, 6, 0, 0]} />
               </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
+      {/* منحنى الإنجاز الفعلي مقابل المخطط (المستوى الحالي) */}
+      {progressCurve.length > 0 && curveClass && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-slate-900">
+              الإنجاز الفعلي مقابل المخطط (ساعات الدروس التراكمية حسب الأسابيع)
+            </h3>
+            {activeState.config.classes.length > 1 && (
+              <select
+                value={curveClass.id}
+                onChange={(e) => setCurveClassId(e.target.value)}
+                aria-label="القسم المعروض في المنحنى"
+                className="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white ltr-inline"
+              >
+                {activeState.config.classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nom}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div className="h-60 w-full" dir="ltr">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={progressCurve} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="week" tick={{ fontSize: 11 }} tickFormatter={(w) => `S${w}`} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip
+                  labelFormatter={(w) => `الأسبوع ${w}`}
+                  formatter={(v, name) => [`${v} س`, name === 'planned' ? 'المخطط' : 'الفعلي']}
+                />
+                <Legend formatter={(name) => (name === 'planned' ? 'المخطط' : 'الفعلي')} />
+                <Line
+                  type="monotone"
+                  dataKey="planned"
+                  stroke="#94a3b8"
+                  strokeDasharray="5 4"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="actual"
+                  stroke="#115e59"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </div>

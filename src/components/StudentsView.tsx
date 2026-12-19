@@ -28,7 +28,7 @@ import {
   type MassarWorkbookAnalysis,
 } from '../utils/massar';
 import { computeClassCCAverage, computeStudentCCAverage } from '../utils/schedule';
-import { createSafetySnapshot, makeUid } from '../utils/storage';
+import { ensureSafetySnapshot, makeUid } from '../utils/storage';
 
 interface StudentsViewProps {
   state: SemesterState;
@@ -264,7 +264,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     return { nextStudents, added, updated };
   };
 
-  const applySingleSheetImport = (mode: 'merge' | 'replace') => {
+  const applySingleSheetImport = async (mode: 'merge' | 'replace') => {
     if (!importPreview) return;
     const sheet = importPreview.analysis.sheets[importPreview.selectedSheetIdx];
     if (!sheet) return;
@@ -276,10 +276,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       importPreview.sheetClassMap[importPreview.selectedSheetIdx] || activeClassId;
     const targetCls = state.config.classes.find((c) => c.id === targetClassId);
 
-    createSafetySnapshot(
-      `قبل استيراد مسار (${targetCls?.nom || targetClassId})`,
-      state.levelKey
-    );
+    if (
+      !(await ensureSafetySnapshot(
+        `قبل استيراد مسار (${targetCls?.nom || targetClassId})`,
+        state.levelKey
+      ))
+    ) {
+      return;
+    }
 
     let summary = { added: 0, updated: 0 };
     onUpdateState((prev) => {
@@ -331,12 +335,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     }
   };
 
-  const applyAllSheetsImport = (mode: 'merge' | 'replace') => {
+  const applyAllSheetsImport = async (mode: 'merge' | 'replace') => {
     if (!importPreview) return;
-    createSafetySnapshot(
-      `قبل استيراد ملف مسار متعدد الأقسام (${importPreview.analysis.fileName})`,
-      state.levelKey
-    );
+    if (
+      !(await ensureSafetySnapshot(
+        `قبل استيراد ملف مسار متعدد الأقسام (${importPreview.analysis.fileName})`,
+        state.levelKey
+      ))
+    ) {
+      return;
+    }
 
     let totalAdded = 0;
     let totalUpdated = 0;
@@ -632,7 +640,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     return { matches, validCount };
   }, [gradePasteText, classStudents, filteredStudents]);
 
-  const handleApplyBatchGrades = () => {
+  const handleApplyBatchGrades = async () => {
     if (parsedBatchGrades.matches.size === 0) {
       onToast('لم يتم التعرف على نقط صالحة لتطبيقها');
       return;
@@ -641,10 +649,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       ? gradePasteKey
       : gradeKeys[0] || 'ACT';
 
-    createSafetySnapshot(
-      `قبل لصق نقط ${targetEval} (${activeClass?.nom || activeClassId})`,
-      state.levelKey
-    );
+    if (
+      !(await ensureSafetySnapshot(
+        `قبل لصق نقط ${targetEval} (${activeClass?.nom || activeClassId})`,
+        state.levelKey
+      ))
+    ) {
+      return;
+    }
 
     onUpdateState((prev) => ({
       ...prev,

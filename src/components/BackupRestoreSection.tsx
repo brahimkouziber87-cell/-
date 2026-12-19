@@ -5,7 +5,7 @@ import type { SemesterState } from '../types';
 import { triggerDownload } from '../utils/download';
 import { isoDate } from '../utils/schedule';
 import {
-  createSafetySnapshot,
+  ensureSafetySnapshot,
   exportAllLevelsArchive,
   getSafetySnapshotInfo,
   loadSemesterState as loadLevelState,
@@ -21,7 +21,7 @@ interface BackupRestoreSectionProps {
   curriculum: BuiltCurriculum;
   hiddenLevelKeys: string[];
   onReplaceState: (next: SemesterState, switchToKey?: string) => void;
-  onDeleteLevels?: (keysToDelete: string[], hideLevels: boolean) => void;
+  onDeleteLevels?: (keysToDelete: string[], hideLevels: boolean) => void | Promise<void>;
   onToast: (msg: string) => void;
 }
 
@@ -37,6 +37,39 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
   const [confirmDeleteLevel, setConfirmDeleteLevel] = useState(false);
   const [snapshotInfo, setSnapshotInfo] = useState(() => getSafetySnapshotInfo());
 
+  /** ملخص محتوى ملف النسخة قبل الاستعادة: المستويات والأقسام والتلاميذ والفقرات المسجلة */
+  const describeBackup = (parsed: Record<string, unknown>): string => {
+    const describeLevel = (key: string, v: unknown) => {
+      const st = (v && typeof v === 'object' ? v : {}) as {
+        config?: { classes?: unknown[]; annee?: string };
+        students?: unknown[];
+        real?: Record<string, unknown>;
+        freeSessions?: unknown[];
+      };
+      const name = CURRICULA[key]?.short || mapLegacyLevelCode(key) || key;
+      return `• ${name}: ${st.config?.classes?.length ?? 0} أقسام، ${st.students?.length ?? 0} تلميذ، ${
+        Object.keys(st.real || {}).length
+      } فقرة مسجلة، ${st.freeSessions?.length ?? 0} حصة مستقلة${st.config?.annee ? ` (${st.config.annee})` : ''}`;
+    };
+    const lines: string[] = [];
+    if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
+      const levels = Object.entries(parsed.levels as Record<string, unknown>);
+      lines.push(`أرشيف شامل: ${levels.length === 1 ? 'مستوى واحد' : levels.length === 2 ? 'مستويان' : `${levels.length} مستويات`}`);
+      if (typeof parsed.exportedAt === 'string') {
+        lines.push(`تاريخ التصدير: ${new Date(parsed.exportedAt).toLocaleString('fr-FR')}`);
+      }
+      levels.slice(0, 8).forEach(([k, v]) => lines.push(describeLevel(k, v)));
+      if (levels.length > 8) lines.push(`… و${levels.length - 8} مستويات أخرى`);
+      lines.push('', 'ستُستبدل معطيات هذه المستويات في المتصفح بمحتوى الملف.');
+    } else {
+      const key = String(parsed.levelKey || parsed.level || state.levelKey);
+      lines.push('نسخة مستوى واحد:', describeLevel(key, parsed));
+      lines.push('', 'ستُستبدل معطيات هذا المستوى في المتصفح بمحتوى الملف.');
+    }
+    lines.push('تُؤخذ نقطة أمان قبل الاستعادة. هل تتابع؟');
+    return lines.join('\n');
+  };
+
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -47,10 +80,20 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        createSafetySnapshot('قبل استيراد ملف JSON', state.levelKey);
+        if (!parsed || typeof parsed !== 'object' || (!parsed.levels && !parsed.config)) {
+          throw new Error('Invalid JSON');
+        }
+        if (!window.confirm(describeBackup(parsed))) {
+          onToast('أُلغي الاستيراد');
+          return;
+        }
+        if (!(await ensureSafetySnapshot('قبل استيراد ملف JSON', state.levelKey))) {
+          onToast('أُلغي الاستيراد: لم تُنشأ نقطة أمان');
+          return;
+        }
         setSnapshotInfo(getSafetySnapshotInfo());
 
         if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
@@ -93,8 +136,11 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
     reader.readAsText(file);
   };
 
-  const handleResetProgress = () => {
-    createSafetySnapshot('قبل مسح معطيات المستوى', state.levelKey);
+  const handleResetProgress = async () => {
+    if (!(await ensureSafetySnapshot('قبل مسح معطيات المستوى', state.levelKey))) {
+      setConfirmReset(false);
+      return;
+    }
     setSnapshotInfo(getSafetySnapshotInfo());
     onReplaceState({
       ...state,
@@ -108,8 +154,8 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
     onToast('تم مسح تواريخ الإنجاز والنقط مع حفظ نقطة أمان احتياطية');
   };
 
-  const handleRestoreSnapshot = () => {
-    const restored = restoreSafetySnapshot(state.levelKey);
+  const handleRestoreSnapshot = async () => {
+    const restored = await restoreSafetySnapshot(state.levelKey);
     if (!restored) {
       onToast('تعذر استرجاع نقطة الأمان');
       return;
@@ -261,9 +307,10 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onDeleteLevels([state.levelKey], canHideCurrent);
-                  setSnapshotInfo(getSafetySnapshotInfo());
                   setConfirmDeleteLevel(false);
+                  void Promise.resolve(onDeleteLevels([state.levelKey], canHideCurrent)).then(() =>
+                    setSnapshotInfo(getSafetySnapshotInfo())
+                  );
                 }}
                 className="px-3 py-1 bg-red-700 text-white rounded font-semibold hover:bg-red-800"
               >

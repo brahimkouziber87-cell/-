@@ -26,7 +26,7 @@ import {
   Stethoscope,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
@@ -136,9 +136,12 @@ import {
   isoDate,
   pickAutoActiveSession,
 } from './utils/schedule';
+import { createTabLock, type TabLock } from './utils/tabLock';
 import {
   deleteLevelFromWorkspace,
+  ensureSafetySnapshot,
   getSavedLevelKeys,
+  getLastBackupTimestamp,
   loadActiveLevelKey,
   loadHiddenLevelKeys,
   loadLangMode,
@@ -808,6 +811,11 @@ export default function App() {
   const [fullPrintMounted, setFullPrintMounted] = useState(false);
   // فشل آخر حفظ (localStorage ممتلئ أو ممنوع، أو تعذر كتابة أوراق الفروض في IndexedDB)
   const [saveFailed, setSaveFailed] = useState(false);
+  // قفل التبويبات: تبويب ثانٍ مفتوح على نفس الدفتر يصبح للقراءة فقط
+  const [tabReadOnly, setTabReadOnly] = useState(false);
+  const tabReadOnlyRef = useRef(false);
+  const tabLockRef = useRef<TabLock | null>(null);
+  const reloadFromStorageRef = useRef<() => void>(() => {});
   useEffect(() => {
     setPaperStoreErrorListener(() => setSaveFailed(true));
     return () => setPaperStoreErrorListener(null);
@@ -916,8 +924,42 @@ export default function App() {
     unifiedTimetableToPrint,
   ]);
 
+  // يعيد قراءة الدفتر من التخزين (ما حفظه التبويب الآخر) عند انتقال الكتابة إلى هذا التبويب
+  reloadFromStorageRef.current = () => {
+    const key = loadActiveLevelKey();
+    const lk = CURRICULA[key] ? key : levelKey;
+    const loaded = loadSemesterState(lk);
+    setState(loaded);
+    setHiddenLevelKeys(loadHiddenLevelKeys());
+    setSelectedAllLevelKeys(getSavedLevelKeys(lk));
+    setActiveClassId((prev) =>
+      loaded.config.classes.some((c) => c.id === prev) ? prev : loaded.config.classes[0]?.id || 'A'
+    );
+  };
+
+  useEffect(() => {
+    const lock = createTabLock((readOnly, becameActiveFromOther) => {
+      tabReadOnlyRef.current = readOnly;
+      setTabReadOnly(readOnly);
+      if (!readOnly && becameActiveFromOther) {
+        reloadFromStorageRef.current();
+        showToast('أصبح هذا التبويب هو تبويب العمل، وحُمّلت آخر المعطيات المحفوظة');
+      }
+    });
+    tabLockRef.current = lock;
+    return () => {
+      lock?.dispose();
+      tabLockRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
+      if (tabReadOnlyRef.current) {
+        showToast('هذا التبويب للقراءة فقط: الدفتر مفتوح في تبويب آخر');
+        return;
+      }
       setState((prev) => {
         const next = updater(prev);
         // لا تغيير فعلي: لا كتابة في التخزين
@@ -979,6 +1021,10 @@ export default function App() {
 
   const handleReplaceState = useCallback(
     (next: SemesterState, switchToKey?: string) => {
+      if (tabReadOnlyRef.current) {
+        showToast('هذا التبويب للقراءة فقط: الدفتر مفتوح في تبويب آخر');
+        return;
+      }
       const targetKey =
         switchToKey && CURRICULA[switchToKey]
           ? switchToKey
@@ -1003,7 +1049,7 @@ export default function App() {
   );
 
   const handleDeleteLevels = useCallback(
-    (targetKeys: string[], hideFromList = true) => {
+    async (targetKeys: string[], hideFromList = true) => {
       const validTargets = Array.from(
         new Set(targetKeys.filter((k) => Boolean(CURRICULA[k])))
       );
@@ -1018,9 +1064,18 @@ export default function App() {
         return;
       }
 
+      const labels = validTargets
+        .map((k) => CURRICULA[k]?.short)
+        .filter(Boolean)
+        .slice(0, 3)
+        .join('، ');
+      if (!(await ensureSafetySnapshot(`قبل حذف المستوى (${labels || validTargets[0]})`, validTargets[0]))) {
+        return;
+      }
       const { hiddenKeys, nextActiveKey } = deleteLevelFromWorkspace(
         validTargets,
-        hideFromList
+        hideFromList,
+        true
       );
       setHiddenLevelKeys(hiddenKeys);
 
@@ -1092,6 +1147,31 @@ export default function App() {
     [showToast]
   );
 
+  // تذكير أسبوعي بالنسخ الاحتياطي (مرة واحدة في كل جلسة، بعد فتح التطبيق بقليل)
+  const selectTabRef = useRef<(t: TabKey) => void>(() => {});
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        if (sessionStorage.getItem('cdt-math-v2:backup-reminded')) return;
+        if (getSavedLevelKeys().length === 0) return;
+        const ts = getLastBackupTimestamp();
+        const ageDays = ts ? Math.floor((Date.now() - new Date(ts).getTime()) / 86400000) : Infinity;
+        if (ageDays < 7) return;
+        sessionStorage.setItem('cdt-math-v2:backup-reminded', '1');
+        showToast(
+          ts
+            ? `مرّ ${ageDays} يوما على آخر نسخة احتياطية: يُنصح بتصدير نسخة جديدة`
+            : 'لم تُصدَّر أي نسخة احتياطية بعد: يُنصح بتصدير نسخة تحفظ دفترك خارج المتصفح',
+          { label: 'تصدير الآن', run: () => selectTabRef.current('data') }
+        );
+      } catch {
+        // ignore
+      }
+    }, 5000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleSelectTab = useCallback((nextTab: TabKey) => {
     setTab(nextTab);
     setLessonSheetToPrint(null);
@@ -1102,6 +1182,7 @@ export default function App() {
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+  selectTabRef.current = handleSelectTab;
 
   const handleOpenOutputPreview = useCallback(() => {
     setTab('preview');
@@ -1505,6 +1586,27 @@ export default function App() {
               ))}
             </div>
           </div>
+
+          {tabReadOnly && (
+            <div
+              role="alert"
+              className="mx-4 sm:mx-6 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 flex flex-wrap items-center gap-3"
+            >
+              <div className="flex-1 min-w-[16rem]">
+                <div className="font-bold">الدفتر مفتوح في تبويب آخر</div>
+                <div className="text-xs mt-0.5">
+                  هذا التبويب للقراءة فقط حتى لا يكتب أحد التبويبين فوق تعديلات الآخر.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => tabLockRef.current?.takeOver()}
+                className="px-3 py-1.5 rounded-md bg-amber-700 text-white text-xs font-semibold hover:bg-amber-800"
+              >
+                العمل في هذا التبويب
+              </button>
+            </div>
+          )}
 
           {saveFailed && (
             <div

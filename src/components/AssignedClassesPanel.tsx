@@ -15,6 +15,7 @@ import {
 } from '../utils/classMatcher';
 import {
   applyAssignedClassesToWorkspace,
+  ensureSafetySnapshot,
   type ApplyAssignedClassesResult,
 } from '../utils/storage';
 
@@ -110,7 +111,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
     setRawInput(nextLines.join('\n'));
   };
 
-  const handleApply = () => {
+  const handleApply = async () => {
     const validItems = summary.resolved.map((r) => ({
       className: r.className,
       levelKey: r.levelKey!,
@@ -119,9 +120,18 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
       onToast('أدخل قسماً واحداً على الأقل وحدد مسلكه المعتمد قبل التفعيل');
       return;
     }
+    if (
+      !(await ensureSafetySnapshot(
+        'قبل اعتماد الأقسام المسندة تلقائياً',
+        currentState?.levelKey || validItems[0].levelKey
+      ))
+    ) {
+      return;
+    }
     const res = applyAssignedClassesToWorkspace(validItems, {
       isolateToAssignedLevels: isolateLevels,
       currentState,
+      snapshotTaken: true,
     });
     if (!res) {
       onToast('تعذر اعتماد الأقسام المسندة');
