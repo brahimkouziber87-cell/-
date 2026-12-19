@@ -184,6 +184,40 @@ export interface ScheduledHourSlot {
   week: number;
 }
 
+/** نفس الحصة المستقلة (لمنع التكرار عند الاستنساخ) */
+export function isSameFreeSession(a: FreeSessionEntry, b: FreeSessionEntry): boolean {
+  return (
+    a.classId === b.classId &&
+    a.date === b.date &&
+    a.kind === b.kind &&
+    (a.title || '').trim() === (b.title || '').trim() &&
+    (a.chapterId || '') === (b.chapterId || '')
+  );
+}
+
+/**
+ * يحضّر الحصص المستقلة المستنسخة إلى قسم آخر: تاريخ وقسم جديدان، دون الربط بحصة ضائعة ولا توقيتها
+ * (خاصان بالقسم الأصلي)، ودون ما هو موجود مسبقا في القسم الهدف (الضغط مرتين لا يكرر شيئا).
+ */
+export function prepareClonedFreeSessions(
+  toCopy: FreeSessionEntry[],
+  existing: FreeSessionEntry[],
+  targetClassId: string,
+  targetDate: string,
+  newId: () => string,
+  adaptDuration: (d: number) => number = (d) => d
+): FreeSessionEntry[] {
+  return toCopy
+    .map(({ compensatesId: _c, slotStart: _s, ...fs }) => ({
+      ...fs,
+      id: newId(),
+      date: targetDate,
+      classId: targetClassId,
+      duration: adaptDuration(fs.duration),
+    }))
+    .filter((c) => !existing.some((e) => isSameFreeSession(e, c)));
+}
+
 /**
  * تفاصيل إضافية لحصة مستقلة تُعرض بعد موضوعها: سبب الضياع وحصته، أو الحصة التي يعوّضها التعويض.
  * فارغة للمعطيات القديمة (بلا حقول جديدة)، فلا يتغير عرضها.
@@ -817,6 +851,54 @@ export function computeProgress(
     nextItem,
     currentWeek: sl.find((s) => s.date >= today)?.week,
   };
+}
+
+/**
+ * منحنى «الإنجاز الفعلي مقابل المخطط» لقسم، بالأسابيع الدراسية (ساعات تراكمية لفقرات الدروس):
+ * - المخطط: ساعات الدروس في التوزيع الرسمي المقابلة لساعات جدول القسم المنقضية حتى نهاية كل أسبوع
+ *   (نفس منطق حساب التأخر في computeProgress).
+ * - الفعلي: ساعات الفقرات المسجلة (منجزة أو قيد الإنجاز) حسب أسبوع تاريخ تسجيلها؛ لا قيمة بعد الأسبوع الحالي.
+ */
+export function computeProgressCurve(
+  state: SemesterState,
+  curriculum: BuiltCurriculum,
+  classId: string,
+  todayIso: string = isoDate(new Date())
+): Array<{ week: number; planned: number; actual: number | null }> {
+  const slots = computeClassSlots(state, classId);
+  if (!slots.length) return [];
+  const lastWeek = slots[slots.length - 1].week;
+  const isLesson = curriculum.units.map((u) => u.k.startsWith('L'));
+  const lessonPrefix: number[] = [0];
+  isLesson.forEach((l, i) => lessonPrefix.push(lessonPrefix[i] + (l ? 1 : 0)));
+
+  const slotsUpToWeek = new Array<number>(lastWeek + 1).fill(0);
+  slots.forEach((s) => {
+    slotsUpToWeek[s.week] += 1;
+  });
+  for (let w = 1; w <= lastWeek; w++) slotsUpToWeek[w] += slotsUpToWeek[w - 1];
+
+  const actualByWeek = new Array<number>(lastWeek + 1).fill(0);
+  curriculum.items.forEach((it) => {
+    const log = getLogEntry(state, classId, it.id);
+    if (!log.date || (log.status !== 'in_progress' && !isItemCompleted(log))) return;
+    const week = slots.find((s) => s.date >= log.date!)?.week ?? lastWeek;
+    actualByWeek[week] += getLoggedItemHours(it, log, state, classId, curriculum.items);
+  });
+
+  const currentWeek = slots.find((s) => s.date >= todayIso)?.week ?? lastWeek + 1;
+  const out: Array<{ week: number; planned: number; actual: number | null }> = [];
+  let acc = 0;
+  for (let w = 1; w <= lastWeek; w++) {
+    acc += actualByWeek[w];
+    const n = Math.min(slotsUpToWeek[w], curriculum.units.length);
+    out.push({
+      week: w,
+      planned: lessonPrefix[n],
+      actual: w <= currentWeek ? Math.round(acc * 10) / 10 : null,
+    });
+  }
+  return out;
 }
 
 export function weekRangeLabel(

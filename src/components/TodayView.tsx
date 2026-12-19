@@ -53,6 +53,8 @@ import {
   suggestedEvalDate,
   suggestedItemDate,
   freeSessionDetail,
+  isSameFreeSession,
+  prepareClonedFreeSessions,
 } from '../utils/schedule';
 import { LOST_REASONS } from '../utils/sanitize';
 import { detectAllSavedLevelsDaySessions } from '../utils/storage';
@@ -88,16 +90,6 @@ interface TodayViewProps {
 }
 
 /** حصة مستقلة مطابقة (نفس القسم والتاريخ والنوع والموضوع والمحور): لا تُستنسخ مرتين */
-function isSameFreeSession(a: FreeSessionEntry, b: FreeSessionEntry): boolean {
-  return (
-    a.classId === b.classId &&
-    a.date === b.date &&
-    a.kind === b.kind &&
-    (a.title || '').trim() === (b.title || '').trim() &&
-    (a.chapterId || '') === (b.chapterId || '')
-  );
-}
-
 const FREE_KINDS: FreeSessionEntry['kind'][] = [
   'تمارين ودعم',
   'تحضير للوطني',
@@ -1000,23 +992,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
         nextReal[`${targetClassId}|${it.id}`] = copied;
       });
 
-      // الربط بحصة ضائعة وتوقيت الحصة الضائعة خاصان بالقسم الأصلي: لا يُنسخان
-      const copiedFree = freeToCopy.map(({ compensatesId: _c, slotStart: _s, ...fs }) => ({
-        ...fs,
-        id: makeUid('FS'),
-        date: targetDate,
-        classId: targetClassId,
-        duration:
-          targetOfficialDateHours !== null &&
-          detectedSessionHours > 0 &&
-          fs.duration === detectedSessionHours
+      const newFree = prepareClonedFreeSessions(
+        freeToCopy,
+        prev.freeSessions,
+        targetClassId,
+        targetDate,
+        () => makeUid('FS'),
+        (d) =>
+          targetOfficialDateHours !== null && detectedSessionHours > 0 && d === detectedSessionHours
             ? targetOfficialDateHours
-            : fs.duration,
-      }));
-
-      // الضغط مرتين لا يكرر الحصص المستقلة
-      const newFree = copiedFree.filter(
-        (c) => !prev.freeSessions.some((e) => isSameFreeSession(e, c))
+            : d
       );
       newFree.forEach((c) => addedFreeIds.add(c.id));
 
