@@ -24,6 +24,7 @@ import type {
   FreeSessionEntry,
   IndexedItem,
   LangMode,
+  LessonLogEntry,
   LogStatus,
   SemesterState,
 } from '../types';
@@ -79,8 +80,19 @@ interface TodayViewProps {
   langMode: LangMode;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
   onSwitchToLevelClass?: (targetLevelKey: string, targetClassId: string) => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, action?: { label: string; run: () => void }) => void;
   onOpenWeeklyReport?: () => void;
+}
+
+/** حصة مستقلة مطابقة (نفس القسم والتاريخ والنوع والموضوع والمحور): لا تُستنسخ مرتين */
+function isSameFreeSession(a: FreeSessionEntry, b: FreeSessionEntry): boolean {
+  return (
+    a.classId === b.classId &&
+    a.date === b.date &&
+    a.kind === b.kind &&
+    (a.title || '').trim() === (b.title || '').trim() &&
+    (a.chapterId || '') === (b.chapterId || '')
+  );
 }
 
 const FREE_KINDS: FreeSessionEntry['kind'][] = [
@@ -109,6 +121,48 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [selectedEvals, setSelectedEvals] = useState<Record<string, boolean>>({});
   const [exerciseNote, setExerciseNote] = useState('');
   const [homeworkNote, setHomeworkNote] = useState('');
+  const [showAllReminders, setShowAllReminders] = useState(false);
+
+  /**
+   * مسودة «التمارين» و«الواجب» تُحفظ آليا قبل التأكيد، فلا تضيع عند إغلاق الصفحة
+   * أو الانتقال إلى تبويب آخر أو إعادة التحميل بعد تحديث. تُحذف عند «تأكيد وتسجيل الحصة».
+   * مفتاح مستقل لكل مستوى، خارج حالة الدفتر (لا يمس هيكل المعطيات المحفوظة).
+   */
+  const draftKey = `cdt-math-v2:session-draft:${state.levelKey}`;
+  const draftLoadedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (draftLoadedKeyRef.current === draftKey) return;
+    draftLoadedKeyRef.current = draftKey;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (!raw) return;
+      const d = JSON.parse(raw) as { exerciseNote?: unknown; homeworkNote?: unknown };
+      const ex = typeof d.exerciseNote === 'string' ? d.exerciseNote : '';
+      const hw = typeof d.homeworkNote === 'string' ? d.homeworkNote : '';
+      if (!ex.trim() && !hw.trim()) return;
+      setExerciseNote((cur) => (cur.trim() ? cur : ex));
+      setHomeworkNote((cur) => (cur.trim() ? cur : hw));
+      onToast('استُعيدت مسودة الحصة غير المؤكدة');
+    } catch {
+      // مسودة تالفة: تُتجاهل
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+  useEffect(() => {
+    if (draftLoadedKeyRef.current !== draftKey) return;
+    try {
+      if (exerciseNote.trim() || homeworkNote.trim()) {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ exerciseNote, homeworkNote, savedAt: new Date().toISOString() })
+        );
+      } else {
+        localStorage.removeItem(draftKey);
+      }
+    } catch {
+      // التخزين ممتلئ: المسودة اختيارية
+    }
+  }, [exerciseNote, homeworkNote, draftKey]);
   const [showFreeForm, setShowFreeForm] = useState(false);
   const [freeKind, setFreeKind] = useState<FreeSessionEntry['kind']>('تمارين ودعم');
   const [freeChapter, setFreeChapter] = useState(curriculum.chapters[0]?.id || '');
@@ -770,6 +824,36 @@ export const TodayView: React.FC<TodayViewProps> = ({
     if (!doneToday.length && !freeSessionsToday.length) return;
     const targetDate = customTargetDate || suggestedCopyDates[targetClassId] || activeDate;
 
+    // فقرات سبق تسجيلها في القسم الهدف بمضمون أو تاريخ مختلف: تأكيد قبل الاستبدال
+    const conflicts = doneToday.filter((it) => {
+      const src = state.real[`${activeClassId}|${it.id}`];
+      const tgt = state.real[`${targetClassId}|${it.id}`];
+      if (!src || !tgt) return false;
+      return (
+        (tgt.note || '') !== (src.note || '') ||
+        (tgt.homework || '') !== (src.homework || '') ||
+        (tgt.date || '') !== targetDate
+      );
+    });
+    if (
+      conflicts.length > 0 &&
+      !window.confirm(
+        `سبق تسجيل ${conflicts.length} فقرة من هذه الفقرات في القسم ${targetCls.nom} بمضمون أو تاريخ مختلف.\n` +
+          'هل تريد استبدال تسجيلها بتسجيل اليوم؟ (يمكن التراجع مباشرة بعد ذلك)'
+      )
+    ) {
+      return;
+    }
+
+    // نسخة من تسجيلات القسم الهدف قبل الاستنساخ، لزر «تراجع»
+    const previousTargetEntries: Array<[string, LessonLogEntry | undefined]> = doneToday
+      .filter((it) => Boolean(state.real[`${activeClassId}|${it.id}`]))
+      .map((it) => {
+        const key = `${targetClassId}|${it.id}`;
+        return [key, state.real[key]];
+      });
+    const addedFreeIds = new Set<string>();
+
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
       const targetOfficialDateHours = getOfficialClassDateHours(
@@ -807,17 +891,40 @@ export const TodayView: React.FC<TodayViewProps> = ({
             : fs.duration,
       }));
 
+      // الضغط مرتين لا يكرر الحصص المستقلة
+      const newFree = copiedFree.filter(
+        (c) => !prev.freeSessions.some((e) => isSameFreeSession(e, c))
+      );
+      newFree.forEach((c) => addedFreeIds.add(c.id));
+
       return {
         ...prev,
         real: nextReal,
-        freeSessions: [...prev.freeSessions, ...copiedFree],
+        freeSessions: newFree.length ? [...prev.freeSessions, ...newFree] : prev.freeSessions,
       };
     });
+
+    const undoCopy = () => {
+      onUpdateState((prev) => {
+        const real = { ...prev.real };
+        previousTargetEntries.forEach(([key, entry]) => {
+          if (entry === undefined) delete real[key];
+          else real[key] = entry;
+        });
+        return {
+          ...prev,
+          real,
+          freeSessions: prev.freeSessions.filter((fs) => !addedFreeIds.has(fs.id)),
+        };
+      });
+      onToast(`تم التراجع عن الاستنساخ إلى القسم ${targetCls.nom}`);
+    };
 
     onToast(
       `تم استنساخ إنجاز اليوم (${doneToday.length} فقرة${
         freeSessionsToday.length ? ` + ${freeSessionsToday.length} حصة` : ''
-      }) إلى القسم ${targetCls.nom} بتاريخ ${formatDateFR(targetDate)}`
+      }) إلى القسم ${targetCls.nom} بتاريخ ${formatDateFR(targetDate)}`,
+      { label: 'تراجع', run: undoCopy }
     );
   };
 
@@ -1140,108 +1247,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
         )}
       </div>
 
-      {/* Parallel Classes Pacing Comparison Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {state.config.classes.map((cls) => {
-          const p = computeProgress(state, curriculum, cls.id);
-          const isSelected = cls.id === activeClassId;
-          const clsTodaySessions = detectClassSessionsOnDate(state, cls.id, activeDate, nowDate);
-          const clsTodayHours = clsTodaySessions.reduce((a, s) => a + s.durationHours, 0);
-          const clsHasLive = clsTodaySessions.some((s) => s.status === 'live');
-          // قسم لم يُسجَّل فيه أي درس بعد: لا معنى لعداد «التأخر» (يحسب كل الساعات المنقضية منذ بداية الموسم)
-          const notStarted = p.doneCount === 0 && p.inProgressCount === 0;
-          const statusColor = notStarted
-            ? 'text-slate-600'
-            : p.delayHours > 5
-              ? 'text-red-700'
-              : p.delayHours > 2
-                ? 'text-amber-700'
-                : 'text-emerald-700';
-          const barColor = notStarted
-            ? 'bg-slate-400'
-            : p.delayHours > 5
-              ? 'bg-red-600'
-              : p.delayHours > 2
-                ? 'bg-amber-500'
-                : 'bg-teal-700';
-          const statusLabel = notStarted
-            ? 'لم يُسجَّل أي درس بعد'
-            : p.delayHours > 2
-              ? `تأخر بـ ${p.delayHours} س`
-              : p.delayHours < -2
-                ? `تقدم بـ ${-p.delayHours} س`
-                : 'في الموعد';
-
-          return (
-            <button
-              key={cls.id}
-              type="button"
-              onClick={() => setActiveClassId(cls.id)}
-              className={`text-right p-4 rounded-xl border transition-all bg-white ${
-                isSelected
-                  ? 'border-teal-700 ring-2 ring-teal-700/15 shadow-xs'
-                  : 'border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="font-bold text-base text-slate-900 ltr-inline">
-                  {cls.nom}
-                </span>
-                <span className={`text-xs font-semibold ${statusColor}`}>
-                  {statusLabel}
-                </span>
-              </div>
-
-              <div className="text-[11.5px] mb-2 tabular-nums">
-                {clsTodaySessions.length > 0 ? (
-                  <span className={clsHasLive ? 'text-emerald-700 font-semibold' : 'text-teal-800 font-medium'}>
-                    {clsHasLive ? 'جارية الآن: ' : 'حصة هذا اليوم: '}
-                    <span className="ltr-inline font-mono-num">
-                      {clsTodaySessions.map((s) => s.rangeLabel).join(' و ')}
-                    </span>{' '}
-                    ({clsTodayHours} س)
-                  </span>
-                ) : (
-                  <span className="text-slate-500">لا توجد حصة مبرمجة في هذا اليوم</span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums mb-2">
-                <span>
-                  {p.doneCount}/{p.totalItems} عنصر
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {p.hours.toFixed(1)}/{p.totalHours} س ({p.pct}%)
-                </span>
-                {p.currentWeek && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>الأسبوع {p.currentWeek}</span>
-                  </>
-                )}
-              </div>
-
-              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
-                <div
-                  className={`h-full rounded-full ${barColor}`}
-                  style={{ width: `${Math.min(100, p.pct)}%` }}
-                />
-              </div>
-
-              <p className="text-xs text-slate-600 truncate">
-                الموالي:{' '}
-                {p.nextItem ? (
-                  <MathText text={langMode === 'biof' ? p.nextItem.fr : p.nextItem.ar} />
-                ) : (
-                  'البرنامج مكتمل'
-                )}
-              </p>
-            </button>
-          );
-        })}
-      </div>
-
       {/* Homework Reminder Banner from Previous Session */}
       {homeworkReminders.length > 0 && (
         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
@@ -1251,18 +1256,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
               تذكير بواجب الحصة السابقة ({formatDateFR(homeworkReminders[0].date)})
             </div>
             <ul className="mt-1 space-y-1 text-amber-900">
-              {homeworkReminders.map((rem, i) => (
+              {(showAllReminders ? homeworkReminders : homeworkReminders.slice(0, 2)).map((rem, i) => (
                 <li key={i}>
                   <span className="font-medium">{rem.source}:</span> {rem.homework}
                 </li>
               ))}
             </ul>
+            {homeworkReminders.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setShowAllReminders((v) => !v)}
+                aria-expanded={showAllReminders}
+                className="mt-1.5 text-xs font-semibold text-amber-800 hover:underline underline-offset-2"
+              >
+                {showAllReminders ? 'إخفاء' : `عرض الكل (${homeworkReminders.length})`}
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Main Daily Session Logger */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      {/* Main Daily Session Logger (overflow-clip بدل hidden: يسمح بتثبيت زر التأكيد أسفل شاشة الهاتف) */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-clip">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
             <div className="flex items-center gap-2">
@@ -1827,7 +1842,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="today-confirm-bar flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={handlePrefillSession}
@@ -1985,6 +2000,108 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Parallel Classes Pacing Comparison Strip (بعد نموذج التسجيل حتى يظهر النموذج دون تمرير) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {state.config.classes.map((cls) => {
+          const p = computeProgress(state, curriculum, cls.id);
+          const isSelected = cls.id === activeClassId;
+          const clsTodaySessions = detectClassSessionsOnDate(state, cls.id, activeDate, nowDate);
+          const clsTodayHours = clsTodaySessions.reduce((a, s) => a + s.durationHours, 0);
+          const clsHasLive = clsTodaySessions.some((s) => s.status === 'live');
+          // قسم لم يُسجَّل فيه أي درس بعد: لا معنى لعداد «التأخر» (يحسب كل الساعات المنقضية منذ بداية الموسم)
+          const notStarted = p.doneCount === 0 && p.inProgressCount === 0;
+          const statusColor = notStarted
+            ? 'text-slate-600'
+            : p.delayHours > 5
+              ? 'text-red-700'
+              : p.delayHours > 2
+                ? 'text-amber-700'
+                : 'text-emerald-700';
+          const barColor = notStarted
+            ? 'bg-slate-400'
+            : p.delayHours > 5
+              ? 'bg-red-600'
+              : p.delayHours > 2
+                ? 'bg-amber-500'
+                : 'bg-teal-700';
+          const statusLabel = notStarted
+            ? 'لم يُسجَّل أي درس بعد'
+            : p.delayHours > 2
+              ? `تأخر بـ ${p.delayHours} س`
+              : p.delayHours < -2
+                ? `تقدم بـ ${-p.delayHours} س`
+                : 'في الموعد';
+
+          return (
+            <button
+              key={cls.id}
+              type="button"
+              onClick={() => setActiveClassId(cls.id)}
+              className={`text-right p-4 rounded-xl border transition-all bg-white ${
+                isSelected
+                  ? 'border-teal-700 ring-2 ring-teal-700/15 shadow-xs'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="font-bold text-base text-slate-900 ltr-inline">
+                  {cls.nom}
+                </span>
+                <span className={`text-xs font-semibold ${statusColor}`}>
+                  {statusLabel}
+                </span>
+              </div>
+
+              <div className="text-[11.5px] mb-2 tabular-nums">
+                {clsTodaySessions.length > 0 ? (
+                  <span className={clsHasLive ? 'text-emerald-700 font-semibold' : 'text-teal-800 font-medium'}>
+                    {clsHasLive ? 'جارية الآن: ' : 'حصة هذا اليوم: '}
+                    <span className="ltr-inline font-mono-num">
+                      {clsTodaySessions.map((s) => s.rangeLabel).join(' و ')}
+                    </span>{' '}
+                    ({clsTodayHours} س)
+                  </span>
+                ) : (
+                  <span className="text-slate-500">لا توجد حصة مبرمجة في هذا اليوم</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums mb-2">
+                <span>
+                  {p.doneCount}/{p.totalItems} عنصر
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {p.hours.toFixed(1)}/{p.totalHours} س ({p.pct}%)
+                </span>
+                {p.currentWeek && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>الأسبوع {p.currentWeek}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
+                <div
+                  className={`h-full rounded-full ${barColor}`}
+                  style={{ width: `${Math.min(100, p.pct)}%` }}
+                />
+              </div>
+
+              <p className="text-xs text-slate-600 truncate">
+                الموالي:{' '}
+                {p.nextItem ? (
+                  <MathText text={langMode === 'biof' ? p.nextItem.fr : p.nextItem.ar} />
+                ) : (
+                  'البرنامج مكتمل'
+                )}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Session Lesson LaTeX + AMS Math Export Modal */}
       {showLatexModal && sessionLatexResult && (

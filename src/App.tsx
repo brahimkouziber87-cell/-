@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
 import { DashboardView } from './components/DashboardView';
@@ -71,6 +72,12 @@ import {
 import { WeeklyReportView } from './components/WeeklyReportView';
 import { CURRICULA, getBuiltCurriculum, DEFAULT_LEVEL_KEY, levelPeriodLabel } from './data/curricula';
 import type { LangMode, SemesterState } from './types';
+
+/** زر اختياري في إشعار التطبيق (مثلا «تراجع») */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
 
 interface TabErrorBoundaryProps {
   resetKey: string;
@@ -792,6 +799,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleToggleSidebarVisible]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // زر اختياري في الإشعار (مثلا «تراجع» بعد الاستنساخ)؛ يبقى الإشعار مدة أطول حين يوجد
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
+  /**
+   * الدفتر الكامل لا يُركَّب في الصفحة إلا لحظة الطباعة (beforeprint) ثم يُزال (afterprint).
+   * كان مخفيا ومركبا دائما (67 صفحة ≈ 17 ألف عنصر) فيُعاد بناؤه مع كل حرف يُكتب في أي شاشة.
+   */
+  const [fullPrintMounted, setFullPrintMounted] = useState(false);
   // فشل آخر حفظ (localStorage ممتلئ أو ممنوع، أو تعذر كتابة أوراق الفروض في IndexedDB)
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => {
@@ -830,15 +844,42 @@ export default function App() {
       });
   }, [printOptions.scope, selectedAllLevelKeys, levelKey, state, curriculum]);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, action?: ToastAction) => {
     setToastMsg(msg);
+    setToastAction(action ?? null);
   }, []);
 
   useEffect(() => {
     if (!toastMsg) return;
-    const t = setTimeout(() => setToastMsg(null), 2400);
+    const t = setTimeout(
+      () => {
+        setToastMsg(null);
+        setToastAction(null);
+      },
+      toastAction ? 8000 : 2400
+    );
     return () => clearTimeout(t);
-  }, [toastMsg]);
+  }, [toastMsg, toastAction]);
+
+  // تركيب الدفتر الكامل عند الطباعة فقط: زر الطباعة وCtrl+P وأي window.print() تمر كلها بـ beforeprint.
+  // flushSync يضمن أن الصفحات موجودة قبل أن يلتقط المتصفح نسخة الطباعة.
+  useEffect(() => {
+    const mount = () => {
+      flushSync(() => setFullPrintMounted(true));
+    };
+    const unmount = () => setFullPrintMounted(false);
+    window.addEventListener('beforeprint', mount);
+    window.addEventListener('afterprint', unmount);
+    // احتياط للمتصفحات التي لا تطلق beforeprint (Safari القديم)
+    const mql = typeof window.matchMedia === 'function' ? window.matchMedia('print') : null;
+    const onMql = (e: MediaQueryListEvent) => (e.matches ? mount() : unmount());
+    mql?.addEventListener?.('change', onMql);
+    return () => {
+      window.removeEventListener('beforeprint', mount);
+      window.removeEventListener('afterprint', unmount);
+      mql?.removeEventListener?.('change', onMql);
+    };
+  }, []);
 
   useEffect(() => {
     if (
@@ -879,6 +920,8 @@ export default function App() {
     (updater: (prev: SemesterState) => SemesterState) => {
       setState((prev) => {
         const next = updater(prev);
+        // لا تغيير فعلي: لا كتابة في التخزين
+        if (next === prev) return prev;
         const safeNext =
           next.levelKey === prev.levelKey
             ? next
@@ -1777,8 +1820,25 @@ export default function App() {
 
         {/* Toast Notification */}
         {toastMsg && (
-          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
-            {toastMsg}
+          <div
+            role="status"
+            className="app-toast fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-3"
+          >
+            <span>{toastMsg}</span>
+            {toastAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const run = toastAction.run;
+                  setToastMsg(null);
+                  setToastAction(null);
+                  run();
+                }}
+                className="shrink-0 px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 font-semibold text-amber-200"
+              >
+                {toastAction.label}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -1857,7 +1917,7 @@ export default function App() {
             printOptions={printOptions}
           />
         </div>
-      ) : (
+      ) : fullPrintMounted ? (
         <PrintDocument
           key={`${levelKey}-${printOptions.scope}-${selectedAllLevelKeys.join(',')}`}
           state={state}
@@ -1866,7 +1926,7 @@ export default function App() {
           options={printOptions}
           allBundles={allBundles}
         />
-      )}
+      ) : null}
     </>
   );
 }
