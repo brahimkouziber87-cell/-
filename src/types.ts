@@ -135,6 +135,16 @@ export interface LessonLogEntry {
   homework?: string; // Homework for next session
 }
 
+/** سبب الحصة الضائعة («تغيب / تعليق») — قائمة ثابتة لجدول الساعات الضائعة الذي يطلبه المفتش */
+export type LostSessionReason =
+  | 'إضراب'
+  | 'امتحان أو فرض موحد'
+  | 'نشاط أو مجلس بالمؤسسة'
+  | 'تغيب الأستاذ'
+  | 'غياب جماعي للتلاميذ'
+  | 'ظرف طارئ'
+  | 'سبب آخر';
+
 export interface FreeSessionEntry {
   id: string;
   classId: string;
@@ -144,6 +154,15 @@ export interface FreeSessionEntry {
   duration: number;
   title: string;
   homework?: string;
+  /** «تغيب / تعليق»: السبب (اختياري؛ المعطيات القديمة بلا سبب) */
+  lostReason?: LostSessionReason;
+  /**
+   * «تغيب / تعليق»: بداية الحصة الضائعة وحدها (مثلا '08:00'). بدونها (المعطيات القديمة)
+   * يُعدّ اليوم كله ضائعا لهذا القسم كما كان.
+   */
+  slotStart?: string;
+  /** «تعويض حصة»: معرّف الحصة الضائعة التي تعوّضها */
+  compensatesId?: string;
 }
 
 export type DiagMastery = 'M' | 'P' | 'N';
@@ -194,6 +213,7 @@ export interface EvalRecord {
   notifyDate?: string; // تاريخ إخبار التلاميذ
   adminDate?: string; // تاريخ تسليم النقط للإدارة
   remediationDate?: string; // تاريخ حصة الدعم
+  returnDate?: string; // تاريخ إرجاع الأوراق للتلاميذ / التصحيح الجماعي في القسم (اختياري)
   absentJustified?: number | '';
   absentUnjustified?: number | '';
   makeupCount?: number | '';

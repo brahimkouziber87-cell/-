@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  CalendarDays,
   CalendarClock,
   Layers,
   Plus,
@@ -21,6 +22,7 @@ import {
   sortHolidaysByDate,
 } from '../utils/schedule';
 import {
+  buildSeasonDefaultHolidays,
   getSavedLevelKeys,
   hasSavedLevelData,
   loadSemesterState,
@@ -1292,6 +1294,34 @@ export const SetupView: React.FC<SetupViewProps> = ({
             >
               <ArrowUpDown className="w-3.5 h-3.5 text-teal-800" />
               ترتيب حسب التاريخ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = buildSeasonDefaultHolidays(c.annee, state.levelKey);
+                if (!next) {
+                  onToast('أدخل «الموسم الدراسي» أولا (مثلا 2027 / 2028)');
+                  return;
+                }
+                if (
+                  !window.confirm(
+                    `استبدال قائمة العطل الحالية (${c.holidays.length}) بالعطل الافتراضية لموسم ${c.annee}؟\n` +
+                      'العطل البينية تقديرية: طابقها بعد ذلك مع المقرر الوزاري، وأضف الأعياد الدينية.'
+                  )
+                ) {
+                  return;
+                }
+                onUpdateState((prev) => ({
+                  ...prev,
+                  config: { ...prev.config, holidays: next },
+                }));
+                onToast(`تم توليد عطل موسم ${c.annee} (تقديرية) — تحقق أيضا من تاريخ بداية الأسبوع الأول`);
+              }}
+              title="يولّد العطل الافتراضية حسب «الموسم الدراسي» المُدخل أعلاه"
+              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold border border-teal-700/30 bg-white text-teal-950 rounded-lg hover:bg-teal-50 whitespace-nowrap"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-teal-800" />
+              عطل الموسم {c.annee}
             </button>
             <button
               type="button"

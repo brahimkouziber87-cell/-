@@ -271,6 +271,13 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
             (1000 * 3600 * 24);
           if (diffDays > 10) dsTurnaroundOk = false;
         }
+        // تاريخ إرجاع الأوراق (اختياري): يخضع لنفس الأجل
+        const rDate = state.ev[`${cls.id}|${ds.id}`]?.returnDate;
+        if (gDate && rDate) {
+          const diffDays =
+            (new Date(rDate).getTime() - new Date(gDate).getTime()) / (1000 * 3600 * 24);
+          if (diffDays > 10) dsTurnaroundOk = false;
+        }
       });
     });
 
@@ -321,6 +328,19 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
       },
     ];
   }, [state, curriculum, classSummaries]);
+
+  // الحصص الضائعة («تغيب / تعليق») وما يعوّضها («تعويض حصة» المرتبطة بها)
+  const lostRows = useMemo(
+    () =>
+      state.freeSessions
+        .filter((fs) => fs.kind === 'تغيب / تعليق')
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((fs) => ({
+          fs,
+          comp: state.freeSessions.filter((x) => x.kind === 'تعويض حصة' && x.compensatesId === fs.id),
+        })),
+    [state.freeSessions]
+  );
 
   const COLORS = ['#0d5c57', '#0277bd', '#d97706', '#7c3aed'];
 
@@ -1312,6 +1332,80 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* الحصص الضائعة وتعويضها */}
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200">
+              <h3 className="text-sm font-bold text-slate-900">الحصص الضائعة وتعويضها</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                تُسجَّل من «تدوين الحصة» ← «حصة مستقلة» بنوع «تغيب / تعليق» (مع السبب)، ويُربط بها «تعويض حصة».
+              </p>
+            </div>
+            {lostRows.length === 0 ? (
+              <p className="px-5 py-4 text-xs text-slate-500">لم تُسجَّل حصص ضائعة.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <th className="py-2 px-3 text-right">القسم</th>
+                      <th className="py-2 px-3 text-right">التاريخ</th>
+                      <th className="py-2 px-3 text-right">السبب</th>
+                      <th className="py-2 px-3 text-center">المدة</th>
+                      <th className="py-2 px-3 text-right">التعويض</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {lostRows.map(({ fs, comp }) => (
+                      <tr key={fs.id}>
+                        <td className="py-2 px-3 font-semibold text-slate-900 ltr-inline text-right">
+                          {state.config.classes.find((c) => c.id === fs.classId)?.nom || fs.classId}
+                        </td>
+                        <td className="py-2 px-3 font-mono-num text-slate-700">
+                          {formatDateFR(fs.date)}
+                          {fs.slotStart ? ` (${fs.slotStart})` : ''}
+                        </td>
+                        <td className="py-2 px-3 text-slate-700">{fs.lostReason || '—'}</td>
+                        <td className="py-2 px-3 text-center font-mono-num">{fs.duration} س</td>
+                        <td className="py-2 px-3">
+                          {comp.length > 0 ? (
+                            <span className="text-emerald-800 font-medium">
+                              {comp.map((c) => `${formatDateFR(c.date)} (${c.duration} س)`).join('، ')}
+                            </span>
+                          ) : (
+                            <span className="text-amber-800">غير معوَّضة</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    {state.config.classes.map((cls) => {
+                      const rows = lostRows.filter((r) => r.fs.classId === cls.id);
+                      if (!rows.length) return null;
+                      const lostH = rows.reduce((a, r) => a + (Number(r.fs.duration) || 0), 0);
+                      const compH = rows.reduce(
+                        (a, r) => a + r.comp.reduce((b, c) => b + (Number(c.duration) || 0), 0),
+                        0
+                      );
+                      return (
+                        <tr key={cls.id} className="bg-slate-50 border-t border-slate-200 font-semibold">
+                          <td className="py-2 px-3 ltr-inline text-right">{cls.nom}</td>
+                          <td className="py-2 px-3" colSpan={2}>
+                            المجموع
+                          </td>
+                          <td className="py-2 px-3 text-center font-mono-num">{lostH} س</td>
+                          <td className="py-2 px-3 font-mono-num">
+                            معوَّض: {compH} س · المتبقي: {Math.max(0, lostH - compH)} س
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tfoot>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Semester Closing Report (حصيلة الأسدس) */}

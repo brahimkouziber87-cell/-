@@ -26,6 +26,7 @@ import type {
   LangMode,
   LessonLogEntry,
   LogStatus,
+  LostSessionReason,
   SemesterState,
 } from '../types';
 import {
@@ -51,7 +52,9 @@ import {
   pickAutoActiveSession,
   suggestedEvalDate,
   suggestedItemDate,
+  freeSessionDetail,
 } from '../utils/schedule';
+import { LOST_REASONS } from '../utils/sanitize';
 import { detectAllSavedLevelsDaySessions } from '../utils/storage';
 import {
   buildSessionLessonLatex,
@@ -169,10 +172,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [freeDuration, setFreeDuration] = useState(1);
   const [freeTitle, setFreeTitle] = useState('');
   const [freeHw, setFreeHw] = useState('');
+  // «تغيب / تعليق»: السبب والحصة الضائعة وحدها؛ «تعويض حصة»: الحصة الضائعة المعوَّضة (كلها اختيارية)
+  const [freeLostReason, setFreeLostReason] = useState<LostSessionReason | ''>('');
+  const [freeLostSlot, setFreeLostSlot] = useState('');
+  const [freeCompensates, setFreeCompensates] = useState('');
   const [showLatexModal, setShowLatexModal] = useState(false);
   const [latexLang, setLatexLang] = useState<LangMode>(langMode);
   const [latexSource, setLatexSource] = useState<SessionLatexSource>('auto');
   const [copyDateByClass, setCopyDateByClass] = useState<Record<string, string>>({});
+  // معاينة الاستنساخ: القسم الهدف وتاريخه، وما سيُنسخ (فقرات وحصص مستقلة)
+  const [clonePreview, setClonePreview] = useState<{
+    targetClassId: string;
+    date: string;
+    items: Record<string, boolean>;
+    free: Record<string, boolean>;
+  } | null>(null);
+  useEffect(() => {
+    setClonePreview(null);
+  }, [activeClassId, activeDate]);
   const confirmRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -229,6 +246,76 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }, [activeClassConfig]);
 
   // Automatic session detection for active class and across all saved levels on activeDate
+  // كل حصص القسم في هذا اليوم حسب الجدول (حتى الضائعة منها)، لاختيار «الحصة الضائعة» وحدها
+  const daySlotStarts = useMemo(() => {
+    const cls = state.config.classes.find((c) => c.id === activeClassId);
+    if (!cls) return [] as string[];
+    const wd = parseIsoDate(activeDate).getDay();
+    return [...new Set(cls.slots.filter((s) => Number(s.d) === wd).map((s) => s.h))].sort();
+  }, [state.config.classes, activeClassId, activeDate]);
+
+  // حصص ضائعة لهذا القسم لم يُربط بها تعويض بعد
+  const uncompensatedLost = useMemo(
+    () =>
+      state.freeSessions
+        .filter(
+          (fs) =>
+            fs.classId === activeClassId &&
+            fs.kind === 'تغيب / تعليق' &&
+            !state.freeSessions.some((x) => x.compensatesId === fs.id)
+        )
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [state.freeSessions, activeClassId]
+  );
+
+  // «تغيب / تعليق» في يوم فيه أكثر من حصة: اقتراح الحصة المختارة حاليا بدل اليوم كله
+  useEffect(() => {
+    if (freeKind !== 'تغيب / تعليق') return;
+    setFreeLostSlot(
+      daySlotStarts.length > 1 && selectedSlotKey && daySlotStarts.includes(selectedSlotKey)
+        ? selectedSlotKey
+        : ''
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freeKind, activeClassId, activeDate]);
+
+  /** عدّ الأيام بالعربية: يوم واحد، يومان، 3 أيام، 11 يوما */
+  const daysAr = (n: number, genitive = false) =>
+    n === 1
+      ? ' يوم واحد'
+      : n === 2
+        ? genitive
+          ? ' يومين'
+          : ' يومان'
+        : n <= 10
+          ? ` ${n} أيام`
+          : ` ${n} يوما`;
+
+  /**
+   * أجل تصحيح الفروض المحروسة (10 أيام بعد الإنجاز، كما في «الجذاذات والمراقبة»):
+   * تنبيه من اليوم الخامس لكل فرض أُنجز ولم يُسجَّل تاريخ تصحيحه.
+   */
+  const correctionDeadlines = useMemo(() => {
+    const today = isoDate(new Date());
+    const dayMs = 1000 * 3600 * 24;
+    const out: Array<{ key: string; label: string; clsNom: string; days: number }> = [];
+    curriculum.level.evals
+      .filter((ev) => ev.type === 'DS')
+      .forEach((ev) => {
+        state.config.classes.forEach((cls) => {
+          const gDate = state.ev[`${cls.id}|${ev.g}`]?.date;
+          const cDate = state.ev[`${cls.id}|${ev.c}`]?.date;
+          if (!gDate || cDate || gDate > today) return;
+          const days = Math.round(
+            (parseIsoDate(today).getTime() - parseIsoDate(gDate).getTime()) / dayMs
+          );
+          if (days < 5) return;
+          out.push({ key: `${cls.id}|${ev.id}`, label: `الفرض المحروس ${ev.n}`, clsNom: cls.nom, days });
+        });
+      });
+    return out.sort((a, b) => b.days - a.days);
+  }, [curriculum.level.evals, state.config.classes, state.ev]);
+
   const activeClassDaySessions = useMemo(
     () => detectClassSessionsOnDate(state, activeClassId, activeDate, nowDate, classSlots),
     [state, activeClassId, activeDate, nowDate, classSlots]
@@ -740,6 +827,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
     });
     setSelectedItems(nextSel);
 
+    // الحصة المماثلة في قسم موازٍ (نفس الفقرات، ملاحظة مسجلة): تُقترح صياغتها كما هي
+    const siblingSource = pool
+      .map((it) =>
+        state.config.classes
+          .filter((c) => c.id !== activeClassId)
+          .map((c) => ({ cls: c, log: state.real[`${c.id}|${it.id}`] }))
+          .find((x) => Boolean(x.log?.note?.trim()))
+      )
+      .find(Boolean);
+    if (siblingSource?.log) {
+      const sibNote = siblingSource.log.note?.trim() || '';
+      const sibHw = siblingSource.log.homework?.trim() || '';
+      if (!exerciseNote.trim() && sibNote) setExerciseNote(sibNote);
+      if (!homeworkNote.trim() && sibHw) setHomeworkNote(sibHw);
+      if (sibNote) {
+        onToast(
+          `تمت التعبئة من الحصة المماثلة في القسم ${siblingSource.cls.nom} (${pool.length} فقرة) — يمكنك التعديل ثم الحفظ`
+        );
+        return;
+      }
+    }
+
     const chId = pool[0].ch;
     const ch = curriculum.chapters.find((c) => c.id === chId);
     const textbook =
@@ -818,14 +927,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return map;
   }, [siblingClasses, state, activeDate]);
 
-  const handleCopyTodayToClass = (targetClassId: string, customTargetDate?: string) => {
+  /**
+   * selection: ما اختاره الأستاذ في معاينة الاستنساخ (والتعارضات معروضة فيها، فلا حاجة لتأكيد إضافي).
+   * بدونها يُنسخ كل إنجاز اليوم مع تأكيد عند وجود تعارض.
+   */
+  const handleCopyTodayToClass = (
+    targetClassId: string,
+    customTargetDate?: string,
+    selection?: { itemIds: Set<string>; freeIds: Set<string> }
+  ) => {
     const targetCls = state.config.classes.find((c) => c.id === targetClassId);
     if (!targetCls) return;
-    if (!doneToday.length && !freeSessionsToday.length) return;
+    const itemsToCopy = selection ? doneToday.filter((it) => selection.itemIds.has(it.id)) : doneToday;
+    const freeToCopy = selection
+      ? freeSessionsToday.filter((fs) => selection.freeIds.has(fs.id))
+      : freeSessionsToday;
+    if (!itemsToCopy.length && !freeToCopy.length) return;
     const targetDate = customTargetDate || suggestedCopyDates[targetClassId] || activeDate;
 
     // فقرات سبق تسجيلها في القسم الهدف بمضمون أو تاريخ مختلف: تأكيد قبل الاستبدال
-    const conflicts = doneToday.filter((it) => {
+    const conflicts = itemsToCopy.filter((it) => {
       const src = state.real[`${activeClassId}|${it.id}`];
       const tgt = state.real[`${targetClassId}|${it.id}`];
       if (!src || !tgt) return false;
@@ -836,6 +957,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       );
     });
     if (
+      !selection &&
       conflicts.length > 0 &&
       !window.confirm(
         `سبق تسجيل ${conflicts.length} فقرة من هذه الفقرات في القسم ${targetCls.nom} بمضمون أو تاريخ مختلف.\n` +
@@ -846,7 +968,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }
 
     // نسخة من تسجيلات القسم الهدف قبل الاستنساخ، لزر «تراجع»
-    const previousTargetEntries: Array<[string, LessonLogEntry | undefined]> = doneToday
+    const previousTargetEntries: Array<[string, LessonLogEntry | undefined]> = itemsToCopy
       .filter((it) => Boolean(state.real[`${activeClassId}|${it.id}`]))
       .map((it) => {
         const key = `${targetClassId}|${it.id}`;
@@ -864,7 +986,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       const targetDefaultHours = getOfficialClassDefaultSessionHours(prev, targetClassId);
       const targetSlotHours = targetOfficialDateHours ?? targetDefaultHours;
 
-      doneToday.forEach((it) => {
+      itemsToCopy.forEach((it) => {
         const srcLog = prev.real[`${activeClassId}|${it.id}`];
         if (!srcLog) return;
         const copied = {
@@ -878,7 +1000,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         nextReal[`${targetClassId}|${it.id}`] = copied;
       });
 
-      const copiedFree = freeSessionsToday.map((fs) => ({
+      // الربط بحصة ضائعة وتوقيت الحصة الضائعة خاصان بالقسم الأصلي: لا يُنسخان
+      const copiedFree = freeToCopy.map(({ compensatesId: _c, slotStart: _s, ...fs }) => ({
         ...fs,
         id: makeUid('FS'),
         date: targetDate,
@@ -921,8 +1044,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
     };
 
     onToast(
-      `تم استنساخ إنجاز اليوم (${doneToday.length} فقرة${
-        freeSessionsToday.length ? ` + ${freeSessionsToday.length} حصة` : ''
+      `تم استنساخ إنجاز اليوم (${itemsToCopy.length} فقرة${
+        freeToCopy.length ? ` + ${freeToCopy.length} حصة` : ''
       }) إلى القسم ${targetCls.nom} بتاريخ ${formatDateFR(targetDate)}`,
       { label: 'تراجع', run: undoCopy }
     );
@@ -930,7 +1053,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const handleAddFreeSession = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!freeTitle.trim()) {
+    const isLostKind = freeKind === 'تغيب / تعليق';
+    // الحصة الضائعة: الموضوع اختياري، يُكتب السبب مكانه
+    const title =
+      freeTitle.trim() ||
+      (isLostKind ? (freeLostReason ? `حصة ضائعة: ${freeLostReason}` : 'حصة ضائعة') : '');
+    if (!title) {
       onToast('أدخل موضوع الحصة المستقلة');
       return;
     }
@@ -941,8 +1069,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
       chapterId: freeChapter || undefined,
       kind: freeKind,
       duration: freeDuration,
-      title: freeTitle.trim(),
+      title,
       homework: freeHw.trim() || undefined,
+      ...(isLostKind && freeLostReason ? { lostReason: freeLostReason } : {}),
+      ...(isLostKind && freeLostSlot ? { slotStart: freeLostSlot } : {}),
+      ...(freeKind === 'تعويض حصة' && freeCompensates ? { compensatesId: freeCompensates } : {}),
     };
     onUpdateState((prev) => ({
       ...prev,
@@ -950,6 +1081,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
     }));
     setFreeTitle('');
     setFreeHw('');
+    setFreeLostReason('');
+    setFreeLostSlot('');
+    setFreeCompensates('');
     setShowFreeForm(false);
     onToast('أُضيفت الحصة المستقلة إلى الدفتر');
   };
@@ -1248,6 +1382,40 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </div>
 
       {/* Homework Reminder Banner from Previous Session */}
+      {/* أجل تصحيح الفروض المحروسة */}
+      {correctionDeadlines.length > 0 && (
+        <div
+          role="status"
+          className={`rounded-xl p-3.5 flex items-start gap-3 border ${
+            correctionDeadlines.some((d) => d.days > 10)
+              ? 'bg-red-50/70 border-red-200'
+              : 'bg-amber-50/70 border-amber-200'
+          }`}
+        >
+          <AlertCircle
+            className={`w-5 h-5 shrink-0 mt-0.5 ${
+              correctionDeadlines.some((d) => d.days > 10) ? 'text-red-700' : 'text-amber-700'
+            }`}
+          />
+          <div className="text-sm">
+            <div className="font-semibold text-slate-900">أجل تصحيح الفروض المحروسة (10 أيام)</div>
+            <ul className="mt-1 space-y-0.5">
+              {correctionDeadlines.map((d) => (
+                <li key={d.key} className={d.days > 10 ? 'text-red-800' : 'text-amber-900'}>
+                  {d.label} — القسم <span className="ltr-inline font-semibold">{d.clsNom}</span>:{' '}
+                  {d.days > 10
+                    ? `تجاوز الأجل بـ${daysAr(d.days - 10, true)}`
+                    : d.days === 10
+                      ? 'اليوم آخر أجل للتصحيح'
+                      : `${10 - d.days >= 3 ? 'بقيت' : 'بقي'}${daysAr(10 - d.days)} على أجل التصحيح`}
+                </li>
+              ))}
+            </ul>
+            <div className="text-xs text-slate-600 mt-1">سجّل تاريخ التصحيح في «الفروض (142-08)».</div>
+          </div>
+        </div>
+      )}
+
       {homeworkReminders.length > 0 && (
         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
           <BookCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
@@ -1599,6 +1767,63 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </button>
             </div>
             {freeKind === 'تغيب / تعليق' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">سبب ضياع الحصة</label>
+                  <select
+                    value={freeLostReason}
+                    onChange={(e) => setFreeLostReason(e.target.value as LostSessionReason | '')}
+                    className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                  >
+                    <option value="">— بدون تحديد —</option>
+                    {LOST_REASONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {daySlotStarts.length > 1 && (
+                  <div>
+                    <label className="block text-xs text-slate-600 mb-1">الحصة الضائعة</label>
+                    <select
+                      value={freeLostSlot}
+                      onChange={(e) => setFreeLostSlot(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                    >
+                      <option value="">كل حصص اليوم</option>
+                      {daySlotStarts.map((h) => (
+                        <option key={h} value={h}>
+                          حصة {h} وحدها
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+            {freeKind === 'تعويض حصة' && (
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">الحصة الضائعة التي تعوّضها</label>
+                {uncompensatedLost.length > 0 ? (
+                  <select
+                    value={freeCompensates}
+                    onChange={(e) => setFreeCompensates(e.target.value)}
+                    className="w-full sm:w-auto text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white"
+                  >
+                    <option value="">— غير مرتبطة بحصة ضائعة —</option>
+                    {uncompensatedLost.map((fs) => (
+                      <option key={fs.id} value={fs.id}>
+                        {formatDateFR(fs.date)} · {fs.lostReason || 'بدون سبب محدد'} ({fs.duration} س)
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-xs text-slate-500">لا توجد حصص ضائعة غير معوَّضة لهذا القسم.</p>
+                )}
+              </div>
+            )}
+            {freeKind === 'تغيب / تعليق' && (
               <p className="text-xs text-amber-800">
                 ملاحظة: تسجيل «تغيب / تعليق» لهذا اليوم يُزيح تلقائياً التواريخ المقترحة للبرنامج الدراسي كما لو كان عطلة.
               </p>
@@ -1905,7 +2130,23 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       />
                       <button
                         type="button"
-                        onClick={() => handleCopyTodayToClass(cls.id, targetDate)}
+                        onClick={() =>
+                          setClonePreview({
+                            targetClassId: cls.id,
+                            date: targetDate,
+                            items: Object.fromEntries(doneToday.map((it) => [it.id, true])),
+                            // حصة مستقلة سبق استنساخها لنفس القسم والتاريخ: غير محددة افتراضيا
+                            free: Object.fromEntries(
+                              freeSessionsToday.map((fs) => [
+                                fs.id,
+                                !state.freeSessions.some((e) =>
+                                  isSameFreeSession(e, { ...fs, classId: cls.id, date: targetDate })
+                                ),
+                              ])
+                            ),
+                          })
+                        }
+                        aria-expanded={clonePreview?.targetClassId === cls.id}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-800 text-white font-semibold hover:bg-teal-900 transition-colors ltr-inline"
                       >
                         <Copy className="w-3 h-3" />
@@ -1917,6 +2158,107 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
             )}
           </div>
+          {clonePreview && (() => {
+            const tgt = state.config.classes.find((c) => c.id === clonePreview.targetClassId);
+            if (!tgt) return null;
+            const selItems = doneToday.filter((it) => clonePreview.items[it.id]);
+            const selFree = freeSessionsToday.filter((fs) => clonePreview.free[fs.id]);
+            return (
+              <div className="px-4 sm:px-5 py-3 bg-teal-50/50 border-b border-teal-200 text-xs space-y-2">
+                <div className="font-bold text-teal-950">
+                  معاينة الاستنساخ إلى القسم <span className="ltr-inline">{tgt.nom}</span> بتاريخ{' '}
+                  <span className="font-mono-num">{formatDateFR(clonePreview.date)}</span>
+                </div>
+                <ul className="space-y-1">
+                  {doneToday.map((it) => {
+                    const src = state.real[`${activeClassId}|${it.id}`];
+                    const prevTgt = state.real[`${tgt.id}|${it.id}`];
+                    const differs =
+                      Boolean(src && prevTgt) &&
+                      ((prevTgt?.note || '') !== (src?.note || '') ||
+                        (prevTgt?.homework || '') !== (src?.homework || '') ||
+                        (prevTgt?.date || '') !== clonePreview.date);
+                    return (
+                      <li key={it.id}>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(clonePreview.items[it.id])}
+                            onChange={(e) =>
+                              setClonePreview((p) =>
+                                p ? { ...p, items: { ...p.items, [it.id]: e.target.checked } } : p
+                              )
+                            }
+                            className="accent-teal-800 mt-0.5"
+                          />
+                          <span className="text-slate-800">
+                            {langMode === 'biof' ? it.fr : it.ar}
+                            {differs && (
+                              <span className="mr-1.5 text-amber-800 font-semibold">
+                                (سيستبدل تسجيلا مختلفا في هذا القسم)
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                  {freeSessionsToday.map((fs) => {
+                    const dup = state.freeSessions.some((e) =>
+                      isSameFreeSession(e, { ...fs, classId: tgt.id, date: clonePreview.date })
+                    );
+                    return (
+                      <li key={fs.id}>
+                        <label className="flex items-start gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(clonePreview.free[fs.id])}
+                            onChange={(e) =>
+                              setClonePreview((p) =>
+                                p ? { ...p, free: { ...p.free, [fs.id]: e.target.checked } } : p
+                              )
+                            }
+                            className="accent-teal-800 mt-0.5"
+                          />
+                          <span className="text-slate-800">
+                            [{fs.kind}] {fs.title}
+                            {dup && (
+                              <span className="mr-1.5 text-slate-500">(موجودة مسبقا في هذا القسم)</span>
+                            )}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={!selItems.length && !selFree.length}
+                    onClick={() => {
+                      const p = clonePreview;
+                      setClonePreview(null);
+                      handleCopyTodayToClass(p.targetClassId, p.date, {
+                        itemIds: new Set(selItems.map((it) => it.id)),
+                        freeIds: new Set(selFree.map((fs) => fs.id)),
+                      });
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-teal-800 text-white font-semibold hover:bg-teal-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Copy className="w-3 h-3" />
+                    استنساخ المحدد ({selItems.length + selFree.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClonePreview(null)}
+                    className="px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
           <div className="divide-y divide-slate-100">
             {doneToday.map((it) => {
               const log = getLogEntry(state, activeClassId, it.id);
@@ -1983,6 +2325,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     <span className="tabular-nums">{fs.duration} س</span>
                   </div>
                   <div className="text-sm font-medium text-slate-900">{fs.title}</div>
+                  {freeSessionDetail(fs, state.freeSessions) && (
+                    <div className="text-xs text-slate-600 mt-0.5">
+                      {freeSessionDetail(fs, state.freeSessions)}
+                    </div>
+                  )}
                   {fs.homework && (
                     <div className="text-xs text-amber-800 mt-0.5">واجب: {fs.homework}</div>
                   )}
