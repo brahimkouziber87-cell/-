@@ -73,9 +73,17 @@ export function seasonStartYear(annee: string | undefined): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/** يضيف أياما إلى تاريخ YYYY-MM-DD (بالتوقيت العالمي حتى لا يزيحه التوقيت الصيفي) */
+function addDaysIso(d: string, days: number): string {
+  const t = Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return new Date(t + days * 86400000).toISOString().slice(0, 10);
+}
+
 /**
  * العطل الافتراضية لموسم «annee»: نفس قائمة 2026/2027 مُزاحة بعدد السنوات.
- * الأعياد الوطنية بتاريخ ثابت تبقى دقيقة؛ العطل البينية «تقديرية» ويجب مطابقتها مع المقرر الوزاري.
+ * الأعياد الوطنية بتاريخ ثابت تبقى في يومها؛ العطل البينية وفترة الانتقال «تقديرية» فتُزاح بأسابيع كاملة
+ * (أقرب يوم من نفس أيام الأسبوع) حتى تبقى من الأحد إلى الأحد ويبدأ الأسدس الثاني يوم الاثنين.
+ * يجب مطابقتها بعد ذلك مع المقرر الوزاري.
  * لا تشمل الأعياد الدينية (تواريخها متغيرة) كما في القائمة الأصلية.
  */
 export function buildSeasonDefaultHolidays(
@@ -86,19 +94,36 @@ export function buildSeasonDefaultHolidays(
   if (!year) return null;
   const offset = year - 2026;
   const cur = CURRICULA[levelKey] || SEMESTER_CURRICULA[levelKey];
-  const shift = (d: string) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(0, 4)) + offset}${d.slice(4)}` : d;
+  const isIso = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const shift = (d: string) => (isIso(d) ? `${Number(d.slice(0, 4)) + offset}${d.slice(4)}` : d);
+  // إزاحة بأسابيع كاملة: نفس يوم الأسبوع، أقرب ما يكون إلى التاريخ المزاح بالسنوات
+  const weekShiftDays = (d: string) => {
+    if (!isIso(d) || offset === 0) return 0;
+    const diff =
+      (Date.UTC(Number(d.slice(0, 4)) + offset, Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) -
+        Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))) /
+      86400000;
+    return Math.round(diff / 7) * 7;
+  };
   const base = [
     ...DEFAULT_HOLIDAYS_S1,
     ...((cur?.s2StartWeek ?? 0) > 17 ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1 : DEFAULT_HOLIDAYS_BETWEEN),
     ...DEFAULT_HOLIDAYS_S2,
   ];
   return sortHolidaysByDate(
-    base.map((h) => ({
-      from: shift(h.from),
-      to: shift(h.to),
-      label: h.label.replace(/\d{4}-\d{2}-\d{2}/g, (m) => shift(m)),
-    }))
+    base.map((h) => {
+      if (!h.label.includes('تقديري')) {
+        return { from: shift(h.from), to: shift(h.to), label: h.label };
+      }
+      // نفس الإزاحة لكل تواريخ العطلة (بدايتها ونهايتها وتاريخ بداية الأسدس في التسمية) فتبقى مدتها كما هي
+      const days = weekShiftDays(h.from);
+      const move = (d: string) => (isIso(d) ? addDaysIso(d, days) : d);
+      return {
+        from: move(h.from),
+        to: move(h.to),
+        label: h.label.replace(/\d{4}-\d{2}-\d{2}/g, (m) => move(m)),
+      };
+    })
   );
 }
 
