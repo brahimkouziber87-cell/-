@@ -2296,3 +2296,83 @@ table.print-layout-frame > tfoot > tr > td {
 }
 
 
+
+/* ===== Sprint 1: حركات هادئة (opacity / transform فقط) ===== */
+@keyframes appToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes appDialogIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* الإشعار يظهر بانزلاق خفيف (transform يتركب مع translate الخاص بالتوسيط في Tailwind v4) */
+.app-toast {
+  animation: appToastIn 160ms ease-out;
+}
+
+/* النوافذ المنبثقة: ظهور تدريجي بالشفافية فقط (لا transform على عنصر fixed) */
+[role="dialog"][aria-modal="true"] {
+  animation: appDialogIn 140ms ease-out;
+}
+
+/* زر «تأكيد وتسجيل الحصة» ثابت أسفل الشاشة على الهاتف */
+@media screen and (max-width: 639px) {
+  .today-confirm-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin-inline: -1rem;
+    padding: 0.625rem 1rem;
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.06);
+    gap: 0.5rem;
+  }
+
+  /* أزرار أصغر في سطر واحد قدر الإمكان حتى لا يغطي الشريط نص الحصة */
+  .today-confirm-bar > div {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .today-confirm-bar button {
+    padding: 0.45rem 0.6rem;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* من يفضّل تقليل الحركة في نظامه: لا حركات */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* الطباعة: لا حركة ولا انتقال إطلاقا */
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
