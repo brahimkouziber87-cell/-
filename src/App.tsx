@@ -136,7 +136,7 @@ import {
   isoDate,
   pickAutoActiveSession,
 } from './utils/schedule';
-import { createTabLock, type TabLock } from './utils/tabLock';
+import { blockIfReadOnly, createTabLock, READ_ONLY_MSG, type TabLock } from './utils/tabLock';
 import {
   deleteLevelFromWorkspace,
   ensureSafetySnapshot,
@@ -816,6 +816,8 @@ export default function App() {
   const tabReadOnlyRef = useRef(false);
   const tabLockRef = useRef<TabLock | null>(null);
   const reloadFromStorageRef = useRef<() => void>(() => {});
+  // بعد رفض تعديل في تبويب للقراءة فقط: لا تُظهَر رسالة نجاح تغطي رسالة الرفض
+  const lastRefusalRef = useRef(0);
   useEffect(() => {
     setPaperStoreErrorListener(() => setSaveFailed(true));
     return () => setPaperStoreErrorListener(null);
@@ -853,6 +855,13 @@ export default function App() {
   }, [printOptions.scope, selectedAllLevelKeys, levelKey, state, curriculum]);
 
   const showToast = useCallback((msg: string, action?: ToastAction) => {
+    if (
+      tabReadOnlyRef.current &&
+      msg !== READ_ONLY_MSG &&
+      Date.now() - lastRefusalRef.current < 1500
+    ) {
+      return;
+    }
     setToastMsg(msg);
     setToastAction(action ?? null);
   }, []);
@@ -957,7 +966,8 @@ export default function App() {
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
       if (tabReadOnlyRef.current) {
-        showToast('هذا التبويب للقراءة فقط: الدفتر مفتوح في تبويب آخر');
+        lastRefusalRef.current = Date.now();
+        showToast(READ_ONLY_MSG);
         return;
       }
       setState((prev) => {
@@ -1022,7 +1032,8 @@ export default function App() {
   const handleReplaceState = useCallback(
     (next: SemesterState, switchToKey?: string) => {
       if (tabReadOnlyRef.current) {
-        showToast('هذا التبويب للقراءة فقط: الدفتر مفتوح في تبويب آخر');
+        lastRefusalRef.current = Date.now();
+        showToast(READ_ONLY_MSG);
         return;
       }
       const targetKey =
@@ -1054,6 +1065,7 @@ export default function App() {
         new Set(targetKeys.filter((k) => Boolean(CURRICULA[k])))
       );
       if (validTargets.length === 0) return;
+      if (blockIfReadOnly(showToast)) return;
 
       const visibleKeys = Object.keys(CURRICULA).filter(
         (k) => !hiddenLevelKeys.includes(k) || k === levelKey
@@ -1630,6 +1642,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
+                  if (blockIfReadOnly(showToast)) return;
                   const ok = saveSemesterState(state);
                   setSaveFailed(!ok);
                   showToast(ok ? 'تم الحفظ بنجاح' : 'ما زال الحفظ متعذرا');

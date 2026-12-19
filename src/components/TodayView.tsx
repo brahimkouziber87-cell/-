@@ -57,6 +57,7 @@ import {
   prepareClonedFreeSessions,
 } from '../utils/schedule';
 import { LOST_REASONS } from '../utils/sanitize';
+import { blockIfReadOnly, isTabReadOnly } from '../utils/tabLock';
 import { detectAllSavedLevelsDaySessions } from '../utils/storage';
 import {
   buildSessionLessonLatex,
@@ -145,6 +146,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }, [draftKey]);
   useEffect(() => {
     if (draftLoadedKeyRef.current !== draftKey) return;
+    // تبويب للقراءة فقط: لا يكتب فوق مسودة التبويب النشط (يبقى النص في الخانات)
+    if (isTabReadOnly()) return;
     try {
       if (exerciseNote.trim() || homeworkNote.trim()) {
         localStorage.setItem(
@@ -297,12 +300,20 @@ export const TodayView: React.FC<TodayViewProps> = ({
         state.config.classes.forEach((cls) => {
           const gDate = state.ev[`${cls.id}|${ev.g}`]?.date;
           const cDate = state.ev[`${cls.id}|${ev.c}`]?.date;
-          if (!gDate || cDate || gDate > today) return;
+          // تاريخ إرجاع الأوراق / التصحيح الجماعي يكفي أيضا
+          const rDate = state.ev[`${cls.id}|${ev.id}`]?.returnDate;
+          if (!gDate || cDate || rDate || gDate > today) return;
           const days = Math.round(
             (parseIsoDate(today).getTime() - parseIsoDate(gDate).getTime()) / dayMs
           );
-          if (days < 5) return;
-          out.push({ key: `${cls.id}|${ev.id}`, label: `الفرض المحروس ${ev.n}`, clsNom: cls.nom, days });
+          // من اليوم الخامس، وإلى 30 يوما فقط (فرض قديم بلا تاريخ تصحيح لا يبقى ظاهرا دائما)
+          if (days < 5 || days > 30) return;
+          out.push({
+            key: `${cls.id}|${ev.id}`,
+            label: `الفرض المحروس ${ev.n}${ev.semester ? ` (الأسدس ${ev.semester === 1 ? 'الأول' : 'الثاني'})` : ''}`,
+            clsNom: cls.nom,
+            days,
+          });
         });
       });
     return out.sort((a, b) => b.days - a.days);
@@ -716,6 +727,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   const handleConfirmSession = () => {
+    // يبقى النص المكتوب في الخانات ليُحفظ بعد «العمل في هذا التبويب»
+    if (blockIfReadOnly(onToast)) return;
     const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
     const seen = new Set<string>();
     const picked: Array<{ id: string; status: LogStatus; weightHours: number }> = [];
@@ -928,6 +941,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     customTargetDate?: string,
     selection?: { itemIds: Set<string>; freeIds: Set<string> }
   ) => {
+    if (blockIfReadOnly(onToast)) return;
     const targetCls = state.config.classes.find((c) => c.id === targetClassId);
     if (!targetCls) return;
     const itemsToCopy = selection ? doneToday.filter((it) => selection.itemIds.has(it.id)) : doneToday;
@@ -1038,6 +1052,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const handleAddFreeSession = (e: React.FormEvent) => {
     e.preventDefault();
+    if (blockIfReadOnly(onToast)) return;
     const isLostKind = freeKind === 'تغيب / تعليق';
     // الحصة الضائعة: الموضوع اختياري، يُكتب السبب مكانه
     const title =
@@ -1083,6 +1098,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   const handleDeleteFree = (id: string) => {
+    if (blockIfReadOnly(onToast)) return;
     onUpdateState((prev) => ({
       ...prev,
       freeSessions: prev.freeSessions.filter((x) => x.id !== id),

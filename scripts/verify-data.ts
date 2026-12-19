@@ -45,6 +45,7 @@ const {
   computeProgressCurve,
   detectClassSessionsOnDate,
   freeSessionDetail,
+  getOfficialClassDateHours,
   isoDate,
   parseIsoDate,
   prepareClonedFreeSessions,
@@ -116,6 +117,11 @@ const monday = slots0.find((s) => parseIsoDate(s.date).getDay() === 1)!.date;
   legacy.freeSessions = [{ id: 'b', classId: cls.id, date: monday, kind: 'تغيب / تعليق', duration: 2, title: 'x' }];
   assert.equal(countOn(legacy), 0, 'legacy lost session drops the whole day');
   assert.equal(detectClassSessionsOnDate(legacy, cls.id, monday, now).length, 0);
+
+  // ساعات اليوم الرسمية: الحصة الضائعة المحددة لا تُحسب؛ اليوم الضائع كله (قديم) بلا تغيير
+  assert.equal(getOfficialClassDateHours(base, cls.id, monday), 2);
+  assert.equal(getOfficialClassDateHours(oneLost, cls.id, monday), 1, 'lost slot excluded from day hours');
+  assert.equal(getOfficialClassDateHours(legacy, cls.id, monday), 2, 'legacy behaviour unchanged');
 }
 
 // 3. الاستنساخ: لا تكرار عند الضغط مرتين، ولا نقل للروابط الخاصة بالقسم الأصلي

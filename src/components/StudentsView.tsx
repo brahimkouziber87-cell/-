@@ -29,6 +29,7 @@ import {
 } from '../utils/massar';
 import { computeClassCCAverage, computeStudentCCAverage } from '../utils/schedule';
 import { ensureSafetySnapshot, makeUid } from '../utils/storage';
+import { blockIfReadOnly } from '../utils/tabLock';
 
 interface StudentsViewProps {
   state: SemesterState;
@@ -266,6 +267,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const applySingleSheetImport = async (mode: 'merge' | 'replace') => {
     if (!importPreview) return;
+    if (blockIfReadOnly(onToast)) return;
     const sheet = importPreview.analysis.sheets[importPreview.selectedSheetIdx];
     if (!sheet) return;
     if (sheet.students.length === 0) {
@@ -337,6 +339,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const applyAllSheetsImport = async (mode: 'merge' | 'replace') => {
     if (!importPreview) return;
+    if (blockIfReadOnly(onToast)) return;
     if (
       !(await ensureSafetySnapshot(
         `قبل استيراد ملف مسار متعدد الأقسام (${importPreview.analysis.fileName})`,
@@ -641,6 +644,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   }, [gradePasteText, classStudents, filteredStudents]);
 
   const handleApplyBatchGrades = async () => {
+    if (blockIfReadOnly(onToast)) return;
     if (parsedBatchGrades.matches.size === 0) {
       onToast('لم يتم التعرف على نقط صالحة لتطبيقها');
       return;
