@@ -28,10 +28,15 @@ import {
   PRINT_HEADER_PALETTES,
   PRINT_HEADER_PALETTE_LIST,
   PRINT_MARGIN_PRESETS,
+  PRINT_OFFICIAL_TABLE_SWATCHES,
+  PRINT_TABLE_MEMO_PRESETS,
   PrintDocument,
   buildPrintPageIndex,
+  buildPrintTableCustomColorCss,
+  getPrintRootClasses,
   resolveInstitutionLogo,
   resolvePrintMargins,
+  sanitizePrintHexColor,
   type PrintBindingMode,
   type PrintColorTheme,
   type PrintDensity,
@@ -44,7 +49,11 @@ import {
   type PrintOrientation,
   type PrintPageIndexEntry,
   type PrintSectionsConfig,
+  type PrintTableAccentStyle,
+  type PrintTableBorderTone,
+  type PrintTableHeaderTone,
   type PrintTableStyle,
+  type PrintTableZebraTone,
   type SemesterBundle,
 } from './PrintDocument';
 import {
@@ -151,9 +160,31 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
       ? printOptions.headerPalette
       : 'men_official';
   const [showSectionFilter, setShowSectionFilter] = useState(false);
+  const [showTableColorEditor, setShowTableColorEditor] = useState(false);
   const [showMarginEditor, setShowMarginEditor] = useState(
     () => printOptions.marginPreset === 'custom'
   );
+  const activeTableHeaderTone: PrintTableHeaderTone =
+    printOptions.tableHeaderTone ?? 'palette_solid';
+  const activeTableZebraTone: PrintTableZebraTone =
+    printOptions.tableZebraTone ?? 'soft_slate';
+  const activeTableBorderTone: PrintTableBorderTone =
+    printOptions.tableBorderTone ?? 'slate_standard';
+  const activeTableAccentStyle: PrintTableAccentStyle =
+    printOptions.tableAccentStyle ?? 'subtle';
+  const activeTableHeaderCustomColor = sanitizePrintHexColor(
+    printOptions.tableHeaderCustomColor,
+    '#006233'
+  );
+  const activeTableBorderCustomColor = sanitizePrintHexColor(
+    printOptions.tableBorderCustomColor,
+    '#0f172a'
+  );
+  const hasCustomTableColors =
+    activeTableHeaderTone !== 'palette_solid' ||
+    activeTableZebraTone !== 'soft_slate' ||
+    activeTableBorderTone !== 'slate_standard' ||
+    activeTableAccentStyle !== 'subtle';
   const [marginDraft, setMarginDraft] = useState<{
     marginY?: string;
     marginFree?: string;
@@ -469,6 +500,12 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
       marginBind: margins.effectiveBind,
       pageFrame: printOptions.pageFrame,
       tableStyle: texTableStyle,
+      tableHeaderTone: activeTableHeaderTone,
+      tableHeaderCustomColor: activeTableHeaderCustomColor,
+      tableZebraTone: activeTableZebraTone,
+      tableBorderTone: activeTableBorderTone,
+      tableBorderCustomColor: activeTableBorderCustomColor,
+      tableAccentStyle: activeTableAccentStyle,
       arabicEngine: texArabicEngine,
       arabicNumerals: texArabicNumerals,
       enableArabicHarfBuzz: texEnableHarfBuzz,
@@ -492,6 +529,12 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
       margins.effectiveBind,
       printOptions.pageFrame,
       texTableStyle,
+      activeTableHeaderTone,
+      activeTableHeaderCustomColor,
+      activeTableZebraTone,
+      activeTableBorderTone,
+      activeTableBorderCustomColor,
+      activeTableAccentStyle,
       texArabicEngine,
       texArabicNumerals,
       texEnableHarfBuzz,
@@ -623,6 +666,325 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
       })}
     </div>
   );
+
+  const officialSwatchBgClass: Record<string, string> = {
+    '#006233': 'bg-[#006233]',
+    '#134e4a': 'bg-[#134e4a]',
+    '#0f3d5e': 'bg-[#0f3d5e]',
+    '#7f1d1d': 'bg-[#7f1d1d]',
+    '#1e293b': 'bg-[#1e293b]',
+    '#374151': 'bg-[#374151]',
+    '#dbeafe': 'bg-[#dbeafe]',
+    '#e2e8f0': 'bg-[#e2e8f0]',
+  };
+
+  const renderTableColorCustomizer = (showMiniPreview = false) => {
+    const applyMemoPreset = (preset: (typeof PRINT_TABLE_MEMO_PRESETS)[number]) => {
+      updatePrintOptions({
+        ...printOptions,
+        colorTheme:
+          preset.tableHeaderTone === 'memo_tinted' ||
+          preset.tableHeaderTone === 'palette_solid'
+            ? 'official'
+            : printOptions.colorTheme,
+        tableHeaderTone: preset.tableHeaderTone,
+        tableZebraTone: preset.tableZebraTone,
+        tableBorderTone: preset.tableBorderTone,
+        tableAccentStyle: preset.tableAccentStyle,
+        ...(preset.tableStyle ? { tableStyle: preset.tableStyle } : {}),
+      });
+    };
+
+    const resetTableColors = () => {
+      updatePrintOptions({
+        ...printOptions,
+        tableHeaderTone: 'palette_solid',
+        tableHeaderCustomColor: '#006233',
+        tableZebraTone: 'soft_slate',
+        tableBorderTone: 'slate_standard',
+        tableBorderCustomColor: '#0f172a',
+        tableAccentStyle: 'subtle',
+      });
+    };
+
+    return (
+      <div className="w-full rounded-lg border border-slate-200 bg-slate-50/85 p-3 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 font-bold text-teal-950">
+            <Palette className="w-3.5 h-3.5 text-teal-800 shrink-0" />
+            <span>تخصيص ألوان جداول الطباعة وفق المذكرة الرسمية (142-08)</span>
+          </div>
+          {hasCustomTableColors && (
+            <button
+              type="button"
+              onClick={resetTableColors}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-teal-950 hover:bg-white rounded border border-slate-300/80 transition-colors"
+            >
+              <RotateCcw className="w-3 h-3" />
+              استعادة الافتراضي
+            </button>
+          )}
+        </div>
+
+        {/* قوالب سريعة للجداول وفق المذكرات الرسمية */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+            نماذج المذكرة الجاهزة:
+          </span>
+          {PRINT_TABLE_MEMO_PRESETS.map((preset) => {
+            const isMatched =
+              activeTableHeaderTone === preset.tableHeaderTone &&
+              activeTableZebraTone === preset.tableZebraTone &&
+              activeTableBorderTone === preset.tableBorderTone &&
+              activeTableAccentStyle === preset.tableAccentStyle;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.description}
+                aria-pressed={isMatched}
+                onClick={() => applyMemoPreset(preset)}
+                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  isMatched
+                    ? 'border-teal-900 bg-teal-900 text-white shadow-2xs'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-teal-50/70 hover:border-teal-700/40'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ضوابط الألوان التفصيلية للأجزاء الأربعة للجدول */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-slate-700">ترويسة الجداول:</span>
+            <select
+              aria-label="لون ترويسة الجداول المطبوعة"
+              value={activeTableHeaderTone}
+              onChange={(e) => {
+                const nextTone = e.target.value as PrintTableHeaderTone;
+                updatePrintOptions({
+                  ...printOptions,
+                  colorTheme:
+                    nextTone === 'memo_tinted' ||
+                    nextTone === 'palette_solid' ||
+                    nextTone === 'custom'
+                      ? 'official'
+                      : printOptions.colorTheme,
+                  tableHeaderTone: nextTone,
+                });
+              }}
+              className="border border-slate-300 rounded-md px-2 py-1.5 bg-white text-slate-900 font-medium focus:outline-none focus:border-teal-700"
+            >
+              <option value="palette_solid">ملونة داكنة (لون الهوية الرسمي)</option>
+              <option value="memo_tinted">مظللة هادئة (نمط المذكرة 142-08)</option>
+              <option value="memo_gray">رمادي إداري محايد (للاستنساخ)</option>
+              <option value="memo_white">أبيض صريح بحد سفلي مزدوج</option>
+              <option value="custom">لون مخصص لترويسة الجدول...</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-slate-700">تظليل الصفوف المتناوبة:</span>
+            <select
+              aria-label="تظليل الصفوف المتناوبة في الجداول"
+              value={activeTableZebraTone}
+              onChange={(e) => {
+                const nextZebra = e.target.value as PrintTableZebraTone;
+                updatePrintOptions({
+                  ...printOptions,
+                  colorTheme:
+                    nextZebra === 'palette_tint' || nextZebra === 'warm_ivory'
+                      ? 'official'
+                      : printOptions.colorTheme,
+                  tableZebraTone: nextZebra,
+                });
+              }}
+              className="border border-slate-300 rounded-md px-2 py-1.5 bg-white text-slate-900 font-medium focus:outline-none focus:border-teal-700"
+            >
+              <option value="soft_slate">رمادي خفيف قياسي</option>
+              <option value="palette_tint">تناوب بلون الهوية الخفيف</option>
+              <option value="warm_ivory">عاجي / رملي هادئ</option>
+              <option value="none">بدون تظليل (أبيض صافي)</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-slate-700">لون حدود وشبكة الجداول:</span>
+            <select
+              aria-label="لون حدود وشبكة الجداول"
+              value={activeTableBorderTone}
+              onChange={(e) => {
+                const nextBorder = e.target.value as PrintTableBorderTone;
+                updatePrintOptions({
+                  ...printOptions,
+                  colorTheme:
+                    nextBorder === 'palette_matched' || nextBorder === 'custom'
+                      ? 'official'
+                      : printOptions.colorTheme,
+                  tableBorderTone: nextBorder,
+                });
+              }}
+              className="border border-slate-300 rounded-md px-2 py-1.5 bg-white text-slate-900 font-medium focus:outline-none focus:border-teal-700"
+            >
+              <option value="slate_standard">رمادي داكن قياسي</option>
+              <option value="memo_black">أسود رسمي حاد (المذكرة)</option>
+              <option value="palette_matched">متناسقة مع لون الهوية</option>
+              <option value="soft_gray">رمادي ناعم تحريري</option>
+              <option value="custom">لون حدود مخصص...</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-slate-700">صفوف المجاميع والمحاور:</span>
+            <select
+              aria-label="نمط تلوين صفوف المجاميع والمحاور"
+              value={activeTableAccentStyle}
+              onChange={(e) => {
+                const nextAccent = e.target.value as PrintTableAccentStyle;
+                updatePrintOptions({
+                  ...printOptions,
+                  colorTheme:
+                    nextAccent === 'memo_high_contrast' ? 'official' : printOptions.colorTheme,
+                  tableAccentStyle: nextAccent,
+                });
+              }}
+              className="border border-slate-300 rounded-md px-2 py-1.5 bg-white text-slate-900 font-medium focus:outline-none focus:border-teal-700"
+            >
+              <option value="subtle">تظليل متوازن</option>
+              <option value="memo_high_contrast">إبراز رسمي عالي التباين</option>
+              <option value="monochrome_clean">أحادي محايد (بدون تلوين داخلي)</option>
+            </select>
+          </label>
+        </div>
+
+        {/* منتقيات الألوان المخصصة عند اختيار custom */}
+        {(activeTableHeaderTone === 'custom' || activeTableBorderTone === 'custom') && (
+          <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-4">
+            {activeTableHeaderTone === 'custom' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                  <span>لون الترويسة:</span>
+                  <input
+                    type="color"
+                    aria-label="اختيار لون ترويسة الجدول"
+                    value={activeTableHeaderCustomColor}
+                    onChange={(e) =>
+                      updatePrintOptions({
+                        ...printOptions,
+                        colorTheme: 'official',
+                        tableHeaderTone: 'custom',
+                        tableHeaderCustomColor: e.target.value,
+                      })
+                    }
+                    className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white p-0.5"
+                  />
+                  <span className="ltr-inline font-mono-num text-[11px] text-slate-600 uppercase">
+                    {activeTableHeaderCustomColor}
+                  </span>
+                </label>
+                <div className="inline-flex items-center gap-1">
+                  {PRINT_OFFICIAL_TABLE_SWATCHES.map((sw) => (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      title={sw.label}
+                      aria-label={sw.label}
+                      onClick={() =>
+                        updatePrintOptions({
+                          ...printOptions,
+                          colorTheme: 'official',
+                          tableHeaderTone: 'custom',
+                          tableHeaderCustomColor: sw.hex,
+                        })
+                      }
+                      className={`w-5 h-5 rounded-full border transition-transform hover:scale-110 ${
+                        officialSwatchBgClass[sw.hex] ?? 'bg-teal-900'
+                      } ${
+                        activeTableHeaderCustomColor === sw.hex
+                          ? 'ring-2 ring-teal-700 ring-offset-1 border-white'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTableBorderTone === 'custom' && (
+              <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span>لون الحدود:</span>
+                <input
+                  type="color"
+                  aria-label="اختيار لون حدود الجدول"
+                  value={activeTableBorderCustomColor}
+                  onChange={(e) =>
+                    updatePrintOptions({
+                      ...printOptions,
+                      colorTheme: 'official',
+                      tableBorderTone: 'custom',
+                      tableBorderCustomColor: e.target.value,
+                    })
+                  }
+                  className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white p-0.5"
+                />
+                <span className="ltr-inline font-mono-num text-[11px] text-slate-600 uppercase">
+                  {activeTableBorderCustomColor}
+                </span>
+              </label>
+            )}
+          </div>
+        )}
+
+        {/* معاينة حية مصغرة لجدول مطبوع */}
+        {showMiniPreview && (
+          <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+            <div className="text-[11px] font-semibold text-slate-500">
+              معاينة فورية لشكل الجدول المطبوع (تُطبَّق على جميع صفحات الدفتر والتقارير وجدول الحصص):
+            </div>
+            <div className="bg-white border border-slate-200 rounded-md p-2.5 overflow-x-auto">
+              <div className={`a4-preview-sheet ${getPrintRootClasses(printOptions)}`} dir="rtl">
+                <style>{buildPrintTableCustomColorCss(printOptions)}</style>
+                <table className="w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-teal-900 text-white print-exact">
+                      <th className="p-1 text-right">فقرة الدرس / العنصر</th>
+                      <th className="p-1 text-center w-20">التاريخ</th>
+                      <th className="p-1 text-center w-16">الغلاف</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="bg-teal-50/70 print-exact">
+                      <td colSpan={3} className="p-1 font-bold text-teal-950">
+                        المحور 1: الاتصال والاشتقاق — Continuité et dérivabilité
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="p-1">اتصال دالة عددية في نقطة وعلى مجال</td>
+                      <td className="p-1 text-center ltr-inline font-mono-num">14/09/2026</td>
+                      <td className="p-1 text-center font-mono-num">2 س</td>
+                    </tr>
+                    <tr>
+                      <td className="p-1">مبرهنة القيم الوسيطية وتطبيقاتها</td>
+                      <td className="p-1 text-center ltr-inline font-mono-num">16/09/2026</td>
+                      <td className="p-1 text-center font-mono-num">2 س</td>
+                    </tr>
+                    <tr className="print-total-row bg-teal-50/50 print-exact">
+                      <td className="p-1 font-bold">المجموع المنجز بالدرس</td>
+                      <td className="p-1 text-center">—</td>
+                      <td className="p-1 text-center font-mono-num">4 س</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const handleCopyFullTex = async () => {
     try {
@@ -1016,6 +1378,20 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 >
                   تخصيص الهوامش (مم)
                 </button>
+
+                <button
+                  type="button"
+                  aria-expanded={showTableColorEditor}
+                  onClick={() => setShowTableColorEditor((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                    showTableColorEditor || hasCustomTableColors
+                      ? 'border-teal-800 bg-teal-50 text-teal-950'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Palette className="w-3.5 h-3.5 text-teal-800" />
+                  ألوان الجداول (المذكرة)
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1032,6 +1408,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       density: 'normal',
                       pageFrame: 'double',
                       tableStyle: 'editorial',
+                      tableHeaderTone: 'palette_solid',
+                      tableZebraTone: 'soft_slate',
+                      tableBorderTone: 'slate_standard',
+                      tableAccentStyle: 'subtle',
                       showInstitutionHeader: true,
                       marginPreset: 'official',
                       marginY: PRINT_MARGIN_PRESETS.official.marginY,
@@ -1048,10 +1428,37 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   onClick={() =>
                     updatePrintOptions({
                       ...printOptions,
+                      bindingMode: 'rtl_single',
+                      orientation: 'portrait',
+                      colorTheme: 'official',
+                      headerPalette: activeHeaderPalette,
+                      density: 'normal',
+                      pageFrame: 'double',
+                      tableStyle: 'classic_grid',
+                      tableHeaderTone: 'memo_tinted',
+                      tableZebraTone: 'palette_tint',
+                      tableBorderTone: 'memo_black',
+                      tableAccentStyle: 'memo_high_contrast',
+                      showInstitutionHeader: true,
+                    })
+                  }
+                  className="px-2.5 py-1 text-[11px] font-semibold border border-amber-700/35 bg-amber-50/80 text-amber-950 rounded-md hover:bg-amber-100 whitespace-nowrap"
+                >
+                  معيار المذكرة 142-08
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePrintOptions({
+                      ...printOptions,
                       colorTheme: 'ink_saver',
                       density: 'compact',
                       pageFrame: 'single',
                       tableStyle: 'classic_grid',
+                      tableHeaderTone: 'memo_gray',
+                      tableZebraTone: 'none',
+                      tableBorderTone: 'memo_black',
+                      tableAccentStyle: 'monochrome_clean',
                     })
                   }
                   className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
@@ -1070,6 +1477,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       density: 'normal',
                       pageFrame: 'moroccan',
                       tableStyle: 'booktabs',
+                      tableHeaderTone: 'palette_solid',
+                      tableZebraTone: 'palette_tint',
+                      tableBorderTone: 'palette_matched',
+                      tableAccentStyle: 'subtle',
                     })
                   }
                   className="px-2.5 py-1 text-[11px] font-semibold border border-sky-700/30 bg-sky-50/70 text-sky-950 rounded-md hover:bg-sky-100 whitespace-nowrap"
@@ -1081,6 +1492,8 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               <div className="w-full pt-1 border-t border-slate-200/70">
                 {renderMinistryPaletteStrip(true)}
               </div>
+
+              {showTableColorEditor && renderTableColorCustomizer(false)}
 
               {showMarginEditor && (
                 <div className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -1540,6 +1953,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 {PRINT_HEADER_PALETTES[activeHeaderPalette].description} — تُطبَّق تلقائياً على صفحة الغلاف والترويسات الجارية وعناوين الدروس والجداول وملفات XeLaTeX.
               </p>
             </div>
+            {renderTableColorCustomizer(true)}
             <div className="pt-1 flex flex-wrap items-center gap-3">
               <button
                 type="button"

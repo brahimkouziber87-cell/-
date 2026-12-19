@@ -12,6 +12,7 @@ import {
   Eye,
   HardDriveDownload,
   Layers,
+  Printer,
   Radio,
   Settings,
   Sparkles,
@@ -42,6 +43,7 @@ import {
 } from '../utils/storage';
 import { AssignedClassesPanel } from './AssignedClassesPanel';
 import { MathText } from './MathText';
+import type { UnifiedTimetablePrintPayload } from './UnifiedTimetablePrintDocument';
 
 export type QuickWorkspaceTab =
   | 'today'
@@ -64,6 +66,7 @@ interface DashboardViewProps {
   onOpenTab: (tab: QuickWorkspaceTab) => void;
   onOpenBackupTab: () => void;
   onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
+  onPrintUnifiedTimetable?: (payload: UnifiedTimetablePrintPayload) => void;
   onToast?: (msg: string) => void;
 }
 
@@ -101,6 +104,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenTab,
   onOpenBackupTab,
   onApplyAssignedClasses,
+  onPrintUnifiedTimetable,
   onToast,
 }) => {
   const [timetableView, setTimetableView] = useState<'week_grid' | 'summary_table'>('week_grid');
@@ -438,29 +442,50 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="inline-flex bg-slate-200/70 p-0.5 rounded-lg text-xs">
-            <button
-              type="button"
-              onClick={() => setTimetableView('week_grid')}
-              className={`px-3 py-1 rounded-md transition-colors ${
-                timetableView === 'week_grid'
-                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              الشبكة الأسبوعية
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimetableView('summary_table')}
-              className={`px-3 py-1 rounded-md transition-colors ${
-                timetableView === 'summary_table'
-                  ? 'bg-white text-slate-900 font-semibold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              تفاصيل الأقسام ({classRows.length})
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onPrintUnifiedTimetable && (
+              <button
+                type="button"
+                disabled={classRows.length === 0}
+                onClick={() =>
+                  onPrintUnifiedTimetable({
+                    summary: homeSummary,
+                    langMode,
+                    generatedAt: isoDate(new Date()),
+                  })
+                }
+                title="تصدير وطباعة جدول الحصص الأسبوعي الموحد بصيغة إدارية رسمية (A4 أفقي)"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-900 text-white text-xs font-semibold hover:bg-teal-950 disabled:opacity-45 disabled:cursor-not-allowed shadow-xs transition-colors whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>طباعة الجدول الرسمي (PDF)</span>
+              </button>
+            )}
+
+            <div className="inline-flex bg-slate-200/70 p-0.5 rounded-lg text-xs">
+              <button
+                type="button"
+                onClick={() => setTimetableView('week_grid')}
+                className={`px-3 py-1 rounded-md transition-colors ${
+                  timetableView === 'week_grid'
+                    ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                الشبكة الأسبوعية
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimetableView('summary_table')}
+                className={`px-3 py-1 rounded-md transition-colors ${
+                  timetableView === 'summary_table'
+                    ? 'bg-white text-slate-900 font-semibold shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                تفاصيل الأقسام ({classRows.length})
+              </button>
+            </div>
           </div>
         </div>
 

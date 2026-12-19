@@ -51,6 +51,7 @@ import { PlanView } from './components/PlanView';
 import {
   DEFAULT_PRINT_OPTIONS,
   PrintDocument,
+  buildPrintTableCustomColorCss,
   getPrintRootClasses,
   resolveInstitutionLogo,
   type PrintOptions,
@@ -59,6 +60,10 @@ import {
 import { SetupView } from './components/SetupView';
 import { StudentsView } from './components/StudentsView';
 import { TodayView } from './components/TodayView';
+import {
+  UnifiedTimetablePrintDocument,
+  type UnifiedTimetablePrintPayload,
+} from './components/UnifiedTimetablePrintDocument';
 import {
   WeeklyReportPrintDocument,
   type WeeklyReportPrintPayload,
@@ -801,6 +806,8 @@ export default function App() {
     useState<PeriodicPlanPrintPayload | null>(null);
   const [dsScheduleToPrint, setDsScheduleToPrint] =
     useState<DsSchedulePrintPayload | null>(null);
+  const [unifiedTimetableToPrint, setUnifiedTimetableToPrint] =
+    useState<UnifiedTimetablePrintPayload | null>(null);
 
   const curriculum = useMemo(
     () => getBuiltCurriculum(levelKey, state.customChapters),
@@ -834,7 +841,13 @@ export default function App() {
   }, [toastMsg]);
 
   useEffect(() => {
-    if (!lessonSheetToPrint && !weeklyReportToPrint && !periodicPlanToPrint && !dsScheduleToPrint) {
+    if (
+      !lessonSheetToPrint &&
+      !weeklyReportToPrint &&
+      !periodicPlanToPrint &&
+      !dsScheduleToPrint &&
+      !unifiedTimetableToPrint
+    ) {
       return;
     }
     const handleAfterPrint = () => {
@@ -842,6 +855,7 @@ export default function App() {
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
       setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
     };
     window.addEventListener('afterprint', handleAfterPrint);
     const raf = requestAnimationFrame(() => {
@@ -853,7 +867,13 @@ export default function App() {
       cancelAnimationFrame(raf);
       window.removeEventListener('afterprint', handleAfterPrint);
     };
-  }, [lessonSheetToPrint, weeklyReportToPrint, periodicPlanToPrint, dsScheduleToPrint]);
+  }, [
+    lessonSheetToPrint,
+    weeklyReportToPrint,
+    periodicPlanToPrint,
+    dsScheduleToPrint,
+    unifiedTimetableToPrint,
+  ]);
 
   const handleUpdateState = useCallback(
     (updater: (prev: SemesterState) => SemesterState) => {
@@ -901,6 +921,7 @@ export default function App() {
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
       setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
       setMobileMenuOpen(false);
       showToast(`تم الانتقال إلى: ${CURRICULA[nextKey].name}`);
     },
@@ -933,6 +954,7 @@ export default function App() {
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
       setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
     },
     [levelKey, showToast]
   );
@@ -973,6 +995,7 @@ export default function App() {
         setWeeklyReportToPrint(null);
         setPeriodicPlanToPrint(null);
         setDsScheduleToPrint(null);
+        setUnifiedTimetableToPrint(null);
       }
 
       setSelectedAllLevelKeys((prev) => {
@@ -1018,6 +1041,7 @@ export default function App() {
       setWeeklyReportToPrint(null);
       setPeriodicPlanToPrint(null);
       setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
       showToast(
         `تم اعتماد ${res.recognizedKeys.length} مسالك رسمية و ${res.totalClasses} أقسام بنجاح`
       );
@@ -1031,6 +1055,7 @@ export default function App() {
     setWeeklyReportToPrint(null);
     setPeriodicPlanToPrint(null);
     setDsScheduleToPrint(null);
+    setUnifiedTimetableToPrint(null);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
@@ -1041,6 +1066,7 @@ export default function App() {
     setWeeklyReportToPrint(null);
     setPeriodicPlanToPrint(null);
     setDsScheduleToPrint(null);
+    setUnifiedTimetableToPrint(null);
     setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
@@ -1389,12 +1415,14 @@ export default function App() {
                     lessonSheetToPrint ||
                     weeklyReportToPrint ||
                     periodicPlanToPrint ||
-                    dsScheduleToPrint
+                    dsScheduleToPrint ||
+                    unifiedTimetableToPrint
                   ) {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
                     setPeriodicPlanToPrint(null);
                     setDsScheduleToPrint(null);
+                    setUnifiedTimetableToPrint(null);
                     requestAnimationFrame(() => window.print());
                   } else {
                     window.print();
@@ -1515,6 +1543,13 @@ export default function App() {
                   onOpenTab={(targetTab) => handleSelectTab(targetTab)}
                   onOpenBackupTab={() => handleSelectTab('data')}
                   onApplyAssignedClasses={handleApplyAssignedClasses}
+                  onPrintUnifiedTimetable={(payload) => {
+                    setLessonSheetToPrint(null);
+                    setWeeklyReportToPrint(null);
+                    setPeriodicPlanToPrint(null);
+                    setDsScheduleToPrint(null);
+                    setUnifiedTimetableToPrint(payload);
+                  }}
                   onToast={showToast}
                 />
               )}
@@ -1528,6 +1563,7 @@ export default function App() {
                     setLessonSheetToPrint(null);
                     setPeriodicPlanToPrint(null);
                     setDsScheduleToPrint(null);
+                    setUnifiedTimetableToPrint(null);
                     setWeeklyReportToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1560,6 +1596,7 @@ export default function App() {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
                     setPeriodicPlanToPrint(null);
+                    setUnifiedTimetableToPrint(null);
                     setDsScheduleToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1587,6 +1624,7 @@ export default function App() {
                     setLessonSheetToPrint(null);
                     setWeeklyReportToPrint(null);
                     setDsScheduleToPrint(null);
+                    setUnifiedTimetableToPrint(null);
                     setPeriodicPlanToPrint(payload);
                   }}
                 />
@@ -1608,6 +1646,7 @@ export default function App() {
                     setWeeklyReportToPrint(null);
                     setPeriodicPlanToPrint(null);
                     setDsScheduleToPrint(null);
+                    setUnifiedTimetableToPrint(null);
                     setLessonSheetToPrint(payload);
                   }}
                   onToast={showToast}
@@ -1744,6 +1783,9 @@ export default function App() {
         )}
       </div>
 
+      {/* Custom Table Color CSS Variables shared across all print documents & A4 previews */}
+      <style>{buildPrintTableCustomColorCss(printOptions)}</style>
+
       {/* Print-Only Official A4 Document (Full Cahier de Textes, Lesson Prep Sheet, Periodic Plan, or Weekly Report) */}
       {lessonSheetToPrint ? (
         <div
@@ -1798,6 +1840,22 @@ export default function App() {
       ) : dsScheduleToPrint ? (
         <div id="print-area" className={sharedPrintAreaClasses} dir="rtl">
           <DsSchedulePrintDocument payload={dsScheduleToPrint} state={state} />
+        </div>
+      ) : unifiedTimetableToPrint ? (
+        <div
+          id="print-area"
+          className={getPrintRootClasses({
+            ...printOptions,
+            orientation: 'landscape',
+            bindingMode: 'standard',
+          })}
+          dir="rtl"
+        >
+          <UnifiedTimetablePrintDocument
+            payload={unifiedTimetableToPrint}
+            state={state}
+            printOptions={printOptions}
+          />
         </div>
       ) : (
         <PrintDocument

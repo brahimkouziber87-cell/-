@@ -1491,6 +1491,308 @@
 }
 
 /* ==========================================================================
+   تخصيص ألوان جداول الطباعة وفق متطلبات المذكرة الرسمية 142-08 ومعايير الاستنساخ
+   (لون ترويسة الجدول، تظليل الصفوف المتناوبة، لون حدود الشبكة، وإبراز المجاميع)
+   ========================================================================== */
+
+/* 1) لون ترويسة الجداول (tableHeaderTone) */
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-memo-tinted
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900,
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-memo-tinted
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th {
+  background-color: var(--print-soft) !important;
+  color: var(--print-primary-dark) !important;
+  border-color: var(--print-primary) !important;
+  border-bottom: 2pt double var(--print-primary) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-memo-tinted
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th
+  :is(span, div, small) {
+  color: var(--print-primary-dark) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-th-memo-gray
+  table:not(.print-layout-frame)
+  thead
+  :is(tr.bg-teal-900, tr.bg-teal-50),
+:is(.a4-preview-sheet, #print-area).print-th-memo-gray
+  table:not(.print-layout-frame)
+  thead
+  :is(tr.bg-teal-900, tr.bg-teal-50)
+  th {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: #334155 !important;
+  border-bottom: 1.6pt solid #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-th-memo-gray
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th
+  :is(span, div, small) {
+  color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-th-memo-white
+  table:not(.print-layout-frame)
+  thead
+  :is(tr.bg-teal-900, tr.bg-teal-50, tr.bg-slate-100),
+:is(.a4-preview-sheet, #print-area).print-th-memo-white
+  table:not(.print-layout-frame)
+  thead
+  :is(tr.bg-teal-900, tr.bg-teal-50, tr.bg-slate-100)
+  th {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #0f172a !important;
+  border-bottom: 2.2pt double #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-th-memo-white
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th
+  :is(span, div, small) {
+  color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900,
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th {
+  background-color: var(--print-custom-th-bg, var(--print-primary)) !important;
+  color: var(--print-custom-th-text, #ffffff) !important;
+  border-inline-color: var(--print-custom-th-divider, rgba(255, 255, 255, 0.32)) !important;
+  border-top-color: var(--print-custom-th-bg, var(--print-primary)) !important;
+  border-bottom-color: var(--print-custom-th-bg, var(--print-primary-dark)) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-900
+  th
+  :is(span, div, small) {
+  color: var(--print-custom-th-text, #ffffff) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-50,
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom
+  table:not(.print-layout-frame)
+  thead
+  tr.bg-teal-50
+  th {
+  background-color: var(--print-custom-th-soft, var(--print-soft)) !important;
+  color: #0f172a !important;
+}
+
+/* 2) تظليل الصفوف المتناوبة في الجداول (tableZebraTone) */
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-zebra-palette-tint
+  table:not(.print-layout-frame, .print-toc, .print-cover-info, .print-sig-table)
+  tbody
+  tr:nth-child(even):not([class*="bg-"]) {
+  background-color: var(--print-soft-alt) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-custom.print-zebra-palette-tint
+  table:not(.print-layout-frame, .print-toc, .print-cover-info, .print-sig-table)
+  tbody
+  tr:nth-child(even):not([class*="bg-"]) {
+  background-color: var(--print-custom-th-soft-alt, var(--print-soft-alt)) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-zebra-warm-ivory
+  table:not(.print-layout-frame, .print-toc, .print-cover-info, .print-sig-table)
+  tbody
+  tr:nth-child(even):not([class*="bg-"]) {
+  background-color: #faf8f3 !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-zebra-none
+  table:not(.print-layout-frame, .print-toc, .print-cover-info, .print-sig-table)
+  tbody
+  tr:nth-child(even):not([class*="bg-"]) {
+  background-color: #ffffff !important;
+}
+
+/* 3) لون حدود وشبكة الجداول (tableBorderTone) */
+:is(.a4-preview-sheet, #print-area).print-tborder-memo-black
+  table:not(.print-layout-frame, .print-toc, .print-cover-info) {
+  border-color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-tborder-memo-black
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  :is(th, td) {
+  border-color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-palette-solid.print-tborder-memo-black
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  thead
+  tr.bg-teal-900
+  th {
+  border-inline-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-palette-matched
+  table:not(.print-layout-frame, .print-toc, .print-cover-info) {
+  border-color: var(--print-primary) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-palette-matched
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  :is(th, td) {
+  border-color: var(--print-border-soft) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-palette-matched
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  thead
+  th {
+  border-bottom-color: var(--print-primary) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-th-palette-solid.print-tborder-palette-matched
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  thead
+  tr.bg-teal-900
+  th {
+  border-inline-color: rgba(255, 255, 255, 0.32) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-tborder-soft-gray
+  table:not(.print-layout-frame, .print-toc, .print-cover-info) {
+  border-color: #64748b !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-tborder-soft-gray
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  :is(th, td) {
+  border-color: #cbd5e1 !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-tborder-soft-gray
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  thead
+  th {
+  border-bottom-color: #64748b !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-custom
+  table:not(.print-layout-frame, .print-toc, .print-cover-info) {
+  border-color: var(--print-custom-border, #0f172a) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-custom
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  :is(th, td) {
+  border-color: var(--print-custom-border-soft, #334155) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-tborder-custom
+  table:not(.print-layout-frame, .print-toc, .print-cover-info)
+  thead
+  th {
+  border-bottom-color: var(--print-custom-border, #0f172a) !important;
+}
+
+/* الحفاظ على غياب الحدود العمودية في قالب Booktabs عند تغيير لون الحدود */
+:is(.a4-preview-sheet, #print-area).print-table-booktabs
+  table:not(.print-layout-frame, .print-toc, .print-cover-info, .print-sig-table, .print-grid-table)
+  :is(th, td) {
+  border-left-style: none !important;
+  border-right-style: none !important;
+}
+
+/* 4) نمط تلوين المجاميع والمحاور الفرعية داخل الجداول (tableAccentStyle) */
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-taccent-memo-high-contrast
+  table:not(.print-layout-frame)
+  tr.print-total-row
+  :is(td, th) {
+  background-color: var(--print-soft) !important;
+  border-top: 1.6pt solid var(--print-primary) !important;
+  border-bottom: 1.6pt solid var(--print-primary) !important;
+  color: var(--print-primary-dark) !important;
+  font-weight: 800 !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-taccent-memo-high-contrast
+  table:not(.print-layout-frame)
+  tbody
+  :is(tr.bg-teal-50, tr.bg-teal-50\/80, tr.bg-teal-50\/70)
+  :is(td, th) {
+  border-top: 1.1pt solid var(--print-primary) !important;
+  border-bottom: 1.1pt solid var(--print-primary) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-official.print-taccent-memo-high-contrast
+  td.print-merged-date {
+  background-color: var(--print-soft) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-taccent-monochrome-clean
+  table:not(.print-layout-frame)
+  tbody
+  :is(
+    tr.bg-teal-50,
+    tr.bg-teal-50\/80,
+    tr.bg-teal-50\/70,
+    tr.bg-teal-50\/50,
+    tr.bg-teal-50\/40,
+    tr.bg-teal-50\/30,
+    tr.bg-teal-50\/25,
+    tr.bg-sky-50\/60,
+    tr.bg-sky-50\/40,
+    tr.bg-amber-50\/40,
+    tr.bg-amber-50\/35,
+    td.bg-teal-50,
+    td.bg-teal-50\/80,
+    td.bg-teal-50\/70,
+    td.bg-teal-50\/50,
+    td.bg-sky-50\/60,
+    td.bg-amber-50\/40,
+    td.bg-amber-50\/35
+  ) {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-taccent-monochrome-clean
+  table:not(.print-layout-frame)
+  tr.print-total-row
+  :is(td, th) {
+  background-color: #f1f5f9 !important;
+  border-top: 1.5pt solid #0f172a !important;
+  border-bottom: 1.2pt solid #0f172a !important;
+  color: #0f172a !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-taccent-monochrome-clean td.print-merged-date {
+  background-color: #f8fafc !important;
+}
+
+/* ==========================================================================
    Official A4 Book Print Layout (Moroccan MEN Standards + 22mm Binding Gutter)
    Top & bottom @page margins are set to 0mm + margin boxes cleared so browsers
    NEVER print page URLs (https://...), dates, or titles at the bottom/top.

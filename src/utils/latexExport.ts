@@ -109,6 +109,18 @@ export interface TexExportLayoutOptions {
   pageFrame?: TexPageFrame;
   /** نمط الجداول: booktabs تحريري أنيق (متوافق 100%)، أو tabularray الحديث، أو الشبكة الكلاسيكية */
   tableStyle?: TexTableStyle;
+  /** لون ترويسة الجداول المطبوعة (مواءمة المذكرة الرسمية 142-08) */
+  tableHeaderTone?: 'palette_solid' | 'memo_tinted' | 'memo_gray' | 'memo_white' | 'custom';
+  /** لون مخصص لترويسة الجداول (Hex مثل #006233) */
+  tableHeaderCustomColor?: string;
+  /** تظليل الصفوف المتناوبة في الجداول */
+  tableZebraTone?: 'soft_slate' | 'palette_tint' | 'warm_ivory' | 'none';
+  /** لون حدود وشبكة الجداول */
+  tableBorderTone?: 'slate_standard' | 'memo_black' | 'palette_matched' | 'soft_gray' | 'custom';
+  /** لون مخصص لحدود الجداول (Hex مثل #0f172a) */
+  tableBorderCustomColor?: string;
+  /** نمط تلوين صفوف المجاميع والمحاور الفرعية */
+  tableAccentStyle?: 'subtle' | 'memo_high_contrast' | 'monochrome_clean';
   /** حزمة التنسيق العربية المتقدمة (ArabXeTeX/ArabTeX أو Polyglossia+Bidi أو Babel RTL) */
   arabicEngine?: TexArabicEngine;
   /** نظام الأرقام العربية: مغربي (0-9) معتمد رسمياً أو مشرقي (٠-٩) */
@@ -486,6 +498,12 @@ function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
   const isDuplex = bindingMode === 'rtl_duplex';
   const pageFrame: TexPageFrame = layoutOptions.pageFrame ?? 'double';
   const tableStyle: TexTableStyle = layoutOptions.tableStyle ?? 'editorial_booktabs';
+  const tableHeaderTone = layoutOptions.tableHeaderTone ?? 'palette_solid';
+  const tableHeaderCustomColor = layoutOptions.tableHeaderCustomColor ?? '#006233';
+  const tableZebraTone = layoutOptions.tableZebraTone ?? 'soft_slate';
+  const tableBorderTone = layoutOptions.tableBorderTone ?? 'slate_standard';
+  const tableBorderCustomColor = layoutOptions.tableBorderCustomColor ?? '#0f172a';
+  const tableAccentStyle = layoutOptions.tableAccentStyle ?? 'subtle';
   const arabicEngine: TexArabicEngine = layoutOptions.arabicEngine ?? 'arabxetex_polyglossia';
   const arabicNumerals: TexArabicNumerals = layoutOptions.arabicNumerals ?? 'maghrib';
   const enableArabicHarfBuzz = layoutOptions.enableArabicHarfBuzz ?? true;
@@ -524,6 +542,12 @@ function resolveNormalizedLayout(layoutOptions: TexExportLayoutOptions = {}) {
     isDuplex,
     pageFrame,
     tableStyle,
+    tableHeaderTone,
+    tableHeaderCustomColor,
+    tableZebraTone,
+    tableBorderTone,
+    tableBorderCustomColor,
+    tableAccentStyle,
     arabicEngine,
     arabicNumerals,
     enableArabicHarfBuzz,
@@ -1028,6 +1052,61 @@ ${texFontsBlock}`;
 \\definecolor{dsbg}{RGB}{254, 243, 226}`;
   })();
 
+  const parseHexRgbTex = (hex: string | undefined, fallback: [number, number, number]): [number, number, number] => {
+    if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex.trim())) return fallback;
+    const c = hex.trim().slice(1);
+    return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+  };
+
+  const tableColorOverrideTex = (() => {
+    const extra: string[] = [];
+    if (cfg.tableHeaderTone === 'memo_tinted' && !cfg.isInkSaver) {
+      extra.push('\\colorlet{tblheadbg}{softbg}');
+      extra.push('\\colorlet{tblheadfg}{navy}');
+    } else if (cfg.tableHeaderTone === 'memo_gray') {
+      extra.push('\\definecolor{tblheadbg}{RGB}{226, 232, 240}');
+      extra.push('\\definecolor{tblheadfg}{RGB}{15, 23, 42}');
+    } else if (cfg.tableHeaderTone === 'memo_white') {
+      extra.push('\\definecolor{tblheadbg}{RGB}{255, 255, 255}');
+      extra.push('\\definecolor{tblheadfg}{RGB}{15, 23, 42}');
+    } else if (cfg.tableHeaderTone === 'custom' && !cfg.isInkSaver) {
+      const [r, g, b] = parseHexRgbTex(cfg.tableHeaderCustomColor, [0, 98, 51]);
+      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      extra.push(`\\definecolor{tblheadbg}{RGB}{${r}, ${g}, ${b}}`);
+      extra.push(
+        lum > 0.56
+          ? '\\definecolor{tblheadfg}{RGB}{15, 23, 42}'
+          : '\\definecolor{tblheadfg}{RGB}{255, 255, 255}'
+      );
+    } else {
+      extra.push('\\colorlet{tblheadbg}{navy}');
+      extra.push('\\definecolor{tblheadfg}{RGB}{255, 255, 255}');
+    }
+
+    if (cfg.tableZebraTone === 'none') {
+      extra.push('\\definecolor{rowalt}{RGB}{255, 255, 255}');
+    } else if (cfg.tableZebraTone === 'warm_ivory' && !cfg.isInkSaver) {
+      extra.push('\\definecolor{rowalt}{RGB}{250, 248, 243}');
+    }
+
+    if (cfg.tableBorderTone === 'memo_black') {
+      extra.push('\\definecolor{linegray}{RGB}{15, 23, 42}');
+    } else if (cfg.tableBorderTone === 'soft_gray') {
+      extra.push('\\definecolor{linegray}{RGB}{195, 205, 216}');
+    } else if (cfg.tableBorderTone === 'palette_matched' && !cfg.isInkSaver) {
+      extra.push('\\colorlet{linegray}{navy!55}');
+    } else if (cfg.tableBorderTone === 'custom' && !cfg.isInkSaver) {
+      const [r, g, b] = parseHexRgbTex(cfg.tableBorderCustomColor, [15, 23, 42]);
+      extra.push(`\\definecolor{linegray}{RGB}{${r}, ${g}, ${b}}`);
+    }
+
+    if (cfg.tableAccentStyle === 'monochrome_clean') {
+      extra.push('\\definecolor{softbg}{RGB}{241, 245, 249}');
+    }
+
+    return `% تخصيص ألوان جداول الطباعة (المذكرة الرسمية: ${cfg.tableHeaderTone} / ${cfg.tableZebraTone} / ${cfg.tableBorderTone})\n${extra.join('\n')}`;
+  })();
+
   const runningHeaderTex = cfg.showInstitutionHeader
     ? `\\renewcommand{\\headrulewidth}{0.75pt}
 \\renewcommand{\\headrule}{\\hbox to\\headwidth{\\color{navy}\\leaders\\hrule height \\headrulewidth\\hfill}${
@@ -1123,6 +1202,7 @@ ${
     : ''
 }
 ${texPaletteColors}
+${tableColorOverrideTex}
 
 \\newcommand{\\AnneeScolaire}{${tx(primaryState.config.annee)}}
 \\newcommand{\\AcademieAR}{${tx(primaryState.config.academie)}}
@@ -1268,8 +1348,8 @@ ${
 \\newcommand{\\LigneTotalLecon}[1]{\\rowcolor{softbg}\\textbf{\\footnotesize\\textcolor{navy}{المجموع المنجز بالدرس}} & {\\centering\\arraybackslash\\scriptsize —} & {\\scriptsize\\textbf{\\textcolor{navy}{\\CCor{CH:#1:A:sum}{—}}}} & {\\scriptsize\\textbf{\\textcolor{navy}{\\CCor{CH:#1:B:sum}{—}}}} \\\\ ${rowSep}}
 \\newcommand{\\LigneTotalLeconUn}[1]{\\rowcolor{softbg}\\textbf{\\footnotesize\\textcolor{navy}{المجموع المنجز بالدرس}} & {\\centering\\arraybackslash\\scriptsize —} & {\\scriptsize\\textbf{\\textcolor{navy}{\\CCor{CH:#1:A:sum}{—}}}} \\\\ ${rowSep}}
 \\newcommand{\\BlocSignatures}{\\Needspace{3.4cm}\\vspace{2mm}\\renewcommand{\\arraystretch}{1.35}\\begin{longtable}{${vSep}>{\\centering\\arraybackslash}p{\\sigcolw}${vSep}>{\\centering\\arraybackslash}p{\\sigcolw}${vSep}>{\\centering\\arraybackslash}p{\\sigcolw}${vSep}}${topRule}\\rowcolor{softbg}\\textbf{\\footnotesize\\color{navy} ملاحظات وتوقيع الأستاذ} & \\textbf{\\footnotesize\\color{navy} ملاحظات السيد المدير / الناظر} & \\textbf{\\footnotesize\\color{navy} ملاحظات السيد المفتش التربوي} \\\\* ${midRule}\\rowcolor{white}\\rule{0pt}{1.1cm} & & \\\\ ${botRule}\\end{longtable}}
-\\newcommand{\\DebutTableauLecon}[1]{\\setcounter{itemno}{0}\\gdef\\curlesson{L#1}\\renewcommand{\\arraystretch}{1.12}\\begin{longtable}{${vSep}p{\\lessonmainw}${vSep}p{3.4cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}}${topRule}\\rowcolor{navy}\\textcolor{white}{\\textbf{\\footnotesize فقرات وعناصر الدرس المنجزة}} & \\textcolor{white}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseB}}} \\\\ ${midRule}\\endfirsthead${topRule}\\rowcolor{navy}\\textcolor{white}{\\textbf{\\footnotesize تابع الدرس #1}} & \\textcolor{white}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseB}}} \\\\ ${midRule}\\endhead\\multicolumn{4}{l}{\\footnotesize\\itshape\\textcolor{navy!75}{تابع الدرس #1 في الصفحة الموالية $\\leftarrow$}} \\\\ \\endfoot\\endlastfoot}
-\\newcommand{\\DebutTableauLeconUn}[1]{\\setcounter{itemno}{0}\\gdef\\curlesson{L#1}\\renewcommand{\\arraystretch}{1.12}\\begin{longtable}{${vSep}p{\\lessonmainonew}${vSep}p{3.4cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}}${topRule}\\rowcolor{navy}\\textcolor{white}{\\textbf{\\footnotesize فقرات وعناصر الدرس المنجزة}} & \\textcolor{white}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} \\\\ ${midRule}\\endfirsthead${topRule}\\rowcolor{navy}\\textcolor{white}{\\textbf{\\footnotesize تابع الدرس #1}} & \\textcolor{white}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{white}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} \\\\ ${midRule}\\endhead\\multicolumn{3}{l}{\\footnotesize\\itshape\\textcolor{navy!75}{تابع الدرس #1 في الصفحة الموالية $\\leftarrow$}} \\\\ \\endfoot\\endlastfoot}
+\\newcommand{\\DebutTableauLecon}[1]{\\setcounter{itemno}{0}\\gdef\\curlesson{L#1}\\renewcommand{\\arraystretch}{1.12}\\begin{longtable}{${vSep}p{\\lessonmainw}${vSep}p{3.4cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}}${topRule}\\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\footnotesize فقرات وعناصر الدرس المنجزة}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseB}}} \\\\ ${midRule}\\endfirsthead${topRule}\\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\footnotesize تابع الدرس #1}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseB}}} \\\\ ${midRule}\\endhead\\multicolumn{4}{l}{\\footnotesize\\itshape\\textcolor{navy!75}{تابع الدرس #1 في الصفحة الموالية $\\leftarrow$}} \\\\ \\endfoot\\endlastfoot}
+\\newcommand{\\DebutTableauLeconUn}[1]{\\setcounter{itemno}{0}\\gdef\\curlesson{L#1}\\renewcommand{\\arraystretch}{1.12}\\begin{longtable}{${vSep}p{\\lessonmainonew}${vSep}p{3.4cm}${vSep}>{\\centering\\arraybackslash}p{1.95cm}${vSep}}${topRule}\\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\footnotesize فقرات وعناصر الدرس المنجزة}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} \\\\ ${midRule}\\endfirsthead${topRule}\\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\footnotesize تابع الدرس #1}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize التمارين والواجبات}} & \\textcolor{tblheadfg}{\\LR{\\scriptsize\\textbf{\\ClasseA}}} \\\\ ${midRule}\\endhead\\multicolumn{3}{l}{\\footnotesize\\itshape\\textcolor{navy!75}{تابع الدرس #1 في الصفحة الموالية $\\leftarrow$}} \\\\ \\endfoot\\endlastfoot}
 \\newcommand{\\FinTableauLecon}{\\LigneLibre{دعم / تصحيح سلسلة تمارين}\\end{longtable}\\vfill\\BlocSignatures\\newpage}
 \\newcommand{\\FinTableauLeconUn}{\\LigneLibreUn{دعم / تصحيح سلسلة تمارين}\\end{longtable}\\vfill\\BlocSignatures\\newpage}
 
@@ -1286,11 +1366,11 @@ ${
   \\end{longtable}\\vspace{1.8mm}
   \\noindent\\textbf{\\scriptsize\\textcolor{navy}{أولاً : جدول المواصفات المرجعي للفرض (المذكرة 142-08) :}}\\\\[0.8mm]
   \\begin{longtable}{${vSep}>{\\raggedleft\\arraybackslash}p{\\dimexpr\\textwidth-9cm-8\\tabcolsep-2.5pt\\relax}${vSep}>{\\centering\\arraybackslash}p{3cm}${vSep}>{\\centering\\arraybackslash}p{3cm}${vSep}>{\\centering\\arraybackslash}p{3cm}${vSep}}${topRule}
-  \\rowcolor{navy}\\textcolor{white}{\\textbf{\\scriptsize المكون / المحور}} & \\textcolor{white}{\\textbf{\\scriptsize نسبة الأهمية}} & \\textcolor{white}{\\textbf{\\scriptsize سلم التنقيط (/20)}} & \\textcolor{white}{\\textbf{\\scriptsize التمارين الموافقة}} \\\\* ${midRule} #5 ${botRule}\\end{longtable}\\vspace{1.6mm}
+  \\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\scriptsize المكون / المحور}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize نسبة الأهمية}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize سلم التنقيط (/20)}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize التمارين الموافقة}} \\\\* ${midRule} #5 ${botRule}\\end{longtable}\\vspace{1.6mm}
   ${dsTaxonomyStrip}
   \\noindent\\textbf{\\scriptsize\\textcolor{navy}{ثانياً : التحليل الإحصائي وتوزيع فئات النقط :}}\\\\[0.8mm]
   \\begin{longtable}{${vSep}*{6}{>{\\centering\\arraybackslash}p{\\statcolw}${vSep}}}${topRule}
-  \\rowcolor{navy}\\textcolor{white}{\\textbf{\\scriptsize القسم}} & \\textcolor{white}{\\textbf{\\scriptsize الحاضرون}} & \\textcolor{white}{\\textbf{\\scriptsize أعلى نقطة}} & \\textcolor{white}{\\textbf{\\scriptsize أدنى نقطة}} & \\textcolor{white}{\\textbf{\\scriptsize معدل القسم}} & \\textcolor{white}{\\textbf{\\scriptsize نسبة النجاح}} \\\\* ${midRule}
+  \\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\scriptsize القسم}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize الحاضرون}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize أعلى نقطة}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize أدنى نقطة}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize معدل القسم}} & \\textcolor{tblheadfg}{\\textbf{\\scriptsize نسبة النجاح}} \\\\* ${midRule}
   \\rowcolor{white}\\LR{\\textbf{\\scriptsize\\ClasseA}} & \\CC{DS#1:A:n} & \\CC{DS#1:A:max} & \\CC{DS#1:A:min} & \\textbf{\\CC{DS#1:A:moy}} & \\ifcsname cc@\\CCPrefix DS#1:A:succn\\endcsname\\BarreProgres{\\CCnum{DS#1:A:succn}}\\else\\CC{DS#1:A:succ}\\fi \\\\* ${rowSep}
   \\rowcolor{rowalt}\\LR{\\textbf{\\scriptsize\\ClasseB}} & \\CC{DS#1:B:n} & \\CC{DS#1:B:max} & \\CC{DS#1:B:min} & \\textbf{\\CC{DS#1:B:moy}} & \\ifcsname cc@\\CCPrefix DS#1:B:succn\\endcsname\\BarreProgres{\\CCnum{DS#1:B:succn}}\\else\\CC{DS#1:B:succ}\\fi \\\\ ${botRule}\\end{longtable}\\vspace{1.2mm}
   \\begin{longtable}{${vSep}>{\\centering\\arraybackslash}p{3cm}${vSep}*{7}{>{\\centering\\arraybackslash}p{\\brackw}${vSep}}>{\\centering\\arraybackslash}p{2.2cm}${vSep}}${topRule}
@@ -1300,7 +1380,7 @@ ${
   ${dsChartSnippet}
   \\Needspace{5\\baselineskip}\\noindent\\textbf{\\scriptsize\\textcolor{navy}{ثالثاً : تشخيص الأخطاء الشائعة وخطة الدعم والمعالجة (حسب التمارين) :}}\\\\[0.8mm]
   \\begin{longtable}{${vSep}>{\\centering\\arraybackslash}p{2.2cm}${vSep}>{\\raggedleft\\arraybackslash}p{\\diagcolw}${vSep}>{\\raggedleft\\arraybackslash}p{\\diagcolw}${vSep}}${topRule}
-  \\rowcolor{navy}\\textcolor{white}{\\textbf{\\footnotesize التمرين}} & \\textcolor{white}{\\textbf{\\footnotesize الصعوبات والأخطاء المرصودة}} & \\textcolor{white}{\\textbf{\\footnotesize أنشطة الدعم والمعالجة المبرمجة}} \\\\* ${midRule}
+  \\rowcolor{tblheadbg}\\textcolor{tblheadfg}{\\textbf{\\footnotesize التمرين}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize الصعوبات والأخطاء المرصودة}} & \\textcolor{tblheadfg}{\\textbf{\\footnotesize أنشطة الدعم والمعالجة المبرمجة}} \\\\* ${midRule}
   \\rowcolor{white}\\textbf{\\footnotesize التمرين 1} & \\CC{DS#1:ex1:d} & \\CC{DS#1:ex1:r} \\\\* ${rowSep}
   \\rowcolor{rowalt}\\textbf{\\footnotesize التمرين 2} & \\CC{DS#1:ex2:d} & \\CC{DS#1:ex2:r} \\\\* ${rowSep}
   \\rowcolor{white}\\textbf{\\footnotesize التمرين 3} & \\CC{DS#1:ex3:d} & \\CC{DS#1:ex3:r} \\\\* ${rowSep}

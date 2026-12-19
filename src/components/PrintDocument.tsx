@@ -165,6 +165,150 @@ export type PrintFontScale = 'sm' | 'md' | 'lg' | 'xl';
 /** قالب تنسيق الجداول المطبوعة A4 */
 export type PrintTableStyle = 'editorial' | 'booktabs' | 'classic_grid';
 
+/** لون ترويسة الجداول المطبوعة (مواءمة المذكرة الرسمية 142-08 ومعايير الاستنساخ) */
+export type PrintTableHeaderTone =
+  | 'palette_solid'
+  | 'memo_tinted'
+  | 'memo_gray'
+  | 'memo_white'
+  | 'custom';
+
+/** تظليل الصفوف المتناوبة في جداول الطباعة */
+export type PrintTableZebraTone =
+  | 'soft_slate'
+  | 'palette_tint'
+  | 'warm_ivory'
+  | 'none';
+
+/** لون حدود وشبكة الجداول المطبوعة */
+export type PrintTableBorderTone =
+  | 'slate_standard'
+  | 'memo_black'
+  | 'palette_matched'
+  | 'soft_gray'
+  | 'custom';
+
+/** نمط تلوين صفوف المجاميع والمحاور الفرعية داخل الجداول */
+export type PrintTableAccentStyle =
+  | 'subtle'
+  | 'memo_high_contrast'
+  | 'monochrome_clean';
+
+export interface PrintTableMemoPreset {
+  id: string;
+  label: string;
+  description: string;
+  tableHeaderTone: PrintTableHeaderTone;
+  tableZebraTone: PrintTableZebraTone;
+  tableBorderTone: PrintTableBorderTone;
+  tableAccentStyle: PrintTableAccentStyle;
+  tableStyle?: PrintTableStyle;
+}
+
+export const PRINT_TABLE_MEMO_PRESETS: PrintTableMemoPreset[] = [
+  {
+    id: 'memo_142_official',
+    label: 'معيار المذكرة 142-08 (تظليل رسمي + حدود سوداء)',
+    description: 'ترويسة مظللة هادئة بلون الهوية مع حدود سوداء واضحة وتمييز بارز لصفوف المجاميع',
+    tableHeaderTone: 'memo_tinted',
+    tableZebraTone: 'palette_tint',
+    tableBorderTone: 'memo_black',
+    tableAccentStyle: 'memo_high_contrast',
+  },
+  {
+    id: 'ministry_full_color',
+    label: 'الهوية الوزارية الكاملة (ملوّن متكامل)',
+    description: 'ترويسة داكنة بلون الهوية الرسمي وتناوب ناعم وحدود متناسقة مع ألوان الوزارة',
+    tableHeaderTone: 'palette_solid',
+    tableZebraTone: 'palette_tint',
+    tableBorderTone: 'palette_matched',
+    tableAccentStyle: 'subtle',
+  },
+  {
+    id: 'admin_photocopy',
+    label: 'محضر إداري للاستنساخ (رمادي/أسود)',
+    description: 'ترويسة رمادية إدارية بلا تظليل صفوف مع حدود سوداء حادة للاستنساخ والتصوير',
+    tableHeaderTone: 'memo_gray',
+    tableZebraTone: 'none',
+    tableBorderTone: 'memo_black',
+    tableAccentStyle: 'monochrome_clean',
+    tableStyle: 'classic_grid',
+  },
+  {
+    id: 'memo_minimal_white',
+    label: 'نموذج أبيض صريح بحد مزدوج',
+    description: 'ترويسة بيضاء صافية بحد سفلي مزدوج دون استهلاك حبر الخلفيات (وضوح استنساخ فائق)',
+    tableHeaderTone: 'memo_white',
+    tableZebraTone: 'none',
+    tableBorderTone: 'memo_black',
+    tableAccentStyle: 'monochrome_clean',
+  },
+];
+
+export const PRINT_OFFICIAL_TABLE_SWATCHES: Array<{ hex: string; label: string }> = [
+  { hex: '#006233', label: 'أخضر ملكي (الوزارة)' },
+  { hex: '#134e4a', label: 'أخضر زمردي' },
+  { hex: '#0f3d5e', label: 'أزرق الأكاديميات AREF' },
+  { hex: '#7f1d1d', label: 'عنابي المذكرات الرسمية' },
+  { hex: '#1e293b', label: 'أردوازي دبلوماسي' },
+  { hex: '#374151', label: 'رمادي إداري داكن' },
+  { hex: '#dbeafe', label: 'أزرق فاتح للاستنساخ' },
+  { hex: '#e2e8f0', label: 'رمادي محضر رسمي' },
+];
+
+export function sanitizePrintHexColor(hex: string | undefined, fallback: string): string {
+  if (!hex || typeof hex !== 'string') return fallback;
+  const trimmed = hex.trim();
+  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toLowerCase() : fallback;
+}
+
+export function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = sanitizePrintHexColor(hex, '#006233').slice(1);
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+export function getContrastingTextColor(hex: string): '#ffffff' | '#0f172a' {
+  const [r, g, b] = hexToRgbTuple(hex);
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.36 ? '#0f172a' : '#ffffff';
+}
+
+export function mixHexWithWhite(hex: string, whiteRatio: number): string {
+  const [r, g, b] = hexToRgbTuple(hex);
+  const mix = (c: number) => Math.round(c * (1 - whiteRatio) + 255 * whiteRatio);
+  return `#${[mix(r), mix(g), mix(b)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function buildPrintTableCustomColorCss(options: PrintOptions): string {
+  const headHex = sanitizePrintHexColor(options.tableHeaderCustomColor, '#006233');
+  const headText = getContrastingTextColor(headHex);
+  const headSoft = mixHexWithWhite(headHex, 0.88);
+  const headSoftAlt = mixHexWithWhite(headHex, 0.94);
+  const headDivider =
+    headText === '#ffffff' ? 'rgba(255, 255, 255, 0.34)' : 'rgba(15, 23, 42, 0.28)';
+  const borderHex = sanitizePrintHexColor(options.tableBorderCustomColor, '#0f172a');
+  const borderSoft = mixHexWithWhite(borderHex, 0.42);
+  return `
+:is(.a4-preview-sheet, #print-area) {
+  --print-custom-th-bg: ${headHex};
+  --print-custom-th-text: ${headText};
+  --print-custom-th-divider: ${headDivider};
+  --print-custom-th-soft: ${headSoft};
+  --print-custom-th-soft-alt: ${headSoftAlt};
+  --print-custom-border: ${borderHex};
+  --print-custom-border-soft: ${borderSoft};
+}
+`;
+}
+
 /** نمط هوامش الصفحة (رسمي / ضيق / واسع / مخصص بالمليمتر) */
 export type PrintMarginPreset = 'official' | 'narrow' | 'wide' | 'custom';
 
@@ -233,6 +377,18 @@ export interface PrintOptions {
   fontScale?: PrintFontScale;
   /** قالب تنسيق الجداول في المطبوع A4 */
   tableStyle?: PrintTableStyle;
+  /** لون ترويسة الجداول المطبوعة */
+  tableHeaderTone?: PrintTableHeaderTone;
+  /** لون مخصص لترويسة الجداول (Hex مثل #006233 عند اختيار custom) */
+  tableHeaderCustomColor?: string;
+  /** تظليل الصفوف المتناوبة في الجداول */
+  tableZebraTone?: PrintTableZebraTone;
+  /** لون حدود وشبكة الجداول */
+  tableBorderTone?: PrintTableBorderTone;
+  /** لون مخصص لحدود الجداول (Hex مثل #0f172a عند اختيار custom) */
+  tableBorderCustomColor?: string;
+  /** نمط إبراز صفوف المجاميع والمحاور الفرعية */
+  tableAccentStyle?: PrintTableAccentStyle;
 }
 
 export const DEFAULT_PRINT_SECTIONS: PrintSectionsConfig = {
@@ -271,6 +427,12 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   fontFamily: 'amiri',
   fontScale: 'md',
   tableStyle: 'editorial',
+  tableHeaderTone: 'palette_solid',
+  tableHeaderCustomColor: '#006233',
+  tableZebraTone: 'soft_slate',
+  tableBorderTone: 'slate_standard',
+  tableBorderCustomColor: '#0f172a',
+  tableAccentStyle: 'subtle',
 };
 
 function clampMm(value: number | undefined, min: number, max: number, fallback: number): number {
@@ -366,9 +528,38 @@ export function getPrintRootClasses(options: PrintOptions): string {
       : options.tableStyle === 'classic_grid'
         ? 'print-table-classic'
         : 'print-table-editorial';
+  const tableHeaderTone: PrintTableHeaderTone =
+    options.tableHeaderTone === 'memo_tinted' ||
+    options.tableHeaderTone === 'memo_gray' ||
+    options.tableHeaderTone === 'memo_white' ||
+    options.tableHeaderTone === 'custom'
+      ? options.tableHeaderTone
+      : 'palette_solid';
+  const tableHeaderClass = `print-th-${tableHeaderTone.replace(/_/g, '-')}`;
+  const tableZebraTone: PrintTableZebraTone =
+    options.tableZebraTone === 'palette_tint' ||
+    options.tableZebraTone === 'warm_ivory' ||
+    options.tableZebraTone === 'none'
+      ? options.tableZebraTone
+      : 'soft_slate';
+  const tableZebraClass = `print-zebra-${tableZebraTone.replace(/_/g, '-')}`;
+  const tableBorderTone: PrintTableBorderTone =
+    options.tableBorderTone === 'memo_black' ||
+    options.tableBorderTone === 'palette_matched' ||
+    options.tableBorderTone === 'soft_gray' ||
+    options.tableBorderTone === 'custom'
+      ? options.tableBorderTone
+      : 'slate_standard';
+  const tableBorderClass = `print-tborder-${tableBorderTone.replace(/_/g, '-')}`;
+  const tableAccentStyle: PrintTableAccentStyle =
+    options.tableAccentStyle === 'memo_high_contrast' ||
+    options.tableAccentStyle === 'monochrome_clean'
+      ? options.tableAccentStyle
+      : 'subtle';
+  const tableAccentClass = `print-taccent-${tableAccentStyle.replace(/_/g, '-')}`;
   // هوامش أعلى من الرسمية (9 مم): الأوراق الكثيفة تضيق أسطرها قليلا (انظر index.css)
   const marginsClass = resolvePrintMargins(options).marginY > 9 ? ' print-margins-tall' : '';
-  return `${bindingClass} ${orientClass} ${themeClass} ${paletteClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass}${marginsClass}`;
+  return `${bindingClass} ${orientClass} ${themeClass} ${paletteClass} ${densityClass} ${frameClass} ${fontClass} ${sizeClass} ${tableStyleClass} ${tableHeaderClass} ${tableZebraClass} ${tableBorderClass} ${tableAccentClass}${marginsClass}`;
 }
 
 export interface SemesterBundle {
@@ -1426,7 +1617,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
       }
       dir={isBiof ? 'ltr' : 'rtl'}
     >
-      <style media={isPreview ? undefined : 'print'}>{dynamicMarginCss}</style>
+      <style media={isPreview ? undefined : 'print'}>{`${dynamicMarginCss}\n${buildPrintTableCustomColorCss(options)}`}</style>
       {isPreview && overflowSheets.length > 0 && (
         <div
           role="status"
