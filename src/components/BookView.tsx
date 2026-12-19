@@ -29,6 +29,7 @@ import {
   findMismatchedSessionHourKeys,
   formatDateFR,
   formatHoursLabel,
+  freeSessionDetail,
   formatSessionDurationAR,
   getChapterFreeSessions,
   getLogEntry,
@@ -1899,6 +1900,14 @@ export const BookView: React.FC<BookViewProps> = ({
                                 </span>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-slate-900">{fs.title}</span>
+                                {freeSessionDetail(fs, state.freeSessions) && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="text-slate-600">
+                                      {freeSessionDetail(fs, state.freeSessions)}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                               <button
                                 type="button"

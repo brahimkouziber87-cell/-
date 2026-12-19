@@ -65,6 +65,41 @@ export const DEFAULT_HOLIDAYS_BETWEEN_LONG_S1: HolidayItem[] = [
   { from: '2027-01-25', to: '2027-01-31', label: 'نهاية الأسدس الأول: الامتحانات وتسليم النقط (تقديري، يبدأ الأسدس الثاني 2027-02-01)' },
 ];
 
+/** سنة بداية الموسم من نص مثل «2027 / 2028» */
+export function seasonStartYear(annee: string | undefined): number | null {
+  const m = (annee || '').match(/(20\d{2})/);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * العطل الافتراضية لموسم «annee»: نفس قائمة 2026/2027 مُزاحة بعدد السنوات.
+ * الأعياد الوطنية بتاريخ ثابت تبقى دقيقة؛ العطل البينية «تقديرية» ويجب مطابقتها مع المقرر الوزاري.
+ * لا تشمل الأعياد الدينية (تواريخها متغيرة) كما في القائمة الأصلية.
+ */
+export function buildSeasonDefaultHolidays(
+  annee: string | undefined,
+  levelKey: string
+): HolidayItem[] | null {
+  const year = seasonStartYear(annee);
+  if (!year) return null;
+  const offset = year - 2026;
+  const cur = CURRICULA[levelKey] || SEMESTER_CURRICULA[levelKey];
+  const shift = (d: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(0, 4)) + offset}${d.slice(4)}` : d;
+  const base = [
+    ...DEFAULT_HOLIDAYS_S1,
+    ...((cur?.s2StartWeek ?? 0) > 17 ? DEFAULT_HOLIDAYS_BETWEEN_LONG_S1 : DEFAULT_HOLIDAYS_BETWEEN),
+    ...DEFAULT_HOLIDAYS_S2,
+  ];
+  return sortHolidaysByDate(
+    base.map((h) => ({
+      from: shift(h.from),
+      to: shift(h.to),
+      label: h.label.replace(/\d{4}-\d{2}-\d{2}/g, (m) => shift(m)),
+    }))
+  );
+}
+
 function readStoredLevel(key: string): SemesterState | null {
   try {
     let raw = localStorage.getItem(STORAGE_PREFIX + key);

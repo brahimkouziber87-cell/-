@@ -11,6 +11,7 @@ import {
   computeStudentCCAverage,
   DAYS_AR,
   formatDateFR,
+  freeSessionDetail,
   formatHoursLabel,
   formatSessionDurationAR,
   getChapterFreeSessions,
@@ -2703,6 +2704,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                     <span className="ml-1 font-mono">☑</span>
                                     <strong>[{fs.kind}]</strong> {fs.title} (
                                     {formatSessionDurationAR(Number(fs.duration) || 1)})
+                                    {freeSessionDetail(fs, curState.freeSessions)
+                                      ? ` — ${freeSessionDetail(fs, curState.freeSessions)}`
+                                      : ''}
                                   </td>
                                   <td className="border border-slate-400 p-1">
                                     {fs.homework ? `✎ ${fs.homework}` : ''}

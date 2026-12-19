@@ -15,6 +15,7 @@ import type {
   EvalPaperAttachment,
   EvalRecord,
   FreeSessionEntry,
+  LostSessionReason,
   HolidayItem,
   LessonLogEntry,
   LessonPrepSheetData,
@@ -176,7 +177,7 @@ function sanitizePaper(v: unknown): EvalPaperAttachment | undefined {
   };
 }
 
-const EV_DATE_FIELDS = ['date', 'notifyDate', 'adminDate', 'remediationDate'] as const;
+const EV_DATE_FIELDS = ['date', 'notifyDate', 'adminDate', 'remediationDate', 'returnDate'] as const;
 const EV_NUM_FIELDS = [
   'absentJustified',
   'absentUnjustified',
@@ -290,6 +291,16 @@ const FREE_KINDS: FreeSessionEntry['kind'][] = [
   'تغيب / تعليق',
 ];
 
+export const LOST_REASONS: LostSessionReason[] = [
+  'إضراب',
+  'امتحان أو فرض موحد',
+  'نشاط أو مجلس بالمؤسسة',
+  'تغيب الأستاذ',
+  'غياب جماعي للتلاميذ',
+  'ظرف طارئ',
+  'سبب آخر',
+];
+
 const sanitizeFreeSessions = (v: unknown): FreeSessionEntry[] =>
   objects(v)
     .map((f) => ({
@@ -303,6 +314,13 @@ const sanitizeFreeSessions = (v: unknown): FreeSessionEntry[] =>
       duration: num(f.duration, 1, 0, 8),
       title: str(f.title),
       ...(typeof f.homework === 'string' ? { homework: f.homework } : {}),
+      ...(LOST_REASONS.includes(f.lostReason as LostSessionReason)
+        ? { lostReason: f.lostReason as LostSessionReason }
+        : {}),
+      ...(typeof f.slotStart === 'string' && /^\d{1,2}:\d{2}$/.test(f.slotStart)
+        ? { slotStart: f.slotStart }
+        : {}),
+      ...(typeof f.compensatesId === 'string' && f.compensatesId ? { compensatesId: f.compensatesId } : {}),
     }))
     .filter((f) => f.classId && f.date);
 

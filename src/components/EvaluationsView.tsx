@@ -772,6 +772,19 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                             className="w-full ltr-inline font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
                           />
                         </div>
+                        <div className="col-span-2">
+                          <label className="block text-slate-600 mb-1">
+                            إرجاع الأوراق للتلاميذ / التصحيح الجماعي في القسم
+                          </label>
+                          <input
+                            type="date"
+                            value={xRec.returnDate || ''}
+                            onChange={(e) =>
+                              updateEvField(cls.id, evalSpec.id, { returnDate: e.target.value })
+                            }
+                            className="w-full ltr-inline font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
+                          />
+                        </div>
                       </>
                     )}
                   </div>

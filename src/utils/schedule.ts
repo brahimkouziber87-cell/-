@@ -184,6 +184,62 @@ export interface ScheduledHourSlot {
   week: number;
 }
 
+/**
+ * تفاصيل إضافية لحصة مستقلة تُعرض بعد موضوعها: سبب الضياع وحصته، أو الحصة التي يعوّضها التعويض.
+ * فارغة للمعطيات القديمة (بلا حقول جديدة)، فلا يتغير عرضها.
+ */
+export function freeSessionDetail(
+  fs: FreeSessionEntry,
+  allFreeSessions: FreeSessionEntry[]
+): string {
+  if (fs.kind === 'تغيب / تعليق') {
+    const parts: string[] = [];
+    if (fs.lostReason) parts.push(`السبب: ${fs.lostReason}`);
+    if (fs.slotStart) parts.push(`حصة ${fs.slotStart}`);
+    return parts.join(' · ');
+  }
+  if (fs.kind === 'تعويض حصة' && fs.compensatesId) {
+    const lost = allFreeSessions.find((x) => x.id === fs.compensatesId);
+    if (!lost) return '';
+    return `تعويضا لحصة ${formatDateFR(lost.date)}${lost.lostReason ? ` (${lost.lostReason})` : ''}`;
+  }
+  return '';
+}
+
+/**
+ * الحصص الضائعة («تغيب / تعليق») لقسم، حسب التاريخ:
+ * - 'all': اليوم كله ضائع (الصيغة القديمة بلا slotStart، أو حصة ضائعة بلا تحديد)
+ * - مجموعة بدايات الحصص الضائعة وحدها (حصة من يوم فيه حصتان منفصلتان)
+ */
+export function lostSlotsByDate(
+  state: SemesterState,
+  classId: string
+): Map<string, 'all' | Set<string>> {
+  const map = new Map<string, 'all' | Set<string>>();
+  state.freeSessions.forEach((fs) => {
+    if (fs.classId !== classId || fs.kind !== 'تغيب / تعليق') return;
+    const cur = map.get(fs.date);
+    if (!fs.slotStart) {
+      map.set(fs.date, 'all');
+      return;
+    }
+    if (cur === 'all') return;
+    const set = cur ?? new Set<string>();
+    set.add(fs.slotStart);
+    map.set(fs.date, set);
+  });
+  return map;
+}
+
+function isLostSlot(map: Map<string, 'all' | Set<string>>, date: string, h: string): boolean {
+  const v = map.get(date);
+  return v === 'all' || (v instanceof Set && v.has(h));
+}
+
+function isWholeDayLost(map: Map<string, 'all' | Set<string>>, date: string): boolean {
+  return map.get(date) === 'all';
+}
+
 export function computeClassSlots(
   state: SemesterState,
   classId: string
@@ -191,11 +247,7 @@ export function computeClassSlots(
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length || !state.config.week1) return [];
 
-  const lostDates = new Set(
-    state.freeSessions
-      .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
-      .map((fs) => fs.date)
-  );
+  const lost = lostSlotsByDate(state, classId);
 
   const out: ScheduledHourSlot[] = [];
   const mon = mondayOf(state.config.week1);
@@ -211,7 +263,7 @@ export function computeClassSlots(
       const d = new Date(mon);
       d.setDate(d.getDate() + s.d - 1);
       const t = isoDate(d);
-      if (!isHoliday(state, t) && !isJustifiedAbsenceDate(state, t) && !lostDates.has(t)) {
+      if (!isHoliday(state, t) && !isJustifiedAbsenceDate(state, t) && !isLostSlot(lost, t, s.h)) {
         wk.push({ date: t, h: s.h, dur: Number(s.dur) || 1 });
       }
     });
@@ -363,19 +415,15 @@ export function findDateForClassSlot(
   const candidate = new Date(mon);
   candidate.setDate(candidate.getDate() + targetOffset);
   const candidateIso = isoDate(candidate);
-  const lostDates = new Set(
-    state.freeSessions
-      .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
-      .map((fs) => fs.date)
-  );
-  if (!isHoliday(state, candidateIso) && !isJustifiedAbsenceDate(state, candidateIso) && !lostDates.has(candidateIso)) {
+  const lost = lostSlotsByDate(state, classId);
+  if (!isHoliday(state, candidateIso) && !isJustifiedAbsenceDate(state, candidateIso) && !isWholeDayLost(lost, candidateIso)) {
     return candidateIso;
   }
   for (let weekShift = 1; weekShift <= 4; weekShift++) {
     const next = new Date(candidate);
     next.setDate(next.getDate() + weekShift * 7);
     const nextIso = isoDate(next);
-    if (!isHoliday(state, nextIso) && !isJustifiedAbsenceDate(state, nextIso) && !lostDates.has(nextIso)) return nextIso;
+    if (!isHoliday(state, nextIso) && !isJustifiedAbsenceDate(state, nextIso) && !isWholeDayLost(lost, nextIso)) return nextIso;
   }
   return candidateIso;
 }
@@ -1056,14 +1104,12 @@ export function detectClassSessionsOnDate(
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length) return [];
 
-  const isLost = state.freeSessions.some(
-    (fs) => fs.classId === classId && fs.date === dateStr && fs.kind === 'تغيب / تعليق'
-  );
-  if (isLost) return [];
+  const lost = lostSlotsByDate(state, classId);
+  if (isWholeDayLost(lost, dateStr)) return [];
 
   const dayIndex = parseIsoDate(dateStr).getDay();
   const matchingSlots = cls.slots
-    .filter((s) => Number(s.d) === dayIndex)
+    .filter((s) => Number(s.d) === dayIndex && !isLostSlot(lost, dateStr, s.h))
     .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));
 
   if (!matchingSlots.length) return [];
@@ -1146,20 +1192,16 @@ export function findNextScheduledClassSession(
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length) return null;
 
-  const lostDates = new Set(
-    state.freeSessions
-      .filter((fs) => fs.classId === classId && fs.kind === 'تغيب / تعليق')
-      .map((fs) => fs.date)
-  );
+  const lost = lostSlotsByDate(state, classId);
 
   const base = parseIsoDate(fromDateStr);
   for (let offset = 1; offset <= 21; offset++) {
     const d = new Date(base);
     d.setDate(d.getDate() + offset);
     const iso = isoDate(d);
-    if (isHoliday(state, iso) || isJustifiedAbsenceDate(state, iso) || lostDates.has(iso)) continue;
+    if (isHoliday(state, iso) || isJustifiedAbsenceDate(state, iso) || isWholeDayLost(lost, iso)) continue;
     const daySlots = cls.slots
-      .filter((s) => Number(s.d) === d.getDay())
+      .filter((s) => Number(s.d) === d.getDay() && !isLostSlot(lost, iso, s.h))
       .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));
     if (daySlots.length > 0) {
       const totalDur = daySlots.reduce((acc, s) => acc + Math.max(1, Number(s.dur) || 1), 0);
