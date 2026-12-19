@@ -180,10 +180,31 @@ const monday = slots0.find((s) => parseIsoDate(s.date).getDay() === 1)!.date;
   const h2026 = buildSeasonDefaultHolidays('2026 / 2027', LEVEL)!;
   const h2027 = buildSeasonDefaultHolidays('2027 / 2028', LEVEL)!;
   assert.equal(h2026.length, h2027.length);
-  h2026.forEach((h, i) => {
-    assert.equal(Number(h2027[i].from.slice(0, 4)), Number(h.from.slice(0, 4)) + 1);
-    assert.equal(h2027[i].from.slice(4), h.from.slice(4));
-  });
+  const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const dayNum = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86400000;
+  for (const season of ['2027 / 2028', '2028 / 2029', '2031 / 2032']) {
+    const hs = buildSeasonDefaultHolidays(season, LEVEL)!;
+    const offset = Number(season.slice(0, 4)) - 2026;
+    assert.equal(hs.length, h2026.length);
+    hs.forEach((h) => {
+      const src = h2026.find((o) => o.label.split(' (')[0] === h.label.split(' (')[0])!;
+      assert.ok(src, `holiday ${h.label} comes from the base list`);
+      if (src.label.includes('تقديري')) {
+        // تقديرية: نفس يوم الأسبوع ونفس المدة، وعلى بعد أقل من 4 أيام من التاريخ المزاح بالسنوات
+        assert.equal(dow(h.from), dow(src.from), `${season} ${h.label} keeps its weekday`);
+        assert.equal(dayNum(h.to) - dayNum(h.from), dayNum(src.to) - dayNum(src.from));
+        const naive = `${Number(src.from.slice(0, 4)) + offset}${src.from.slice(4)}`;
+        assert.ok(Math.abs(dayNum(h.from) - dayNum(naive)) <= 3);
+        const s2 = h.label.match(/\d{4}-\d{2}-\d{2}/)?.[0];
+        if (s2) assert.equal(dow(s2), 1, 'second semester starts on a Monday');
+      } else {
+        // أعياد وطنية: نفس اليوم والشهر
+        assert.equal(Number(h.from.slice(0, 4)), Number(src.from.slice(0, 4)) + offset);
+        assert.equal(h.from.slice(4), src.from.slice(4));
+      }
+    });
+  }
+  assert.equal(h2027.length, h2026.length);
   assert.equal(buildSeasonDefaultHolidays('بدون سنة', LEVEL), null);
 }
 
