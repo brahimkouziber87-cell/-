@@ -15,6 +15,7 @@ import {
   restoreSafetySnapshot,
   storeImportedLevels,
 } from '../utils/storage';
+import { blockIfReadOnly } from '../utils/tabLock';
 
 interface BackupRestoreSectionProps {
   state: SemesterState;
@@ -74,6 +75,7 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (blockIfReadOnly(onToast)) return;
     if (file.size > 80 * 1024 * 1024) {
       onToast('حجم الملف كبير جدا لنسخة احتياطية (الأقصى 80 ميغابايت)');
       return;
@@ -137,6 +139,10 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
   };
 
   const handleResetProgress = async () => {
+    if (blockIfReadOnly(onToast)) {
+      setConfirmReset(false);
+      return;
+    }
     if (!(await ensureSafetySnapshot('قبل مسح معطيات المستوى', state.levelKey))) {
       setConfirmReset(false);
       return;
@@ -155,6 +161,7 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
   };
 
   const handleRestoreSnapshot = async () => {
+    if (blockIfReadOnly(onToast)) return;
     const restored = await restoreSafetySnapshot(state.levelKey);
     if (!restored) {
       onToast('تعذر استرجاع نقطة الأمان');

@@ -11,6 +11,7 @@ import {
 import { mergeSemesterStates } from './annualMigration';
 import { sanitizeState } from './sanitize';
 import { getSnapshotText, putSnapshotText } from './snapshotStore';
+import { isTabReadOnly } from './tabLock';
 import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
   DAYS_AR,
@@ -902,6 +903,8 @@ export const SNAPSHOT_FAILED_CONFIRM =
  * قبل عملية خطرة: ينشئ نقطة الأمان، وإن فشل يسأل الأستاذ. يعيد true للمتابعة، false للإيقاف.
  */
 export async function ensureSafetySnapshot(reason: string, activeLevelKey?: string): Promise<boolean> {
+  // تبويب للقراءة فقط لا يبدأ أي عملية كتابة (المستدعي يعرض التنبيه)
+  if (isTabReadOnly()) return false;
   if (await createSafetySnapshotAsync(reason, activeLevelKey)) return true;
   return typeof window !== 'undefined' && window.confirm(SNAPSHOT_FAILED_CONFIRM);
 }

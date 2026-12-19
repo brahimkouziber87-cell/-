@@ -416,10 +416,15 @@ export function getOfficialClassDateSlotDurations(
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length || !dateStr) return [];
   const dayIndex = parseIsoDate(dateStr).getDay();
-  return cls.slots
+  const daySlots = cls.slots
     .filter((s) => Number(s.d) === dayIndex)
-    .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h))
-    .map((s) => Math.max(1, Number(s.dur) || 1));
+    .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));
+  // حصة ضائعة محددة (slotStart) لا تُحسب في ساعات اليوم. اليوم الضائع كله (الصيغة القديمة)
+  // يبقى كما كان: تُعاد كل الحصص حتى لا يتغير سلوك المعطيات القديمة.
+  const lost = lostSlotsByDate(state, classId).get(dateStr);
+  const kept =
+    lost instanceof Set ? daySlots.filter((s) => !lost.has(s.h)) : daySlots;
+  return (kept.length ? kept : daySlots).map((s) => Math.max(1, Number(s.dur) || 1));
 }
 
 /**

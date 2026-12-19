@@ -18,6 +18,7 @@ import {
   ensureSafetySnapshot,
   type ApplyAssignedClassesResult,
 } from '../utils/storage';
+import { blockIfReadOnly } from '../utils/tabLock';
 
 interface AssignedClassesPanelProps {
   currentState: SemesterState;
@@ -112,6 +113,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
   };
 
   const handleApply = async () => {
+    if (blockIfReadOnly(onToast)) return;
     const validItems = summary.resolved.map((r) => ({
       className: r.className,
       levelKey: r.levelKey!,

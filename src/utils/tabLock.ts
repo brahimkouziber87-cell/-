@@ -9,6 +9,21 @@
 type Msg = { t: 'hello' | 'active' | 'takeover' | 'bye'; id: string; since: number };
 
 const HEARTBEAT_MS = 2000;
+
+/** حالة هذا التبويب، مقروءة من أي مكون دون تمريرها (الاستيراد، الحذف، تدوين الحصة…) */
+let currentReadOnly = false;
+export function isTabReadOnly(): boolean {
+  return currentReadOnly;
+}
+export const READ_ONLY_MSG =
+  'هذا التبويب للقراءة فقط: الدفتر مفتوح في تبويب آخر. اضغط «العمل في هذا التبويب» أولا';
+
+/** يعيد true (ويُظهر التنبيه) إذا كان التبويب للقراءة فقط، لتتوقف العملية قبل أي كتابة */
+export function blockIfReadOnly(notify: (msg: string) => void): boolean {
+  if (!currentReadOnly) return false;
+  notify(READ_ONLY_MSG);
+  return true;
+}
 const STALE_MS = 6000;
 const CLAIM_DELAY_MS = 500;
 
@@ -37,6 +52,7 @@ export function createTabLock(
   const set = (ro: boolean, fromOther = false) => {
     if (ro === readOnly) return;
     readOnly = ro;
+    currentReadOnly = ro;
     onChange(ro, fromOther);
   };
   const post = (t: Msg['t']) => {
@@ -95,6 +111,7 @@ export function createTabLock(
       onHide();
       clearTimeout(claimTimer);
       clearInterval(beat);
+      currentReadOnly = false;
       window.removeEventListener('pagehide', onHide);
       ch.close();
     },
