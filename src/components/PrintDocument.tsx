@@ -606,6 +606,47 @@ function findS2StartOrderIdx(cur: BuiltCurriculum): number {
   return idx > 0 ? idx : -1;
 }
 
+/**
+ * هل تتجاوز ورقة «الحصيلة الإجمالية» صفحة A4؟ (جدول الدروس + نتائج المراقبة + أثر الدعم + الخلاصة + التوقيعات)
+ * تقدير بالبكسل قيس في المعاينة (الخط القياسي 13px: صف الجدول ~28px، جدول نتائج بقسمين 111px، التوقيعات 162px).
+ * عند التجاوز تنتقل «أثر الدعم» والخلاصة والتوقيعات إلى ورقة ثانية «(تابع)».
+ */
+export function bilanNeedsSplit(
+  state: SemesterState,
+  cur: BuiltCurriculum,
+  options: PrintOptions
+): boolean {
+  const classCount = state.config.classes.length;
+  const rowPx = 28.5;
+  const groups = cur.level.annual
+    ? [1, 2].filter((sem) => cur.level.evals.some((e) => (e.semester ?? 1) === sem)).length
+    : cur.level.evals.length > 0
+      ? 1
+      : 0;
+  const remediationRows = state.config.classes.reduce(
+    (a, k) => a + computeClassRemediationImpact(state, cur, k.id).length,
+    0
+  );
+  const summaryLines = Math.max(1, Math.ceil((state.bilanSummary || '').length / 110));
+  let contentPx =
+    24 + // الترويسة
+    37 + // شريط العنوان
+    31 + (cur.chapters.length + 1) * rowPx + 12 + // جدول الدروس
+    groups * (19 + 31 + classCount * 29 + 12) + // نتائج المراقبة المستمرة
+    (remediationRows > 0 ? 19 + 31 + remediationRows * 29 + 8 : 0) + // أثر الدعم
+    (30 + summaryLines * 18 + 12) + // الخلاصة
+    178; // التوقيعات
+  const fontMult =
+    options.fontScale === 'sm' ? 0.84 : options.fontScale === 'lg' ? 1.11 : options.fontScale === 'xl' ? 1.15 : 1;
+  contentPx *= fontMult;
+  const margins = resolvePrintMargins(options);
+  const pageHeightMm = options.orientation === 'landscape' ? 210 : 297;
+  const pxPerMm = 96 / 25.4;
+  const headerGain = options.showInstitutionHeader === false ? 24 : 0;
+  const budgetPx = (pageHeightMm - 2 * margins.marginY) * pxPerMm - 23 + headerGain;
+  return contentPx > budgetPx * 0.98;
+}
+
 function paginateChapterForA4(
   ch: BuiltCurriculum['chapters'][number],
   chFree: FreeSessionEntry[],
@@ -616,6 +657,12 @@ function paginateChapterForA4(
   const flatRows: Array<{ row: LessonTableRowEntry; weight: number }> = [];
   const baseItemW = langMode === 'bilingual' ? 1.75 : 1.1;
 
+  const classCount = state.config.classes.length;
+  // ارتفاع صف التمارين يتبع طول النص (قيس في المعاينة بقسمين: نحو 45px + 0.6px لكل حرف من التمارين والواجب،
+  // من 62px لنص قصير إلى 484px لنص طويل). وحدة السعة نحو 41px (930px متاحة للجدول ÷ 22.5). عمود التمارين يضيق مع كل قسم إضافي.
+  const notesCharPx = 0.6 * (classCount <= 1 ? 0.85 : 1 + (classCount - 2) * 0.25);
+  const notesWeightFromText = (chars: number) => ((45 + notesCharPx * chars) / 41.3) * 1.02;
+
   ch.sections.forEach((sec, sIdx) => {
     const secItems = ch.items.filter((it) => it.secIdx === sIdx);
     flatRows.push({
@@ -623,15 +670,22 @@ function paginateChapterForA4(
       weight: 1.15,
     });
     secItems.forEach((it) => {
-      const hasNotes = state.config.classes.some((k) => {
+      let notesChars = 0;
+      const hasNotes = state.config.classes.reduce((found, k) => {
         const l = getLogEntry(state, k.id, it.id);
-        return Boolean(l.note || l.homework);
-      });
+        if (!l.note && !l.homework) return found;
+        notesChars += (l.note?.length || 0) + (l.homework?.length || 0);
+        return true;
+      }, false);
       const longText = (it.ar?.length || 0) > 75 || (langMode !== 'ar' && (it.fr?.length || 0) > 85);
       // صف فيه تمارين أو واجب: ارتفاعه تحدده خانات الأقسام (نحو 5 أضعاف صف عنوان الفقرة بالخط القياسي 13px)،
       // لا طول نص العنصر. يزيد قليلا مع كل قسم إضافي لأن الأعمدة تضيق.
       const textW = baseItemW + (longText ? 0.35 : 0);
-      const notesW = 3.6 + Math.max(0, state.config.classes.length - 2) * 0.6;
+      // الحد الأدنى هو التقدير القديم: لا تمتلئ أي صفحة أكثر مما كانت؛ النص الطويل فقط يأخذ مساحة أكبر
+      const notesW = Math.max(
+        3.6 + Math.max(0, classCount - 2) * 0.6,
+        notesWeightFromText(notesChars)
+      );
       const w = hasNotes ? Math.max(textW, notesW) : textW;
       flatRows.push({ row: { kind: 'item', item: it }, weight: w });
     });
@@ -978,15 +1032,23 @@ export function buildPrintPageIndex(
     }
 
     if (sec.bilan) {
+      const bilanTitle = isMultiBundle
+        ? `حصيلة ${tag}`
+        : bundle.curriculum.level.annual
+          ? 'الحصيلة الإجمالية للسنة'
+          : 'الحصيلة الإجمالية للأسدس';
       pages.push({
         anchorId: `print-sec-${prefix}-bilan`,
-        title: isMultiBundle
-          ? `حصيلة ${tag}`
-          : bundle.curriculum.level.annual
-            ? 'الحصيلة الإجمالية للسنة'
-            : 'الحصيلة الإجمالية للأسدس',
+        title: bilanTitle,
         group: groupLabel,
       });
+      if (bilanNeedsSplit(st, bundle.curriculum, options)) {
+        pages.push({
+          anchorId: `print-sec-${prefix}-bilan-p2`,
+          title: `${bilanTitle} (تابع)`,
+          group: groupLabel,
+        });
+      }
     }
   });
 
@@ -3365,12 +3427,91 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 });
               }))}
 
-            {/* 8. END-OF-SEMESTER BILAN */}
-            {sec.bilan &&
-              renderSheet(
-                `${prefix}-bilan`,
-                `print-sec-${prefix}-bilan`,
+            {/* 8. END-OF-SEMESTER BILAN (ورقة ثانية «تابع» إذا تجاوزت A4) */}
+            {sec.bilan && (() => {
+              const bilanSplit = bilanNeedsSplit(curState, curCurriculum, options);
+              const bilanTail = (
                 <>
+                {(() => {
+                  const classRemediations = curCfg.classes
+                    .map((k) => ({
+                      cls: k,
+                      transitions: computeClassRemediationImpact(curState, curCurriculum, k.id),
+                    }))
+                    .filter((item) => item.transitions.length > 0);
+                  if (!classRemediations.length) return null;
+                  return (
+                    <div className="mb-2 avoid-break">
+                      <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
+                        قياس أثر الدعم البيداغوجي بين الفروض المحروسة :
+                      </div>
+                      <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)]">
+                        <thead>
+                          <tr className="bg-teal-50 text-teal-950 print-exact">
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">الانتقال</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متوسط التطور</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متعثرون (&lt;10)</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">استدركوا (≥10)</th>
+                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">تحسن فئة التعثر</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {classRemediations.flatMap(({ cls, transitions }) =>
+                            transitions.map((tr) => {
+                              const sign = tr.avgDelta >= 0 ? '+' : '';
+                              const sSign =
+                                tr.strugglingAvgDelta !== null && tr.strugglingAvgDelta >= 0 ? '+' : '';
+                              return (
+                                <tr key={`${cls.id}-${tr.fromEvalId}-${tr.toEvalId}`}>
+                                  <td className="border border-slate-400 p-1 text-center font-bold ltr-inline whitespace-nowrap">
+                                    {cls.nom}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.fromEvalId} → {tr.toEvalId}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num font-bold whitespace-nowrap">
+                                    {sign}
+                                    {tr.avgDelta.toFixed(2)}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
+                                    {tr.strugglingBefore}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.recoveredCount}
+                                    {tr.recoveryPct !== null ? ` (${tr.recoveryPct}%)` : ''}
+                                  </td>
+                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
+                                    {tr.improvedStrugglingCount}
+                                    {tr.strugglingAvgDelta !== null
+                                      ? ` (${sSign}${tr.strugglingAvgDelta.toFixed(2)})`
+                                      : ''}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+
+                <div className="border border-slate-400 rounded p-2.5 text-[length:calc(var(--print-base-size)*0.955)] mb-3 min-h-[48px] avoid-break">
+                  <strong>خلاصة الحصيلة والتعديلات البيداغوجية المقترحة: </strong>
+                  {curState.bilanSummary || '............................................................................................'}
+                </div>
+
+                <SignatureBlock isBiof={isBiof} />
+                </>
+              );
+              return (
+                <>
+                  {renderSheet(
+                    `${prefix}-bilan`,
+                    `print-sec-${prefix}-bilan`,
+                    <>
+
                 {renderPageHeader(curLv)}
                 <SectionBand
                   ar={`الحصيلة الإجمالية لتنفيذ البرنامج ونتائج التقويم${isMultiTrack ? ` — ${curLv.short}` : ''} (${curSemAR})`}
@@ -3499,80 +3640,27 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     );
                   })}
 
-                {(() => {
-                  const classRemediations = curCfg.classes
-                    .map((k) => ({
-                      cls: k,
-                      transitions: computeClassRemediationImpact(curState, curCurriculum, k.id),
-                    }))
-                    .filter((item) => item.transitions.length > 0);
-                  if (!classRemediations.length) return null;
-                  return (
-                    <div className="mb-2 avoid-break">
-                      <div className="print-table-heading font-bold text-teal-900 text-[length:calc(var(--print-base-size)*0.955)] mb-1">
-                        قياس أثر الدعم البيداغوجي بين الفروض المحروسة :
-                      </div>
-                      <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)]">
-                        <thead>
-                          <tr className="bg-teal-50 text-teal-950 print-exact">
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">الانتقال</th>
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متوسط التطور</th>
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">متعثرون (&lt;10)</th>
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">استدركوا (≥10)</th>
-                            <th className="border border-slate-400 p-1 text-center whitespace-nowrap">تحسن فئة التعثر</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {classRemediations.flatMap(({ cls, transitions }) =>
-                            transitions.map((tr) => {
-                              const sign = tr.avgDelta >= 0 ? '+' : '';
-                              const sSign =
-                                tr.strugglingAvgDelta !== null && tr.strugglingAvgDelta >= 0 ? '+' : '';
-                              return (
-                                <tr key={`${cls.id}-${tr.fromEvalId}-${tr.toEvalId}`}>
-                                  <td className="border border-slate-400 p-1 text-center font-bold ltr-inline whitespace-nowrap">
-                                    {cls.nom}
-                                  </td>
-                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
-                                    {tr.fromEvalId} → {tr.toEvalId}
-                                  </td>
-                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num font-bold whitespace-nowrap">
-                                    {sign}
-                                    {tr.avgDelta.toFixed(2)}
-                                  </td>
-                                  <td className="border border-slate-400 p-1 text-center font-mono-num whitespace-nowrap">
-                                    {tr.strugglingBefore}
-                                  </td>
-                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
-                                    {tr.recoveredCount}
-                                    {tr.recoveryPct !== null ? ` (${tr.recoveryPct}%)` : ''}
-                                  </td>
-                                  <td className="border border-slate-400 p-1 text-center ltr-inline font-mono-num whitespace-nowrap">
-                                    {tr.improvedStrugglingCount}
-                                    {tr.strugglingAvgDelta !== null
-                                      ? ` (${sSign}${tr.strugglingAvgDelta.toFixed(2)})`
-                                      : ''}
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  );
-                })()}
-
-                <div className="border border-slate-400 rounded p-2.5 text-[length:calc(var(--print-base-size)*0.955)] mb-3 min-h-[48px] avoid-break">
-                  <strong>خلاصة الحصيلة والتعديلات البيداغوجية المقترحة: </strong>
-                  {curState.bilanSummary || '............................................................................................'}
-                </div>
-
-                <SignatureBlock isBiof={isBiof} />
-                </>,
-                largeTextDenseSheet
-              )}
+                {!bilanSplit && bilanTail}
+                    </>,
+                    largeTextDenseSheet
+                  )}
+                  {bilanSplit &&
+                    renderSheet(
+                      `${prefix}-bilan-p2`,
+                      `print-sec-${prefix}-bilan-p2`,
+                      <>
+                        {renderPageHeader(curLv)}
+                <SectionBand
+                  ar={`الحصيلة الإجمالية لتنفيذ البرنامج ونتائج التقويم${isMultiTrack ? ` — ${curLv.short}` : ''} (${curSemAR}) — تابع`}
+                  fr={`Bilan Pédagogique & Évaluation — ${isMultiTrack ? `${curLv.short} · ` : ''}${curSemFR} (suite)`}
+                />
+                        {bilanTail}
+                      </>,
+                      largeTextDenseSheet
+                    )}
+                </>
+              );
+            })()}
           </React.Fragment>
         );
       })}
