@@ -185,7 +185,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
                   setRawInput('');
                   setManualOverrides({});
                 }}
-                className="text-[11px] text-slate-500 hover:text-red-700"
+                className="text-2xs text-slate-500 hover:text-red-700"
               >
                 مسح القائمة
               </button>
@@ -204,7 +204,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
           />
 
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-slate-500">
+            <div className="text-2xs font-medium text-slate-500">
               إضافة سريعة لأمثلة صيغ متداولة:
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -213,7 +213,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
                   key={sample}
                   type="button"
                   onClick={() => handleAppendSample(sample)}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-900 border border-slate-200 rounded-md transition-colors ltr-inline"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 text-2xs font-medium bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-900 border border-slate-200 rounded-md transition-colors ltr-inline"
                 >
                   <Plus className="w-3 h-3" />
                   {sample}
@@ -230,7 +230,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
               المسالك والأقسام المعتمدة المكتشفة تلقائياً
             </span>
             {recognizedRows.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 text-2xs tabular-nums">
                 <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-900 border border-teal-200 font-semibold">
                   {summary.uniqueTrackKeys.length} مسالك معتمدة
                 </span>
@@ -285,12 +285,12 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
                             )}
                             <span className="ltr-inline">{row.className}</span>
                             {row.isBiofHint && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold ltr-inline">
+                              <span className="text-2xs px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-semibold ltr-inline">
                                 BIOF
                               </span>
                             )}
                           </div>
-                          <div className="text-[10.5px] text-slate-500 mt-0.5">
+                          <div className="text-2xs text-slate-500 mt-0.5">
                             {row.reason}
                           </div>
                         </td>
@@ -305,7 +305,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
                               }));
                             }}
                             aria-label={`المسلك المعتمد للقسم ${row.className}`}
-                            className={`w-full text-[11px] font-semibold border rounded-md px-2 py-1 focus:outline-none ${
+                            className={`w-full text-2xs font-semibold border rounded-md px-2 py-1 focus:outline-none ${
                               isUnknown
                                 ? 'border-rose-300 bg-white text-rose-900'
                                 : isAmbiguous
@@ -321,7 +321,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="py-2 px-2.5 align-top tabular-nums text-[11px] text-slate-600 whitespace-nowrap">
+                        <td className="py-2 px-2.5 align-top tabular-nums text-2xs text-slate-600 whitespace-nowrap">
                           {row.weeklyHours !== null ? `${row.weeklyHours} س/أ` : '—'}
                         </td>
                         <td className="py-2 px-2 align-top text-center">
@@ -343,7 +343,7 @@ export const AssignedClassesPanel: React.FC<AssignedClassesPanelProps> = ({
           )}
 
           {summary.unresolved.length > 0 && (
-            <div className="text-[11px] text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+            <div className="text-2xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
               يوجد {summary.unresolved.length} قسم لم يُحدد مسلكه بعد — اختر مسلكه من القائمة أعلاه لإدراجه ضمن الأقسام المعتمدة.
             </div>
           )}

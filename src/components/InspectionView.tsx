@@ -1202,14 +1202,14 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                                 <span className="font-bold text-slate-900 ltr-inline font-mono-num">
                                   {tr.fromEvalId} → {tr.toEvalId}
                                 </span>
-                                <span className="text-[11px] text-slate-500 tabular-nums">
+                                <span className="text-2xs text-slate-500 tabular-nums">
                                   تلاميذ مقارنون: {tr.pairedCount}
                                 </span>
                               </div>
 
                               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center tabular-nums">
                                 <div className="bg-slate-50 border border-slate-200 rounded p-1.5">
-                                  <div className="text-[10.5px] text-slate-500">متوسط التطور</div>
+                                  <div className="text-2xs text-slate-500">متوسط التطور</div>
                                   <div
                                     className={`font-bold ltr-inline font-mono-num ${
                                       tr.avgDelta >= 0 ? 'text-emerald-700' : 'text-red-700'
@@ -1220,7 +1220,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                                   </div>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 rounded p-1.5">
-                                  <div className="text-[10.5px] text-slate-500">
+                                  <div className="text-2xs text-slate-500">
                                     متعثرون سابقاً (&lt;10)
                                   </div>
                                   <div className="font-bold text-slate-900 font-mono-num">
@@ -1228,7 +1228,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                                   </div>
                                 </div>
                                 <div className="bg-emerald-50/70 border border-emerald-200 rounded p-1.5">
-                                  <div className="text-[10.5px] text-emerald-800">
+                                  <div className="text-2xs text-emerald-800">
                                     تجاوزوا 10/20
                                   </div>
                                   <div className="font-bold text-emerald-900 font-mono-num">
@@ -1237,7 +1237,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                                   </div>
                                 </div>
                                 <div className="bg-sky-50/70 border border-sky-200 rounded p-1.5">
-                                  <div className="text-[10.5px] text-sky-900">
+                                  <div className="text-2xs text-sky-900">
                                     تحسن فئة التعثر
                                   </div>
                                   <div className="font-bold text-sky-950 font-mono-num">
@@ -1251,7 +1251,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
 
                               {tr.persistentStruggling.length > 0 && (
                                 <details className="border-t border-slate-100 pt-1.5">
-                                  <summary className="cursor-pointer text-[11px] font-semibold text-amber-900 hover:text-amber-950">
+                                  <summary className="cursor-pointer text-2xs font-semibold text-amber-900 hover:text-amber-950">
                                     تلاميذ يحتاجون دعماً فردياً متواصلاً (
                                     {tr.persistentStruggling.length})
                                   </summary>
@@ -1259,7 +1259,7 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
                                     {tr.persistentStruggling.map((ps) => (
                                       <span
                                         key={ps.studentId}
-                                        className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] text-amber-950"
+                                        className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-2xs text-amber-950"
                                       >
                                         {ps.fullName}:{' '}
                                         <span className="ltr-inline font-mono-num font-bold">

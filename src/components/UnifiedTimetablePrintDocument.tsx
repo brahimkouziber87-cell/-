@@ -141,13 +141,13 @@ export const UnifiedTimetablePrintDocument: React.FC<
       dir="rtl"
       className={
         isPreview
-          ? 'bg-white border border-slate-300 rounded-xl p-6 text-[11px] text-slate-900 space-y-3.5'
-          : 'text-[9.8px] text-slate-900 space-y-2.5'
+          ? 'bg-white border border-slate-300 rounded-xl p-6 text-p-base text-slate-900 space-y-3.5'
+          : 'text-p-sm text-slate-900 space-y-2.5'
       }
     >
       {/* Official Ministry & School Bilingual Header */}
       <div className="flex items-center justify-between border-b-2 border-teal-900 pb-2 gap-3">
-        <div className="text-right text-[9.5px] leading-snug">
+        <div className="text-right text-p-sm leading-snug">
           <div className="font-bold text-slate-900">المملكة المغربية</div>
           <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
           <div>{[c.academie, c.direction].filter(Boolean).join(' · ')}</div>
@@ -163,12 +163,12 @@ export const UnifiedTimetablePrintDocument: React.FC<
               className="w-11 h-11 object-contain mx-auto mb-0.5"
             />
           )}
-          <div className="text-[9.5px] font-mono-num ltr-inline font-bold text-teal-900">
+          <div className="text-p-sm font-mono-num ltr-inline font-bold text-teal-900">
             {c.annee}
           </div>
         </div>
 
-        <div className="text-left ltr-inline text-[9.5px] leading-snug">
+        <div className="text-left ltr-inline text-p-sm leading-snug">
           <div className="font-bold text-slate-900">Royaume du Maroc</div>
           <div>Ministère de l&apos;Éducation Nationale, du Préscolaire,</div>
           <div>de la Formation Professionnelle et de la Qualification</div>
@@ -180,15 +180,15 @@ export const UnifiedTimetablePrintDocument: React.FC<
       {/* Official Banner */}
       <div className="bg-teal-900 text-white px-4 py-2 rounded-lg border-b-2 border-amber-500 flex items-center justify-between gap-3 print-exact">
         <div>
-          <div className="font-bold text-[13px] leading-tight">
+          <div className="font-bold text-p-lg leading-tight">
             جدول الحصص الأسبوعي الموحد — مادة الرياضيات
           </div>
-          <div className="text-[10px] text-teal-100 mt-0.5">
+          <div className="text-p-sm text-teal-100 mt-0.5">
             {sysMeta.ar} · {uniqueTracksCount} مسالك معتمدة · {classRows.length} أقسام مسندة ·{' '}
             الغلاف الأسبوعي: {formatHoursLabel(totalWeeklyHours)}
           </div>
         </div>
-        <div className="ltr-inline text-left text-[10px] shrink-0">
+        <div className="ltr-inline text-left text-p-sm shrink-0">
           <div className="font-semibold text-amber-200">
             Emploi du Temps Hebdomadaire Unifié
           </div>
@@ -199,7 +199,7 @@ export const UnifiedTimetablePrintDocument: React.FC<
       </div>
 
       {/* Teacher Identity Strip */}
-      <table className="print-grid-table w-full border-collapse text-[9.8px]">
+      <table className="print-grid-table w-full border-collapse text-p-sm">
         <tbody>
           <tr>
             <td className="border border-slate-400 px-2 py-1 w-1/3">
@@ -223,7 +223,7 @@ export const UnifiedTimetablePrintDocument: React.FC<
       </table>
 
       {/* Official Monday–Saturday Hourly Timetable Grid */}
-      <table className="print-grid-table w-full border-collapse text-[9.5px] table-fixed">
+      <table className="print-grid-table w-full border-collapse text-p-sm table-fixed">
         <thead>
           <tr className="bg-teal-900 text-white print-exact">
             <th className="border border-slate-400 py-1.5 px-1.5 text-center w-[72px] font-bold">
@@ -236,8 +236,8 @@ export const UnifiedTimetablePrintDocument: React.FC<
                   p.isAfternoonStart ? 'border-r-2 border-r-amber-400' : ''
                 }`}
               >
-                <div className="font-bold text-[9.5px]">{p.startH}</div>
-                <div className="text-[8px] text-teal-100">{p.endH}</div>
+                <div className="font-bold text-p-sm">{p.startH}</div>
+                <div className="text-p-2xs text-teal-100">{p.endH}</div>
               </th>
             ))}
             <th className="border border-slate-400 py-1.5 px-1 text-center w-[46px] font-bold">
@@ -294,13 +294,13 @@ export const UnifiedTimetablePrintDocument: React.FC<
                       period.isAfternoonStart ? 'border-r-2 border-r-teal-900' : ''
                     }`}
                   >
-                    <div className="font-extrabold text-[10px] text-teal-950 ltr-inline leading-tight">
+                    <div className="font-extrabold text-p-sm text-teal-950 ltr-inline leading-tight">
                       {startingSingle.className}
                     </div>
-                    <div className="text-[8.5px] font-semibold text-slate-700 ltr-inline mt-0.5 leading-tight">
+                    <div className="text-p-xs font-semibold text-slate-700 ltr-inline mt-0.5 leading-tight">
                       {startingSingle.levelShort}
                     </div>
-                    <div className="text-[8px] font-mono-num text-slate-500 ltr-inline mt-0.5">
+                    <div className="text-p-2xs font-mono-num text-slate-500 ltr-inline mt-0.5">
                       {startingSingle.rangeLabel} ({startingSingle.durationHours}h)
                     </div>
                   </td>
@@ -322,10 +322,10 @@ export const UnifiedTimetablePrintDocument: React.FC<
                           key={`${s.levelKey}|${s.classId}|${s.startH}`}
                           className="leading-tight"
                         >
-                          <div className="font-bold text-[9px] text-slate-900 ltr-inline">
+                          <div className="font-bold text-p-xs text-slate-900 ltr-inline">
                             {s.className}
                           </div>
-                          <div className="text-[7.5px] text-slate-600 ltr-inline">
+                          <div className="text-p-2xs text-slate-600 ltr-inline">
                             {s.levelShort}
                           </div>
                         </div>
@@ -366,7 +366,7 @@ export const UnifiedTimetablePrintDocument: React.FC<
 
       {/* Overlap Warning Note (if any exists) */}
       {conflicts.length > 0 && (
-        <div className="border border-amber-400 bg-amber-50 rounded px-2.5 py-1.5 text-[9px] text-amber-950 print-exact">
+        <div className="border border-amber-400 bg-amber-50 rounded px-2.5 py-1.5 text-p-xs text-amber-950 print-exact">
           <strong>تنبيه تنظيمي:</strong> توجد {conflicts.length} حالة تداخل زمني مسجلة في التوقيت (أبرزها يوم{' '}
           {conflicts[0].dayName}: <span className="ltr-inline">{conflicts[0].a.className}</span> مع{' '}
           <span className="ltr-inline">{conflicts[0].b.className}</span>).
@@ -375,10 +375,10 @@ export const UnifiedTimetablePrintDocument: React.FC<
 
       {/* Assigned Classes & Workload Distribution Summary */}
       <div className="avoid-break space-y-1">
-        <div className="text-[10px] font-bold text-teal-950">
+        <div className="text-p-sm font-bold text-teal-950">
           توزيع الأقسام المسندة والغلاف الزمني الأسبوعي المعتمد
         </div>
-        <table className="print-grid-table w-full border-collapse text-[9px]">
+        <table className="print-grid-table w-full border-collapse text-p-xs">
           <thead>
             <tr className="bg-teal-50 text-teal-950 print-exact">
               <th className="border border-slate-400 py-1 px-2 text-right w-36">المستوى / المسلك</th>
@@ -434,7 +434,7 @@ export const UnifiedTimetablePrintDocument: React.FC<
       </div>
 
       {/* Official 3-Column Signature Block */}
-      <table className="print-sig-table w-full border-collapse text-[9.5px] avoid-break">
+      <table className="print-sig-table w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="border border-slate-400 py-1 px-2 w-1/3">توقيع الأستاذ(ة)</th>
@@ -448,13 +448,13 @@ export const UnifiedTimetablePrintDocument: React.FC<
         </thead>
         <tbody>
           <tr>
-            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-[8.5px] text-slate-500">
+            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-p-xs text-slate-500">
               التاريخ والتوقيع: .......................
             </td>
-            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-[8.5px] text-slate-500">
+            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-p-xs text-slate-500">
               التاريخ والتأشيرة: .......................
             </td>
-            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-[8.5px] text-slate-500">
+            <td className="border border-slate-400 h-16 align-bottom px-2 pb-1 text-p-xs text-slate-500">
               بتاريخ: ............. الخاتم والتوقيع:
             </td>
           </tr>

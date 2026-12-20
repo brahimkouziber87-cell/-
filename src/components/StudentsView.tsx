@@ -805,7 +805,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-2xs text-slate-500">
               الدروس متصلة على مدار السنة؛ يُحتسب معدل كل أسدس من فروضه المحروسة فقط.
             </span>
           </div>
@@ -865,7 +865,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       {importPreview.analysis.fileName}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-600 mt-1">
+                  <p className="text-2xs text-slate-600 mt-1">
                     تم اكتشاف <strong className="font-mono-num">{sheets.length}</strong> ورقة صالحة بالملف. راجع الأعمدة والأقسام ثم أكد الاستيراد (يُحفظ تلقائياً نسخة أمان قبل التعديل).
                   </p>
                 </div>
@@ -877,7 +877,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         prev ? { ...prev, showColumnMapper: !prev.showColumnMapper } : prev
                       )
                     }
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 border rounded-md text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 border rounded-md text-2xs font-semibold transition-colors ${
                       importPreview.showColumnMapper
                         ? 'bg-teal-800 text-white border-teal-800'
                         : 'border-teal-300 bg-white text-teal-900 hover:bg-teal-50'
@@ -889,7 +889,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCopyAnonymizedStructure(activeSheet)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 text-[11px]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 text-2xs"
                     title="ينسخ أسماء الأعمدة والصفوف الأولى مع إخفاء جميع أسماء التلاميذ وأرقامهم"
                   >
                     <Copy className="w-3 h-3" />
@@ -920,7 +920,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                             prev ? { ...prev, selectedSheetIdx: idx } : prev
                           )
                         }
-                        className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-lg border text-2xs font-semibold transition-colors ${
                           idx === importPreview.selectedSheetIdx
                             ? 'bg-teal-800 text-white border-teal-800'
                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -962,13 +962,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     ))}
                   </select>
                   {activeSheet.detectedClassName && (
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-2xs text-slate-500">
                       (القسم {activeSheet.formatDetected === 'notescc' ? 'I9' : 'من الملف'}:{' '}
                       <strong className="ltr-inline text-slate-800">{activeSheet.detectedClassName}</strong>)
                     </span>
                   )}
                   {activeSheet.detectedLevelName && (
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-2xs text-slate-500">
                       · المستوى (D9): <strong className="text-slate-800">{activeSheet.detectedLevelName}</strong>
                     </span>
                   )}
@@ -999,7 +999,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                 };
                               });
                             }}
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold transition-colors ${
+                            className={`px-2 py-0.5 rounded text-2xs font-bold transition-colors ${
                               importPreview.targetSemester === sem
                                 ? 'bg-teal-800 text-white shadow-xs'
                                 : 'text-slate-600 hover:text-slate-900'
@@ -1013,7 +1013,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-2xs">
                   {activeSheet.formatDetected === 'notescc' && (
                     <span className="px-2 py-0.5 rounded bg-teal-100 text-teal-950 border border-teal-300 font-bold">
                       ورقة NotesCC الرسمية ✓
@@ -1042,14 +1042,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
 
               {activeSheet.warnings.length > 0 && (
-                <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5">
+                <div className="text-2xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5">
                   {activeSheet.warnings.join(' · ')}
                 </div>
               )}
 
               {/* Manual Column Mapper */}
               {importPreview.showColumnMapper && (
-                <div className="bg-white border border-teal-200 rounded-lg p-3 space-y-3 text-[11px]">
+                <div className="bg-white border border-teal-200 rounded-lg p-3 space-y-3 text-2xs">
                   <div className="font-bold text-teal-950">
                     مطابقة أعمدة ملف الإكسل يدوياً (تتحدث المعاينة أسفله فوراً):
                   </div>
@@ -1254,7 +1254,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
                       {gradeKeys.map((gk) => (
                         <div key={gk}>
-                          <label className="block text-[10.5px] font-mono-num text-slate-600 mb-0.5 ltr-inline">
+                          <label className="block text-2xs font-mono-num text-slate-600 mb-0.5 ltr-inline">
                             {gk === 'ACT' ? 'أنشطة (ACT)' : gk}
                           </label>
                           <select
@@ -1268,7 +1268,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                                 return { ...m, gradeCols: nextGrades };
                               });
                             }}
-                            className="w-full border border-slate-300 rounded px-1.5 py-1 bg-white text-[10.5px]"
+                            className="w-full border border-slate-300 rounded px-1.5 py-1 bg-white text-2xs"
                           >
                             <option value={-1}>—</option>
                             {activeSheet.columnHeaders.map((ch) => (
@@ -1286,7 +1286,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
               {/* Live Sample Preview Table (first 5 rows) */}
               <div className="overflow-x-auto bg-white border border-slate-200 rounded-lg">
-                <table className="w-full border-collapse text-[11px]">
+                <table className="w-full border-collapse text-2xs">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
                       <th className="py-1.5 px-2 text-center w-9">ر.ت</th>
@@ -1340,14 +1340,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   </tbody>
                 </table>
                 {activeSheet.students.length > 5 && (
-                  <div className="px-3 py-1 bg-slate-50 border-t border-slate-100 text-[10.5px] text-slate-500">
+                  <div className="px-3 py-1 bg-slate-50 border-t border-slate-100 text-2xs text-slate-500">
                     ... و <span className="font-mono-num">{activeSheet.students.length - 5}</span> تلاميذ إضافيين في هذه الورقة
                   </div>
                 )}
               </div>
 
               {/* Options */}
-              <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-slate-700">
+              <div className="flex flex-wrap items-center gap-4 text-2xs text-slate-700">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1476,7 +1476,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 </select>
               </div>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-2xs text-slate-600 leading-relaxed">
               ألصق عمود النقط مباشرة بترتيب اللائحة أسفله (نقطة في كل سطر)، أو ألصق جدولاً من عمودين:{' '}
               <span className="ltr-inline font-mono-num">رقم_مسار [Tab] النقطة</span>. يقبل التطبيق الفاصلة العشرية (14,5 أو 14.5).
             </p>
@@ -1488,7 +1488,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               className="w-full text-xs ltr-inline font-mono-num border border-teal-300 rounded-lg p-2 bg-white"
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-teal-900 font-semibold">
+              <span className="text-2xs text-teal-900 font-semibold">
                 النقط الجاهزة للتطبيق:{' '}
                 <span className="font-mono-num">{parsedBatchGrades.validCount}</span> /{' '}
                 <span className="font-mono-num">{classStudents.length}</span>
@@ -1587,7 +1587,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <td className="py-2 px-3 font-medium text-slate-900">
                       <div>{st.fullName}</div>
                       {(st.internalId || st.birthDate) && (
-                        <div className="text-[10px] text-slate-500 font-mono-num mt-0.5">
+                        <div className="text-2xs text-slate-500 font-mono-num mt-0.5">
                           {st.internalId ? `المعرف: ${st.internalId}` : ''}
                           {st.internalId && st.birthDate ? ' · ' : ''}
                           {st.birthDate ? `الازدياد: ${st.birthDate}` : ''}

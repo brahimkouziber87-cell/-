@@ -277,7 +277,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     key={val}
                     type="button"
                     onClick={() => setSemesterScope(val)}
-                    className={`py-1.5 rounded-md text-[11px] font-medium transition-colors ${
+                    className={`py-1.5 rounded-md text-2xs font-medium transition-colors ${
                       semesterScope === val
                         ? 'bg-white text-teal-950 font-semibold shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -303,7 +303,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   key={val}
                   type="button"
                   onClick={() => setOrientation(val)}
-                  className={`py-1.5 rounded-md text-[11px] font-medium transition-colors ${
+                  className={`py-1.5 rounded-md text-2xs font-medium transition-colors ${
                     orientation === val
                       ? 'bg-white text-teal-950 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -546,7 +546,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           {/* Concise KPI Summary Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-              <div className="text-[11px] font-medium text-slate-500">الأسابيع المبرمجة</div>
+              <div className="text-2xs font-medium text-slate-500">الأسابيع المبرمجة</div>
               <div className="text-lg font-bold text-slate-900 mt-0.5 font-mono-num tabular-nums">
                 {scopeStats.weeksCount}{' '}
                 <span className="text-xs font-normal text-slate-500">
@@ -555,7 +555,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-              <div className="text-[11px] font-medium text-slate-500">إرساء الموارد</div>
+              <div className="text-2xs font-medium text-slate-500">إرساء الموارد</div>
               <div className="text-lg font-bold text-teal-900 mt-0.5 font-mono-num tabular-nums">
                 {formatHoursLabel(scopeStats.lessonH)}{' '}
                 <span className="text-xs font-normal text-slate-500">
@@ -564,7 +564,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-              <div className="text-[11px] font-medium text-slate-500">التقويم والدعم</div>
+              <div className="text-2xs font-medium text-slate-500">التقويم والدعم</div>
               <div className="text-lg font-bold text-amber-800 mt-0.5 font-mono-num tabular-nums">
                 {formatHoursLabel(scopeStats.evalH + scopeStats.reviewH)}{' '}
                 <span className="text-xs font-normal text-slate-500">
@@ -573,7 +573,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-3.5">
-              <div className="text-[11px] font-medium text-slate-500">الغلاف الإجمالي</div>
+              <div className="text-2xs font-medium text-slate-500">الغلاف الإجمالي</div>
               <div className="text-lg font-bold text-slate-900 mt-0.5 font-mono-num tabular-nums">
                 {formatHoursLabel(scopeStats.totalH)}{' '}
                 <span className="text-xs font-normal text-slate-500">ساعة فعلية</span>
@@ -699,7 +699,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                                           </>
                                         )}
                                         {docLangMode === 'bilingual' && (
-                                          <span className="ltr-inline text-[11px] text-slate-500 mr-1.5">
+                                          <span className="ltr-inline text-2xs text-slate-500 mr-1.5">
                                             — {ch.fr}
                                           </span>
                                         )}

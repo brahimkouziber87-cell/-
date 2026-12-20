@@ -35,13 +35,13 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
       dir="rtl"
       className={
         isPreview
-          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-[12px] text-slate-900 space-y-4'
-          : 'text-[10.5px] text-slate-900 space-y-3'
+          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4'
+          : 'text-p-sm text-slate-900 space-y-3'
       }
     >
       {/* Official Ministry & School Header */}
       <div className="flex items-center justify-between border-b-2 border-teal-900 pb-2.5 gap-3">
-        <div className="text-right text-[10px] leading-snug">
+        <div className="text-right text-p-sm leading-snug">
           <div className="font-bold text-slate-900">المملكة المغربية</div>
           <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
           <div>
@@ -59,12 +59,12 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
               className="w-12 h-12 object-contain mx-auto mb-1"
             />
           )}
-          <div className="text-[10px] font-mono-num ltr-inline font-bold text-teal-900">
+          <div className="text-p-sm font-mono-num ltr-inline font-bold text-teal-900">
             {c.annee}
           </div>
         </div>
 
-        <div className="text-left ltr-inline text-[10px] leading-snug">
+        <div className="text-left ltr-inline text-p-sm leading-snug">
           <div className="font-bold text-slate-900">Royaume du Maroc</div>
           <div>Ministère de l&apos;Éducation Nationale, du Préscolaire,</div>
           <div>de la Formation Professionnelle et de la Qualification</div>
@@ -79,20 +79,20 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
           <div className="font-bold text-sm">
             التقرير الأسبوعي لأنشطة الحصص المنجزة — مادة الرياضيات
           </div>
-          <div className="text-[11px] text-teal-100">
+          <div className="text-p-base text-teal-100">
             {lv.name} ({semAR}) · من{' '}
             <span className="ltr-inline font-mono-num">{formatDateFR(report.fromDate)}</span> إلى{' '}
             <span className="ltr-inline font-mono-num">{formatDateFR(report.toDate)}</span>
           </div>
         </div>
-        <div className="ltr-inline text-left text-[11px]">
+        <div className="ltr-inline text-left text-p-base">
           <div className="font-semibold text-amber-200">Rapport Hebdomadaire</div>
           <div>{lv.nameFR}</div>
         </div>
       </div>
 
       {/* Summary Identity & Quantitative Overview */}
-      <table className="print-grid-table w-full border-collapse text-[10.5px]">
+      <table className="print-grid-table w-full border-collapse text-p-sm">
         <tbody>
           <tr>
             <td className="border border-slate-400 p-1.5 w-1/2">
@@ -131,7 +131,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
             if (report.classFilter === 'ALL' && cs.entries.length === 0) return null;
             return (
               <div key={cs.classId} className="space-y-1.5">
-                <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-teal-950 print-exact">
+                <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1.5 flex items-center justify-between text-p-base font-bold text-teal-950 print-exact">
                   <span>
                     القسم: <span className="ltr-inline">{cs.className}</span>
                   </span>
@@ -141,7 +141,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                   </span>
                 </div>
 
-                <table className="w-full border-collapse text-[10px]">
+                <table className="w-full border-collapse text-p-sm">
                   <thead>
                     <tr className="bg-teal-900 text-white print-exact">
                       <th className="border border-slate-400 p-1.5 w-[13%] text-center whitespace-nowrap">التاريخ</th>
@@ -200,10 +200,10 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                   }`}
                                 >
                                   <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
-                                  <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
+                                  <div className="ltr-inline font-mono-num text-p-sm whitespace-nowrap">
                                     {formatDateFR(entry.date)}
                                   </div>
-                                  <div className="text-[8.5px] font-semibold text-teal-900 mt-0.5 whitespace-nowrap">
+                                  <div className="text-p-xs font-semibold text-teal-900 mt-0.5 whitespace-nowrap">
                                     {formatSessionDurationAR(entry.sessionHours)}
                                   </div>
                                 </td>
@@ -212,7 +212,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                 <div className="font-semibold text-teal-950">
                                   الدرس {entry.chapterNumber}: {entry.chapterTitleAR}
                                 </div>
-                                <div className="text-[9.5px] text-slate-600 mt-0.5 tabular-nums">
+                                <div className="text-p-sm text-slate-600 mt-0.5 tabular-nums">
                                   [{entry.item.badge}] · {formatSessionDurationAR(entry.sessionHours)}
                                   {entry.status === 'in_progress' ? ' · قيد الإنجاز' : ''}
                                 </div>
@@ -228,7 +228,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                     className={`ltr-inline text-left ${
                                       langMode === 'biof'
                                         ? 'text-slate-900'
-                                        : 'text-[9.5px] text-slate-600 mt-0.5'
+                                        : 'text-p-sm text-slate-600 mt-0.5'
                                     }`}
                                   >
                                     <MathText text={entry.item.fr} />
@@ -259,7 +259,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                             >
                               <td className="border border-slate-400 p-1.5 text-center tabular-nums">
                                 <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
-                                <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
+                                <div className="ltr-inline font-mono-num text-p-sm whitespace-nowrap">
                                   {formatDateFR(entry.date)}
                                 </div>
                               </td>
@@ -267,7 +267,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                                 <div className="font-semibold text-amber-900">
                                   [{entry.entry.kind}]
                                 </div>
-                                <div className="text-[9.5px] text-slate-600">
+                                <div className="text-p-sm text-slate-600">
                                   {formatSessionDurationAR(Number(entry.entry.duration) || 1)}
                                   {entry.chapterTitleAR ? ` · ${entry.chapterTitleAR}` : ''}
                                 </div>
@@ -296,7 +296,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                             >
                               <td className="border border-slate-400 p-1.5 text-center tabular-nums">
                                 <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
-                                <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
+                                <div className="ltr-inline font-mono-num text-p-sm whitespace-nowrap">
                                   {formatDateFR(entry.date)}
                                 </div>
                               </td>
@@ -319,7 +319,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
                           <tr key={`D-${idx}`} className="align-top bg-teal-50/30 print-exact">
                             <td className="border border-slate-400 p-1.5 text-center tabular-nums">
                               <div className="font-semibold whitespace-nowrap">{entry.dayName}</div>
-                              <div className="ltr-inline font-mono-num text-[9.5px] whitespace-nowrap">
+                              <div className="ltr-inline font-mono-num text-p-sm whitespace-nowrap">
                                 {formatDateFR(entry.date)}
                               </div>
                             </td>
@@ -351,7 +351,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
       )}
 
       {/* Signatures Block */}
-      <table className="print-sig-table w-full border-collapse text-[10px] avoid-break">
+      <table className="print-sig-table w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="border border-slate-400 py-1 px-2 w-1/3">توقيع الأستاذ(ة)</th>

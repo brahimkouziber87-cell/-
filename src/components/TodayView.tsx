@@ -1338,7 +1338,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   <span className="ltr-inline font-bold">{match.session.className}</span>
                   {match.levelKey !== state.levelKey && (
                     <span
-                      className={`ltr-inline text-[10.5px] ${
+                      className={`ltr-inline text-2xs ${
                         isCurrentSelection ? 'text-teal-200' : 'text-slate-500'
                       }`}
                     >
@@ -1361,7 +1361,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   </span>
                   {isLive && (
                     <span
-                      className={`text-[10.5px] font-bold ${
+                      className={`text-2xs font-bold ${
                         isCurrentSelection ? 'text-emerald-300' : 'text-emerald-700'
                       }`}
                     >
@@ -1370,7 +1370,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   )}
                   {!isLive && isUpcoming && (
                     <span
-                      className={`text-[10.5px] ${
+                      className={`text-2xs ${
                         isCurrentSelection ? 'text-teal-200' : 'text-sky-700'
                       }`}
                     >
@@ -1488,7 +1488,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                               setSessionHours(s.durationHours);
                               setFreeDuration(Math.min(4, Math.max(1, s.durationHours)));
                             }}
-                            className={`px-2 py-0.5 rounded border text-[11px] font-mono-num transition-colors ${
+                            className={`px-2 py-0.5 rounded border text-2xs font-mono-num transition-colors ${
                               active
                                 ? 'bg-teal-800 text-white border-teal-800'
                                 : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
@@ -1505,7 +1505,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           setSessionHours(fullDayOfficialHours);
                           setFreeDuration(Math.min(4, Math.max(1, fullDayOfficialHours)));
                         }}
-                        className={`px-2 py-0.5 rounded border text-[11px] font-mono-num transition-colors ${
+                        className={`px-2 py-0.5 rounded border text-2xs font-mono-num transition-colors ${
                           selectedSlotKey === 'ALL'
                             ? 'bg-teal-800 text-white border-teal-800'
                             : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
@@ -1562,7 +1562,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </select>
               {detectedSessionHours > 0 ? (
                 sessionHours === detectedSessionHours ? (
-                  <span className="text-[11px] text-emerald-700 font-medium whitespace-nowrap">
+                  <span className="text-2xs text-emerald-700 font-medium whitespace-nowrap">
                     مطابقة للجدول
                   </span>
                 ) : (
@@ -1572,13 +1572,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       setSessionHours(detectedSessionHours);
                       setFreeDuration(Math.min(4, Math.max(1, detectedSessionHours)));
                     }}
-                    className="text-[11px] text-amber-800 hover:underline font-semibold whitespace-nowrap"
+                    className="text-2xs text-amber-800 hover:underline font-semibold whitespace-nowrap"
                   >
                     استرجاع ({formatHoursLabel(detectedSessionHours)} س)
                   </button>
                 )
               ) : (
-                <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                <span className="text-2xs text-slate-400 whitespace-nowrap">
                   افتراضي ({formatHoursLabel(fallbackSessionHours)} س)
                 </span>
               )}
@@ -1625,7 +1625,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         {/* Class Weekly Timetable Quick-Jump & Official Duration Strip */}
         {sortedClassTimetableSlots.length > 0 && (
           <div className="px-4 sm:px-5 py-2.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+            <span className="text-2xs font-semibold text-slate-600 whitespace-nowrap">
               استعمال الزمن الأسبوعي للقسم{' '}
               <span className="ltr-inline text-slate-800">{activeClassConfig?.nom}</span>:
             </span>
@@ -1657,7 +1657,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         setFreeDuration(Math.min(4, Math.max(1, slot.dur)));
                       }
                     }}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-2xs transition-colors ${
                       isActiveSlot
                         ? 'bg-teal-900 text-white border-teal-900 font-semibold'
                         : isSameDay
@@ -2000,7 +2000,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-2xs">
             <span className="font-semibold text-slate-600">إدراج رياضي:</span>
             {MATH_SNIPPETS.map((m) => (
               <button
@@ -2017,7 +2017,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-2xs">
             <span className="font-semibold text-slate-600">مرجع تمرين:</span>
             <select
               value={refBook}
@@ -2129,7 +2129,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           setCopyDateByClass((prev) => ({ ...prev, [cls.id]: e.target.value }))
                         }
                         title={`تاريخ الحصة المستنسخة للقسم ${cls.nom}`}
-                        className="text-[11px] border-0 bg-transparent text-slate-700 px-0.5 py-0.5 w-[112px] ltr-inline focus:outline-none"
+                        className="text-2xs border-0 bg-transparent text-slate-700 px-0.5 py-0.5 w-[112px] ltr-inline focus:outline-none"
                       />
                       <button
                         type="button"
@@ -2403,7 +2403,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 </span>
               </div>
 
-              <div className="text-[11.5px] mb-2 tabular-nums">
+              <div className="text-2xs mb-2 tabular-nums">
                 {clsTodaySessions.length > 0 ? (
                   <span className={clsHasLive ? 'text-emerald-700 font-semibold' : 'text-teal-800 font-medium'}>
                     {clsHasLive ? 'جارية الآن: ' : 'حصة هذا اليوم: '}

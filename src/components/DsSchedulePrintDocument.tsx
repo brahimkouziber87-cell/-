@@ -41,13 +41,13 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
       dir="rtl"
       className={
         isPreview
-          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-[12px] text-slate-900 space-y-4'
-          : 'text-[10.5px] text-slate-900 space-y-3'
+          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4'
+          : 'text-p-sm text-slate-900 space-y-3'
       }
     >
       {/* Official Ministry & School Header */}
       <div className="flex items-center justify-between border-b-2 border-teal-900 pb-2.5 gap-3">
-        <div className="text-right text-[10px] leading-snug">
+        <div className="text-right text-p-sm leading-snug">
           <div className="font-bold text-slate-900">المملكة المغربية</div>
           <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
           <div>
@@ -65,12 +65,12 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
               className="w-12 h-12 object-contain mx-auto mb-1"
             />
           )}
-          <div className="text-[10px] font-mono-num ltr-inline font-bold text-teal-900">
+          <div className="text-p-sm font-mono-num ltr-inline font-bold text-teal-900">
             {c.annee}
           </div>
         </div>
 
-        <div className="text-left ltr-inline text-[10px] leading-snug">
+        <div className="text-left ltr-inline text-p-sm leading-snug">
           <div className="font-bold text-slate-900">Royaume du Maroc</div>
           <div>Ministère de l&apos;Éducation Nationale, du Préscolaire,</div>
           <div>de la Formation Professionnelle et de la Qualification</div>
@@ -85,19 +85,19 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
           <div className="font-bold text-sm">
             البرمجة التوقعية لفروض المراقبة المستمرة المحروسة — مادة الرياضيات
           </div>
-          <div className="text-[11px] text-teal-100">
+          <div className="text-p-base text-teal-100">
             وثيقة تنسيقية موجهة لمكتب السيد الناظر · {semLabel} ·{' '}
             {scope === 'all_levels' ? 'جميع المستويات المسندة' : 'المستوى الحالي'}
           </div>
         </div>
-        <div className="ltr-inline text-left text-[11px]">
+        <div className="ltr-inline text-left text-p-base">
           <div className="font-semibold text-amber-200">Planning Prévisionnel des DS</div>
           <div>Note Ministérielle 142-08</div>
         </div>
       </div>
 
       {/* Identity Strip */}
-      <table className="print-grid-table w-full border-collapse text-[10.5px]">
+      <table className="print-grid-table w-full border-collapse text-p-sm">
         <tbody>
           <tr>
             <td className="border border-slate-400 p-1.5 w-1/2">
@@ -124,7 +124,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
           لا توجد فروض محروسة مطابقة لمعايير التصفية المختارة.
         </div>
       ) : (
-        <table className="print-grid-table w-full border-collapse text-[10px]">
+        <table className="print-grid-table w-full border-collapse text-p-sm">
           <thead>
             <tr className="bg-teal-900 text-white print-exact">
               <th className="border border-slate-400 p-1.5 text-center w-24 whitespace-nowrap">
@@ -161,13 +161,13 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
               >
                 <td className="border border-slate-400 p-1.5 text-center">
                   <div className="font-bold ltr-inline text-slate-900">{row.className}</div>
-                  <div className="text-[9px] text-slate-600 ltr-inline">{row.levelShort}</div>
+                  <div className="text-p-xs text-slate-600 ltr-inline">{row.levelShort}</div>
                 </td>
                 <td className="border border-slate-400 p-1.5 text-center">
                   <div className="font-bold font-mono-num ltr-inline text-teal-950">
                     {row.evalId}
                   </div>
-                  <div className="text-[9px] text-slate-500">س {row.semester}</div>
+                  <div className="text-p-xs text-slate-500">س {row.semester}</div>
                 </td>
                 <td className="border border-slate-400 p-1.5 text-right leading-snug">
                   {langMode !== 'biof' && (
@@ -176,7 +176,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
                     </div>
                   )}
                   {langMode === 'bilingual' && (
-                    <div className="ltr-inline text-[9px] text-slate-600 mt-0.5">
+                    <div className="ltr-inline text-p-xs text-slate-600 mt-0.5">
                       <MathText text={row.chaptersFR} />
                     </div>
                   )}
@@ -198,7 +198,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
                   </div>
                   {row.plannedDate && (
                     <div
-                      className={`text-[8.5px] ${
+                      className={`text-p-xs ${
                         row.isActualDate ? 'text-emerald-800 font-semibold' : 'text-slate-500'
                       }`}
                     >
@@ -212,7 +212,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
                   </div>
                   {row.correctionDate && (
                     <div
-                      className={`text-[8.5px] ${
+                      className={`text-p-xs ${
                         row.isActualCorrection
                           ? 'text-emerald-800 font-semibold'
                           : 'text-slate-500'
@@ -240,7 +240,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
       )}
 
       {/* 3-Column Signature Block */}
-      <table className="print-sig-table w-full border-collapse text-[10px] avoid-break">
+      <table className="print-sig-table w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="border border-slate-400 py-1 px-2 w-1/3">توقيع الأستاذ(ة)</th>
@@ -378,7 +378,7 @@ export const DsScheduleModal: React.FC<DsScheduleModalProps> = ({
             <h3 className="text-sm font-bold text-slate-900">
               مطبوع البرمجة التوقعية للفروض المحروسة (مكتب السيد الناظر)
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-p-base text-slate-500">
               يستخرج التواريخ الفعلية المسجلة أو التوقعية المحسوبة من التوزيع الدوري وجدول الحصص والعطل لتنسيق الفروض بين المواد.
             </p>
           </div>

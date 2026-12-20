@@ -357,7 +357,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md border truncate ${toneClass}`}
+                          className={`text-2xs font-bold px-2 py-0.5 rounded-md border truncate ${toneClass}`}
                         >
                           {item.levelShort}
                         </span>
@@ -371,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-2xs">
                       {isLive && (
                         <span className="inline-flex items-center gap-1 font-bold text-teal-800">
                           <Radio className="w-3 h-3 animate-pulse" />
@@ -395,7 +395,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
 
                     <div className="bg-slate-50 border border-slate-100 rounded-lg p-2 space-y-0.5">
-                      <div className="text-[10.5px] font-semibold text-slate-400">
+                      <div className="text-2xs font-semibold text-slate-400">
                         الفقرة الموالية المقترحة
                       </div>
                       {showArabic && (
@@ -409,7 +409,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           className={`text-left line-clamp-2 leading-relaxed ${
                             langMode === 'biof'
                               ? 'text-xs font-semibold text-slate-800'
-                              : 'text-[11px] text-slate-500'
+                              : 'text-2xs text-slate-500'
                           }`}
                         >
                           <MathText text={item.nextItemFr} />
@@ -448,7 +448,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <h3 className="text-sm font-bold text-slate-900">
                 جدول الحصص الأسبوعي الموحد لكل المستويات
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-2xs text-slate-500">
                 انقر على أي حصة للانتقال الفوري إلى قسمها وتدوين الدرس
               </p>
             </div>
@@ -546,14 +546,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     }`}
                   >
                     <span className="text-xs font-bold">{DAYS_AR[dayNum]}</span>
-                    <span className="text-[10.5px] font-mono-num text-slate-500 tabular-nums">
+                    <span className="text-2xs font-mono-num text-slate-500 tabular-nums">
                       {formatHoursLabel(dayHours)}
                     </span>
                   </div>
 
                   <div className="p-2 space-y-2 flex-1">
                     {slots.length === 0 ? (
-                      <div className="h-full min-h-[96px] flex items-center justify-center text-[11px] text-slate-400">
+                      <div className="h-full min-h-[96px] flex items-center justify-center text-2xs text-slate-400">
                         فراغ / لا حصص
                       </div>
                     ) : (
@@ -576,11 +576,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border truncate ${tone}`}
+                                className={`text-2xs font-bold px-1.5 py-0.5 rounded border truncate ${tone}`}
                               >
                                 {slot.levelShort}
                               </span>
-                              <span className="ltr-inline font-mono-num text-[10.5px] font-bold text-slate-700">
+                              <span className="ltr-inline font-mono-num text-2xs font-bold text-slate-700">
                                 {slot.rangeLabel}
                               </span>
                             </div>
@@ -588,7 +588,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               <span className="font-bold text-slate-900 ltr-inline truncate">
                                 {slot.className}
                               </span>
-                              <span className="text-[10.5px] font-semibold text-teal-800 tabular-nums">
+                              <span className="text-2xs font-semibold text-teal-800 tabular-nums">
                                 {slot.pct}%
                               </span>
                             </div>
@@ -648,7 +648,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {formatHoursLabel(r.lostHours)} / {formatHoursLabel(r.remediationHours)}
                       </div>
                       {r.lostHours > r.remediationHours && (
-                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-semibold">
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-2xs font-semibold">
                           متبقي {formatHoursLabel(r.lostHours - r.remediationHours)} للاستدراك
                         </span>
                       )}
@@ -663,7 +663,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div
                           dir="ltr"
                           className={`truncate text-left ${
-                            langMode === 'biof' ? 'font-medium text-slate-800' : 'text-[11px] text-slate-500'
+                            langMode === 'biof' ? 'font-medium text-slate-800' : 'text-2xs text-slate-500'
                           }`}
                         >
                           <MathText text={r.nextItemFr} />
@@ -698,7 +698,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
             {summary.avgPct}%
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">عبر {classRows.length} قسماً مسجلاً</div>
+          <div className="text-2xs text-slate-500 mt-1">عبر {classRows.length} قسماً مسجلاً</div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -709,7 +709,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
             {summary.delayedCount}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">مقارنة بالتوزيع الدوري الرسمي</div>
+          <div className="text-2xs text-slate-500 mt-1">مقارنة بالتوزيع الدوري الرسمي</div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -720,7 +720,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
             {formatHoursLabel(summary.totalLost)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">مجموع الحصص غير المنجزة</div>
+          <div className="text-2xs text-slate-500 mt-1">مجموع الحصص غير المنجزة</div>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -731,7 +731,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">
             {formatHoursLabel(summary.totalRemediation)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">تعويض وتثبيت التعلمات</div>
+          <div className="text-2xs text-slate-500 mt-1">تعويض وتثبيت التعلمات</div>
         </div>
       </div>
 

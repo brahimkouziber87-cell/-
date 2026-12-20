@@ -778,7 +778,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                   <h3 className="text-sm font-bold text-slate-900">
                     الشبكة التفاعلية لاستعمال الزمن الأسبوعي
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-2xs text-slate-500">
                     اختر قسماً ثم انقر على أي خانة في الجدول لإضافة الحصة أو إزالتها مباشرة.
                   </p>
                 </div>
@@ -799,7 +799,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setGridScope('level')}
-                      className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`px-2.5 py-1 text-2xs font-semibold transition-colors ${
                         gridScope === 'level'
                           ? 'bg-teal-900 text-white'
                           : 'text-slate-600 hover:bg-slate-50'
@@ -810,7 +810,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setGridScope('all')}
-                      className={`px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`px-2.5 py-1 text-2xs font-semibold transition-colors ${
                         gridScope === 'all'
                           ? 'bg-teal-900 text-white'
                           : 'text-slate-600 hover:bg-slate-50'
@@ -825,7 +825,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-600">القسم النشط للتوزيع:</span>
+                <span className="text-2xs font-semibold text-slate-600">القسم النشط للتوزيع:</span>
                 {c.classes.map((cls) => {
                   const isTarget = cls.id === effectiveGridTargetClassId;
                   const clsH = cls.slots.reduce((a, s) => a + Math.max(1, Number(s.dur) || 1), 0);
@@ -834,7 +834,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                       key={cls.id}
                       type="button"
                       onClick={() => setGridTargetClassId(cls.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-2xs font-semibold transition-colors ${
                         isTarget
                           ? 'bg-teal-900 text-white border-teal-900'
                           : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -857,7 +857,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 text-[11px]">
+              <div className="flex items-center gap-1.5 text-2xs">
                 <span className="text-slate-600 font-semibold">مدة النقرة:</span>
                 {[1, 2].map((dVal) => (
                   <button
@@ -878,7 +878,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[11px]">
+            <table className="w-full border-collapse text-2xs">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700">
                   <th className="py-2 px-2.5 text-right font-bold border-l border-slate-200 w-20">
@@ -979,14 +979,14 @@ export const SetupView: React.FC<SetupViewProps> = ({
                             }
                           >
                             {totalEntries === 0 ? (
-                              <span className="text-[10px] opacity-60">+</span>
+                              <span className="text-2xs opacity-60">+</span>
                             ) : (
                               <>
                                 {currentMatches.map((m, mi) => (
                                   <span key={`c-${mi}`} className="leading-tight font-bold">
                                     <span className="ltr-inline">{m.cls.nom}</span>
                                     {m.isStart && Number(m.slot.dur) > 1 && (
-                                      <span className="block text-[9px] font-normal opacity-90">
+                                      <span className="block text-2xs font-normal opacity-90">
                                         {formatSessionDurationAR(Number(m.slot.dur))}
                                       </span>
                                     )}
@@ -995,16 +995,16 @@ export const SetupView: React.FC<SetupViewProps> = ({
                                 {otherMatches.map((o, oi) => (
                                   <span
                                     key={`o-${oi}`}
-                                    className="leading-tight text-[10px] font-semibold"
+                                    className="leading-tight text-2xs font-semibold"
                                   >
                                     <span className="ltr-inline">{o.className}</span>
-                                    <span className="block text-[9px] opacity-75 ltr-inline">
+                                    <span className="block text-2xs opacity-75 ltr-inline">
                                       ({o.levelShort})
                                     </span>
                                   </span>
                                 ))}
                                 {isClash && (
-                                  <span className="text-[9px] font-bold text-red-700">تعارض!</span>
+                                  <span className="text-2xs font-bold text-red-700">تعارض!</span>
                                 )}
                               </>
                             )}
@@ -1125,7 +1125,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                       <button
                         type="button"
                         onClick={() => sortClassSlots(ci)}
-                        className="text-[11px] text-teal-800 hover:underline font-medium"
+                        className="text-2xs text-teal-800 hover:underline font-medium"
                       >
                         ترتيب زمني (الاثنين ← السبت)
                       </button>
@@ -1180,7 +1180,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                           className="ltr-inline font-mono-num border border-slate-300 rounded px-2 py-1 bg-white"
                         />
                         {endStr && (
-                          <span className="ltr-inline font-mono-num text-[11px] text-slate-500">
+                          <span className="ltr-inline font-mono-num text-2xs text-slate-500">
                             → {endStr}
                           </span>
                         )}
@@ -1195,7 +1195,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                           <option value={4}>4 ساعات</option>
                         </select>
                         {rowHasConflict && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700">
+                          <span className="inline-flex items-center gap-1 text-2xs font-semibold text-red-700">
                             <AlertTriangle className="w-3 h-3" />
                             تعارض
                           </span>
@@ -1526,7 +1526,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                     <div className="text-xs font-bold text-slate-900 truncate">
                       {grp.cover}
                     </div>
-                    <div className="text-[11px] text-slate-500 ltr-inline">
+                    <div className="text-2xs text-slate-500 ltr-inline">
                       {grp.short}
                     </div>
                   </div>
@@ -1557,15 +1557,15 @@ export const SetupView: React.FC<SetupViewProps> = ({
                             {levelPeriodLabel(lv)}
                           </button>
                           {isCurrent ? (
-                            <span className="text-[10px] font-semibold text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">
+                            <span className="text-2xs font-semibold text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">
                               مفتوح حالياً
                             </span>
                           ) : isSaved ? (
-                            <span className="text-[10px] font-medium text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded shrink-0">
+                            <span className="text-2xs font-medium text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded shrink-0">
                               محفوظ
                             </span>
                           ) : (
-                            <span className="text-[10px] text-slate-500 shrink-0">
+                            <span className="text-2xs text-slate-500 shrink-0">
                               افتراضي
                             </span>
                           )}
@@ -1576,7 +1576,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onSwitchLevel(lv.key)}
-                              className="px-2 py-0.5 text-[11px] font-semibold text-teal-900 border border-slate-200 rounded hover:bg-slate-50"
+                              className="px-2 py-0.5 text-2xs font-semibold text-teal-900 border border-slate-200 rounded hover:bg-slate-50"
                             >
                               فتح
                             </button>
@@ -1598,7 +1598,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
                                 ? `حذف ${lv.name}`
                                 : 'مسح بيانات هذا المستوى'
                             }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 rounded border border-red-200/70"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-2xs font-semibold text-red-700 hover:bg-red-50 rounded border border-red-200/70"
                           >
                             <Trash2 className="w-3 h-3" />
                             حذف
