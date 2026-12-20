@@ -1313,9 +1313,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   className="text-xs font-semibold text-slate-800 border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:outline-none focus:border-teal-700"
                 >
                   <option value="amiri">أميري + عناوين IBM Plex (رسمي)</option>
-                  <option value="noto_naskh">نوتو نسخ + عناوين القاهرة (طباعة واضحة)</option>
                   <option value="ibm_plex">IBM Plex عربي (كامل)</option>
-                  <option value="cairo">القاهرة (كامل)</option>
                 </select>
 
                 <select

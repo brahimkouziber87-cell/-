@@ -68,16 +68,8 @@
   --ui-font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 }
 
-#app-shell[data-ui-font="cairo"] {
-  --ui-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
-}
-
-#app-shell[data-ui-font="noto_naskh"] {
-  --ui-font: "Noto Naskh Arabic", "IBM Plex Sans Arabic", Georgia, serif;
-}
-
 #app-shell[data-ui-font="amiri"] {
-  --ui-font: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+  --ui-font: "Amiri", "Traditional Arabic", serif;
 }
 
 #app-shell[data-ui-size="sm"] {
@@ -535,18 +527,6 @@
 .a4-preview-sheet.print-font-ibm_plex,
 #print-area.print-font-ibm_plex {
   --print-font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
-}
-
-.a4-preview-sheet.print-font-noto_naskh,
-#print-area.print-font-noto_naskh {
-  --print-font: "Noto Naskh Arabic", "Amiri", "Traditional Arabic", serif;
-  --print-head-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
-}
-
-.a4-preview-sheet.print-font-cairo,
-#print-area.print-font-cairo {
-  --print-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
-  --print-head-font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
 }
 
 /* العناوين: أشرطة الأقسام ورؤوس الجداول تأخذ خط العناوين المقترن */
