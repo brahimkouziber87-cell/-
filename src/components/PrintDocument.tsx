@@ -501,6 +501,23 @@ function chunkArray<T>(items: T[], size: number): T[][] {
 }
 
 /** أصناف قالب الألوان وحدها: لمعاينات الوثائق الثانوية داخل الواجهة كي تتبع قالب ألوان الدفتر. */
+/** لون وسم نوع العنصر في صفحات الدروس (تعريف، خاصية، مبرهنة…). الأنواع غير المعروفة تأخذ الوسم المحايد. */
+const PRINT_BADGE_VARIANT: Record<string, string> = {
+  'تذكير': 'rap',
+  'نشاط بنائي': 'act',
+  'تعريف': 'def',
+  'خاصية': 'prop',
+  'مبرهنة': 'thm',
+  'طريقة': 'meth',
+  'تطبيق': 'app',
+  TICE: 'tice',
+  'نشاط TICE': 'tice',
+};
+
+const PrintBadge: React.FC<{ label: string }> = ({ label }) => (
+  <span className={`print-badge print-badge-${PRINT_BADGE_VARIANT[label] ?? 'other'}`}>{label}</span>
+);
+
 export function getPrintPaletteScopeClasses(options: PrintOptions): string {
   const themeClass =
     options.colorTheme === 'ink_saver' ? 'print-theme-ink-saver' : 'print-theme-official';
@@ -2416,7 +2433,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     {curLv.diagnosticItems.map((item) => (
                       <tr key={item.id}>
                         <td className="border border-slate-400 p-1.5">
-                          <strong>[{item.badge}]</strong>{' '}
+                          <PrintBadge label={item.badge} />
                           {langMode !== 'biof' && <MathText text={item.ar} />}
                           {langMode === 'bilingual' && (
                             <div className="ltr-inline text-[length:calc(var(--print-base-size)*0.818)] text-slate-600">
@@ -2640,7 +2657,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                                 return (
                                   <tr
                                     key={`sec-${row.secIdx}-${rowIdx}`}
-                                    className="bg-teal-50 font-bold text-teal-950 print-exact"
+                                    className="print-sec-row bg-teal-50 font-bold text-teal-950 print-exact"
                                   >
                                     <td
                                       colSpan={curCfg.classes.length + 2}
@@ -2666,19 +2683,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                               if (row.kind === 'item') {
                                 const it = row.item;
-                                const anyDone = curCfg.classes.some((k) =>
-                                  Boolean(getLogEntry(curState, k.id, it.id).date)
-                                );
                                 return (
                                   <tr key={it.id}>
                                     <td className="border border-slate-400 p-1">
-                                      <span className="ml-1 font-mono">
-                                        {anyDone ? '☑' : '☐'}
-                                      </span>
-                                      <strong>[{it.badge}]</strong>{' '}
+                                      <PrintBadge label={it.badge} />
                                       {langMode !== 'biof' && <MathText text={it.ar} />}
                                       {langMode === 'bilingual' && (
-                                        <div className="ltr-inline text-[length:calc(var(--print-base-size)*0.773)] text-slate-600 pr-4">
+                                        <div className="print-item-fr ltr-inline text-[length:calc(var(--print-base-size)*0.727)] text-slate-500">
                                           <MathText text={it.fr} />
                                         </div>
                                       )}
@@ -2774,8 +2785,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                               return (
                                 <tr key={fs.id} className="bg-amber-50/40 print-exact">
                                   <td className="border border-slate-400 p-1">
-                                    <span className="ml-1 font-mono">☑</span>
-                                    <strong>[{fs.kind}]</strong> {fs.title} (
+                                    <PrintBadge label={fs.kind} />
+                                    {fs.title} (
                                     {formatSessionDurationAR(Number(fs.duration) || 1)})
                                     {freeSessionDetail(fs, curState.freeSessions)
                                       ? ` — ${freeSessionDetail(fs, curState.freeSessions)}`

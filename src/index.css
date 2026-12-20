@@ -2398,3 +2398,88 @@ table.print-layout-frame > tfoot > tr > td {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   صفحات الدروس: وسوم أنواع العناصر وفصل الفقرات الكبرى
+   ========================================================================== */
+:is(.a4-preview-sheet, #print-area) .print-badge {
+  display: inline-block;
+  margin-inline-end: 0.35em;
+  padding: 0 0.38em;
+  border: 1px solid var(--badge-border);
+  border-radius: 3px;
+  background-color: var(--badge-bg);
+  color: var(--badge-text);
+  font-family: var(--print-head-font, inherit);
+  font-size: 0.84em;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  vertical-align: 0.06em;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  --badge-text: #334155;
+  --badge-bg: #f1f5f9;
+  --badge-border: #94a3b8;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-badge-act {
+  --badge-text: #9a3412;
+  --badge-bg: #fff7ed;
+  --badge-border: #fdba74;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-badge-def {
+  --badge-text: #1e3a8a;
+  --badge-bg: #eff6ff;
+  --badge-border: #93c5fd;
+}
+
+/* الخاصية بلون قالب الدفتر */
+:is(.a4-preview-sheet, #print-area) .print-badge-prop {
+  --badge-text: var(--print-primary-dark);
+  --badge-bg: var(--print-soft);
+  --badge-border: var(--print-border-soft);
+}
+
+/* المبرهنة بالذهبي وبإطار أسمك: تُرى حتى بالأبيض والأسود */
+:is(.a4-preview-sheet, #print-area) .print-badge-thm {
+  --badge-text: #78350f;
+  --badge-bg: #fffbeb;
+  --badge-border: #d97706;
+  border-width: 1.5px;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-badge-meth {
+  --badge-text: #581c87;
+  --badge-bg: #faf5ff;
+  --badge-border: #c4b5fd;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-badge-app {
+  --badge-text: #14532d;
+  --badge-bg: #f0fdf4;
+  --badge-border: #86efac;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-badge-tice {
+  --badge-text: #164e63;
+  --badge-bg: #ecfeff;
+  --badge-border: #67e8f9;
+}
+
+/* الحبر الاقتصادي: وسوم بيضاء بإطار رمادي */
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver .print-badge {
+  --badge-text: #111827;
+  --badge-bg: #ffffff;
+  --badge-border: #6b7280;
+}
+
+/* خط أوضح فوق كل فقرة كبرى (I، II…) في نمط الجداول الافتراضي */
+:is(.a4-preview-sheet, #print-area).print-table-editorial tr.print-sec-row > td {
+  border-top: 1.5px solid var(--print-primary) !important;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver.print-table-editorial tr.print-sec-row > td {
+  border-top-color: #111827 !important;
+}
