@@ -52,6 +52,7 @@ import { PlanView } from './components/PlanView';
 import {
   DEFAULT_PRINT_OPTIONS,
   PrintDocument,
+  getPrintPaletteScopeClasses,
   buildPrintTableCustomColorCss,
   getPrintRootClasses,
   resolveInstitutionLogo,
@@ -1327,6 +1328,7 @@ export default function App() {
   const currentTabLabel =
     NAV_ITEMS.find((n) => n.key === tab)?.label || 'دفتر النصوص';
   const sharedPrintAreaClasses = getPrintRootClasses(printOptions);
+  const printPaletteScopeClasses = getPrintPaletteScopeClasses(printOptions);
 
   return (
     <>
@@ -1725,6 +1727,7 @@ export default function App() {
               {tab === 'weekly' && (
                 <WeeklyReportView
                   state={state}
+                  paletteScopeClassName={printPaletteScopeClasses}
                   curriculum={curriculum}
                   activeDate={activeDate}
                   langMode={langMode}
@@ -1758,6 +1761,7 @@ export default function App() {
               {tab === 'evals' && (
                 <EvaluationsView
                   state={state}
+                  paletteScopeClassName={printPaletteScopeClasses}
                   curriculum={curriculum}
                   langMode={langMode}
                   onUpdateState={handleUpdateState}

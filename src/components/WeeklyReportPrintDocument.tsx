@@ -17,6 +17,8 @@ interface WeeklyReportPrintDocumentProps {
   state: SemesterState;
   curriculum: BuiltCurriculum;
   isPreview?: boolean;
+  /** أصناف قالب ألوان الطباعة، لتتبع المعاينة قالب ألوان الدفتر */
+  paletteScopeClassName?: string;
 }
 
 export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps> = ({
@@ -24,6 +26,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
   state,
   curriculum,
   isPreview = false,
+  paletteScopeClassName = '',
 }) => {
   const { report, langMode, teacherNote } = payload;
   const c = state.config;
@@ -35,7 +38,7 @@ export const WeeklyReportPrintDocument: React.FC<WeeklyReportPrintDocumentProps>
       dir="rtl"
       className={
         isPreview
-          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4'
+          ? `bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4 ${paletteScopeClassName}`
           : 'text-p-sm text-slate-900 space-y-3'
       }
     >
