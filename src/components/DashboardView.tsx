@@ -133,6 +133,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const { classRows, weeklySlotsByDay, daySessions, conflicts } = homeSummary;
 
+  // أقرب يوم لاحق فيه حصص في الجدول الأسبوعي (للحالة الفارغة)
+  const nextScheduledDate = useMemo(() => {
+    for (let d = 1; d <= 7; d++) {
+      const iso = shiftDateISO(activeDate, d);
+      if ((weeklySlotsByDay[parseIsoDate(iso).getDay()] || []).length > 0) return iso;
+    }
+    return null;
+  }, [activeDate, weeklySlotsByDay]);
+  const hasAnyProgress = classRows.some((r) => r.pct > 0);
+
   const levelToneMap = useMemo(() => {
     const map = new Map<string, string>();
     const uniqueLevels = Array.from(new Set(classRows.map((r) => r.levelKey)));
@@ -326,13 +336,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {daySessions.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
-            <p className="text-sm font-semibold text-slate-700">
-              لا توجد حصص مبرمجة في هذا التاريخ عبر المستويات المحفوظة
+          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-slate-600">
+              لا حصص مبرمجة في هذا اليوم.
             </p>
-            <p className="text-xs text-slate-500">
-              يمكنك اختيار يوم آخر من الأعلى، أو النقر على أي حصة في الجدول الأسبوعي الموحد أسفله للانتقال وتدوينها مباشرة.
-            </p>
+            {nextScheduledDate && (
+              <button
+                type="button"
+                onClick={() => onChangeDate(nextScheduledDate)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors"
+              >
+                <span>
+                  أقرب يوم بحصص: {DAYS_AR[parseIsoDate(nextScheduledDate).getDay()]}{' '}
+                  <span className="ltr-inline font-mono-num">{formatDateFR(nextScheduledDate)}</span>
+                </span>
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 p-4">
@@ -735,8 +755,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Progress Chart */}
-      {classRows.length > 0 && (
+      {/* Progress Chart: لا يُرسم فارغا عند 0% في كل الأقسام */}
+      {classRows.length > 0 && !hasAnyProgress && (
+        <div className="bg-white border border-dashed border-slate-300 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-slate-600">
+            سيظهر مبيان نسبة الإنجاز حسب الأقسام بعد تدوين أول حصة.
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpenTab('today')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-900 rounded-lg hover:bg-teal-950 transition-colors"
+          >
+            <CalendarCheck2 className="w-3.5 h-3.5" />
+            <span>سجّل أول حصة</span>
+          </button>
+        </div>
+      )}
+      {classRows.length > 0 && hasAnyProgress && (
         <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
           <h3 className="text-sm font-bold text-slate-900 mb-4">
             نسبة إنجاز المقرر حسب كل قسم (%)
