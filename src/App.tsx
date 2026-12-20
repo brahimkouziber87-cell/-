@@ -1452,25 +1452,25 @@ export default function App() {
               </button>
 
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-sm font-bold text-slate-900 whitespace-nowrap shrink-0">
+                <h1 className="text-sm font-bold text-slate-900 whitespace-nowrap min-w-0 truncate" title={currentTabLabel}>
                   {currentTabLabel}
                 </h1>
-                <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
+                <span className="text-slate-300 hidden sm:inline lg:hidden xl:inline" aria-hidden="true">
                   /
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSelectTab('norms')}
                   title={`${curriculum.level.name} — الموسم ${state.config.annee}`}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors truncate"
+                  className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors truncate"
                 >
                   <span className="font-medium text-slate-700 truncate">
                     {curriculum.level.short}
                   </span>
-                  <span className="hidden xl:inline text-slate-300" aria-hidden="true">
+                  <span className="hidden 2xl:inline text-slate-300" aria-hidden="true">
                     ·
                   </span>
-                  <span className="hidden xl:inline tabular-nums whitespace-nowrap">
+                  <span className="hidden 2xl:inline tabular-nums whitespace-nowrap">
                     {state.config.annee}
                     {curriculum.level.weeklyHours !== undefined &&
                       ` · ${curriculum.level.weeklyHours} س/أسبوع`}
@@ -1499,33 +1499,18 @@ export default function App() {
                 </select>
               )}
 
-              {/* Compact Language Switcher integrated in header */}
-              <div
-                className="hidden md:inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-2xs"
-                role="group"
+              {/* لغة عرض البرنامج: قائمة صغيرة واحدة بدل ثلاثة أزرار، لترك مساحة لعنوان الصفحة */}
+              <select
                 aria-label="لغة عرض البرنامج"
+                title="لغة عرض البرنامج"
+                value={langMode}
+                onChange={(e) => handleLangChange(e.target.value as LangMode)}
+                className="hidden md:inline-block text-2xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 rounded-lg px-2 py-1 focus:outline-none focus:border-teal-700"
               >
-                {(
-                  [
-                    ['bilingual', 'ثنائي AR/FR'],
-                    ['ar', 'عربية'],
-                    ['biof', 'BIOF'],
-                  ] as Array<[LangMode, string]>
-                ).map(([m, label]) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => handleLangChange(m)}
-                    className={`px-2 py-1 rounded-md whitespace-nowrap transition-colors ${
-                      langMode === m
-                        ? 'bg-white text-teal-950 font-semibold shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+                <option value="bilingual">ثنائي AR/FR</option>
+                <option value="ar">عربية</option>
+                <option value="biof">BIOF</option>
+              </select>
 
               {/* Quiet Search Trigger */}
               <button
@@ -1539,7 +1524,7 @@ export default function App() {
               >
                 <Search className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden lg:inline">بحث...</span>
-                <span className="hidden xl:inline text-2xs font-mono-num text-slate-400 ltr-inline">
+                <span className="hidden 2xl:inline text-2xs font-mono-num text-slate-400 ltr-inline">
                   Ctrl+K
                 </span>
               </button>
@@ -1548,10 +1533,12 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenOutputPreview}
+                  title="معاينة الدفتر"
+                  aria-label="معاينة الدفتر"
                   className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:text-teal-950 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <Eye className="w-3.5 h-3.5 text-teal-800" />
-                  <span>معاينة الدفتر</span>
+                  <span className="hidden 2xl:inline">معاينة الدفتر</span>
                 </button>
               )}
 
@@ -1579,10 +1566,12 @@ export default function App() {
                     window.print();
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 shadow-xs transition-colors whitespace-nowrap shrink-0"
+                title="طباعة / PDF"
+                aria-label="طباعة / PDF"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold bg-teal-900 text-white rounded-lg hover:bg-teal-950 shadow-xs transition-colors whitespace-nowrap shrink-0"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>طباعة / PDF</span>
+                <span className="hidden sm:inline">طباعة / PDF</span>
               </button>
             </div>
           </header>
