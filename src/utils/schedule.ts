@@ -245,6 +245,11 @@ export function freeSessionDetail(
  * - 'all': اليوم كله ضائع (الصيغة القديمة بلا slotStart، أو حصة ضائعة بلا تحديد)
  * - مجموعة بدايات الحصص الضائعة وحدها (حصة من يوم فيه حصتان منفصلتان)
  */
+function normSlotStart(h: string): string {
+  const m = h.trim().match(/^(\d{1,2}):(\d{2})$/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : h.trim();
+}
+
 export function lostSlotsByDate(
   state: SemesterState,
   classId: string
@@ -259,7 +264,7 @@ export function lostSlotsByDate(
     }
     if (cur === 'all') return;
     const set = cur ?? new Set<string>();
-    set.add(fs.slotStart);
+    set.add(normSlotStart(fs.slotStart));
     map.set(fs.date, set);
   });
   return map;
@@ -267,7 +272,7 @@ export function lostSlotsByDate(
 
 function isLostSlot(map: Map<string, 'all' | Set<string>>, date: string, h: string): boolean {
   const v = map.get(date);
-  return v === 'all' || (v instanceof Set && v.has(h));
+  return v === 'all' || (v instanceof Set && v.has(normSlotStart(h)));
 }
 
 function isWholeDayLost(map: Map<string, 'all' | Set<string>>, date: string): boolean {
@@ -423,7 +428,7 @@ export function getOfficialClassDateSlotDurations(
   // يبقى كما كان: تُعاد كل الحصص حتى لا يتغير سلوك المعطيات القديمة.
   const lost = lostSlotsByDate(state, classId).get(dateStr);
   const kept =
-    lost instanceof Set ? daySlots.filter((s) => !lost.has(s.h)) : daySlots;
+    lost instanceof Set ? daySlots.filter((s) => !lost.has(normSlotStart(s.h))) : daySlots;
   return (kept.length ? kept : daySlots).map((s) => Math.max(1, Number(s.dur) || 1));
 }
 

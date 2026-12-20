@@ -732,7 +732,7 @@ export default function App() {
   );
   const setPrintOptions = useCallback((next: PrintOptions) => {
     setPrintOptionsState(next);
-    savePrintOptions(next);
+    if (!tabReadOnlyRef.current) savePrintOptions(next);
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -746,7 +746,7 @@ export default function App() {
   const [uiTypography, setUiTypographyState] = useState<UiTypographyPrefs>(() => loadUiTypography());
   const handleChangeUiTypography = useCallback((next: UiTypographyPrefs) => {
     setUiTypographyState(next);
-    saveUiTypography(next);
+    if (!tabReadOnlyRef.current) saveUiTypography(next);
   }, []);
   const [activeDate, setActiveDate] = useState<string>(() => isoDate(new Date()));
   const [activeClassId, setActiveClassId] = useState<string>(() => {
@@ -760,6 +760,7 @@ export default function App() {
   );
   const setSidebarMode = useCallback((next: DesktopSidebarMode) => {
     setSidebarModeState(next);
+    if (tabReadOnlyRef.current) return;
     try {
       localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
     } catch {
@@ -769,10 +770,12 @@ export default function App() {
   const handleToggleSidebarVisible = useCallback(() => {
     setSidebarModeState((prev) => {
       const next: DesktopSidebarMode = prev === 'hidden' ? 'expanded' : 'hidden';
-      try {
-        localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
-      } catch {
-        // ignore storage errors
+      if (!tabReadOnlyRef.current) {
+        try {
+          localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+        } catch {
+          // ignore storage errors
+        }
       }
       return next;
     });
@@ -780,10 +783,12 @@ export default function App() {
   const handleToggleSidebarCompact = useCallback(() => {
     setSidebarModeState((prev) => {
       const next: DesktopSidebarMode = prev === 'compact' ? 'expanded' : 'compact';
-      try {
-        localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
-      } catch {
-        // ignore storage errors
+      if (!tabReadOnlyRef.current) {
+        try {
+          localStorage.setItem(SIDEBAR_MODE_STORAGE_KEY, next);
+        } catch {
+          // ignore storage errors
+        }
       }
       return next;
     });
@@ -990,10 +995,13 @@ export default function App() {
   const handleSwitchLevel = useCallback(
     (nextKey: string, preferredClassId?: string) => {
       if (!CURRICULA[nextKey]) return;
-      if (hiddenLevelKeys.includes(nextKey)) {
+      const readOnly = tabReadOnlyRef.current;
+      if (!readOnly && hiddenLevelKeys.includes(nextKey)) {
         setHiddenLevelKeys(restoreHiddenLevelKeys([nextKey]));
       }
-      saveActiveLevelKey(nextKey);
+      if (!readOnly) {
+        saveActiveLevelKey(nextKey);
+      }
       const loaded = loadSemesterState(nextKey);
       setState(loaded);
       setSelectedAllLevelKeys((prev) =>
@@ -1010,7 +1018,7 @@ export default function App() {
       const savedLevelLang = loadLevelLangMode(nextKey);
       if (savedLevelLang) {
         setLangMode(savedLevelLang);
-        saveLangMode(savedLevelLang);
+        if (!readOnly) saveLangMode(savedLevelLang);
       }
       setLessonSheetToPrint(null);
       setWeeklyReportToPrint(null);
@@ -1025,8 +1033,10 @@ export default function App() {
 
   const handleLangChange = (mode: LangMode) => {
     setLangMode(mode);
-    saveLangMode(mode);
-    saveLevelLangMode(levelKey, mode);
+    if (!tabReadOnlyRef.current) {
+      saveLangMode(mode);
+      saveLevelLangMode(levelKey, mode);
+    }
   };
 
   const handleReplaceState = useCallback(
@@ -1129,6 +1139,7 @@ export default function App() {
   const handleRestoreLevels = useCallback(
     (keysToRestore: string[]) => {
       if (keysToRestore.length === 0) return;
+      if (blockIfReadOnly(showToast)) return;
       const nextHidden = restoreHiddenLevelKeys(keysToRestore);
       setHiddenLevelKeys(nextHidden);
       showToast(

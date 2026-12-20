@@ -1027,6 +1027,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     });
 
     const undoCopy = () => {
+      if (blockIfReadOnly(onToast)) return;
       onUpdateState((prev) => {
         const real = { ...prev.real };
         previousTargetEntries.forEach(([key, entry]) => {
@@ -1089,6 +1090,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   const handleUndoItem = (itemId: string) => {
+    if (blockIfReadOnly(onToast)) return;
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
       delete nextReal[`${activeClassId}|${itemId}`];

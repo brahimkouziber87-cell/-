@@ -75,7 +75,9 @@ export function createTabLock(
       if (!readOnly && since > 0) post('active');
     } else if (m.t === 'active') {
       lastActiveSeen = Date.now();
-      if (!readOnly && (since === 0 || m.since > since)) set(true);
+      if (!readOnly && (since === 0 || m.since > since || (m.since === since && m.id > id))) {
+        set(true);
+      }
     } else if (m.t === 'takeover') {
       lastActiveSeen = Date.now();
       set(true);

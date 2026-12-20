@@ -42,6 +42,7 @@ import {
 import { DsScheduleModal, type DsSchedulePrintPayload } from './DsSchedulePrintDocument';
 import { MathText } from './MathText';
 import { makeUid } from '../utils/storage';
+import { blockIfReadOnly } from '../utils/tabLock';
 
 interface EvaluationsViewProps {
   state: SemesterState;
@@ -126,6 +127,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
   };
 
   const applyZeroGradeForUnjustified = (classId: string, entry: EvalAbsentStudent) => {
+    if (blockIfReadOnly((msg) => onToast?.(msg))) return;
     onUpdateState((prev) => ({
       ...prev,
       students: prev.students.map((st) =>
@@ -165,6 +167,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
     if (!files || files.length === 0) return;
     const pickedFiles = Array.from(files);
     e.target.value = '';
+    if (blockIfReadOnly((msg) => onToast?.(msg))) return;
     setImportingPaper(true);
     try {
       const { attachment, notice } = await importEvalPaperFiles(

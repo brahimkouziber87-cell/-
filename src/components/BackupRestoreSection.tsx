@@ -12,6 +12,7 @@ import {
   mapLegacyLevelCode,
   markBackupExported,
   normalizeState,
+  restoreHiddenLevelKeys,
   restoreSafetySnapshot,
   storeImportedLevels,
 } from '../utils/storage';
@@ -101,8 +102,13 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
         if (parsed.archiveVersion && parsed.levels && typeof parsed.levels === 'object') {
           const { saved, failed } = storeImportedLevels(parsed.levels);
           const count = saved.length;
-          if (saved.includes(state.levelKey)) {
-            onReplaceState(loadLevelState(state.levelKey));
+          if (count > 0) {
+            restoreHiddenLevelKeys(saved);
+            if (saved.includes(state.levelKey)) {
+              onReplaceState(loadLevelState(state.levelKey));
+            } else {
+              onReplaceState(loadLevelState(saved[0]), saved[0]);
+            }
           }
           onToast(
             failed
@@ -123,11 +129,13 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
           const { saved } = storeImportedLevels({ [mappedKey]: parsed });
           const annualKey = saved[0];
           if (!annualKey) throw new Error('import failed');
+          restoreHiddenLevelKeys([annualKey]);
           onReplaceState(loadLevelState(annualKey), annualKey !== state.levelKey ? annualKey : undefined);
           onToast('تم استيراد معطيات الأسدس ودمجها في الدفتر السنوي، مع حفظ نقطة أمان للرجوع');
           return;
         }
         const targetKey = mappedKey || state.levelKey;
+        restoreHiddenLevelKeys([targetKey]);
         const norm = normalizeState(parsed, targetKey);
         onReplaceState(norm, targetKey !== state.levelKey ? targetKey : undefined);
         onToast('تم استيراد البيانات مع حفظ نقطة أمان تلقائية للرجوع عند الحاجة');
