@@ -707,7 +707,7 @@ export const BookView: React.FC<BookViewProps> = ({
                             <td className="py-2 px-3 font-medium text-slate-900">
                               {st.fullName}
                               {st.internalId && (
-                                <span className="mr-2 text-[11px] font-normal text-slate-500 font-mono-num tabular-nums">
+                                <span className="mr-2 text-2xs font-normal text-slate-500 font-mono-num tabular-nums">
                                   #{st.internalId}
                                 </span>
                               )}
@@ -887,7 +887,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <span className="font-mono-num text-[11px] text-slate-600 tabular-nums">
+                            <span className="font-mono-num text-2xs text-slate-600 tabular-nums">
                               {doneCnt}/{chapter.items.length} · {formatHoursLabel(loggedHours)} س
                             </span>
                           </div>
@@ -1135,7 +1135,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                   <span className="ltr-inline">{cls.nom}</span> · التاريخ والملاحظات
                                 </div>
                                 {slotSummary && (
-                                  <div className="mt-0.5 text-[10.5px] font-normal text-slate-500 font-mono-num">
+                                  <div className="mt-0.5 text-2xs font-normal text-slate-500 font-mono-num">
                                     استعمال الزمن: {slotSummary}
                                   </div>
                                 )}
@@ -1694,7 +1694,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                           </div>
 
                                           {!v.date && sug && (
-                                            <div className="text-[11px] text-slate-500 font-mono-num">
+                                            <div className="text-2xs text-slate-500 font-mono-num">
                                               مقترح: <span className="ltr-inline">{formatDateFR(sug)}</span>
                                             </div>
                                           )}
@@ -1720,7 +1720,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                                   onChange={(e) =>
                                                     updateCell(cls.id, it.id, 'status', e.target.value)
                                                   }
-                                                  className="flex-1 min-w-0 text-[11px] border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
+                                                  className="flex-1 min-w-0 text-2xs border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700"
                                                 >
                                                   <option value="done">منجز بالكامل</option>
                                                   <option value="in_progress">قيد الإنجاز</option>
@@ -1741,7 +1741,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                                       ? `المدة الرسمية لحصة ${cls.nom} في هذا اليوم: ${formatSessionDurationAR(officialDayHours)}`
                                                       : 'مدة الحصة الفعلية'
                                                   }
-                                                  className="text-[11px] font-semibold text-teal-900 bg-teal-50/70 border border-teal-200 rounded px-1.5 py-0.5 shrink-0 focus:outline-none focus:border-teal-700"
+                                                  className="text-2xs font-semibold text-teal-900 bg-teal-50/70 border border-teal-200 rounded px-1.5 py-0.5 shrink-0 focus:outline-none focus:border-teal-700"
                                                 >
                                                   <option value="">
                                                     {formatSessionDurationAR(resolvedSessionHours)}

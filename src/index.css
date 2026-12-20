@@ -1,6 +1,23 @@
 @import "tailwindcss";
 @import "./katex-woff2.css";
 
+/* ==========================================================================
+   سلّم الأحجام الموحد (المرحلة 1 من تطوير الجمالية)
+   - الواجهة: text-2xs هو أصغر حجم (12px)، ثم text-xs وtext-sm... ويتبع اختيار «حجم الواجهة».
+   - وثائق الطباعة الثانوية (التقرير الأسبوعي، الجذاذة، التوزيع الدوري، جدول الحصص، جدولة الفروض):
+     ستة أحجام ثابتة text-p-2xs … text-p-xl بدل الأحجام المكتوبة يدويا.
+     الدفتر الرئيسي يبقى على متغيرات --print-base-size و--print-cell-size.
+   ========================================================================== */
+@theme {
+  --text-2xs: 0.75rem;
+  --text-p-2xs: 8px;
+  --text-p-xs: 9px;
+  --text-p-sm: 10px;
+  --text-p-base: 11px;
+  --text-p-lg: 13px;
+  --text-p-xl: 15px;
+}
+
 @layer base {
   :root {
     --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
@@ -41,6 +58,7 @@
    أوراق المعاينة A4 تحتفظ بالمقاس الأصلي حتى تطابق الطباعة وكشفَ تجاوز الصفحة.
    ========================================================================== */
 #app-shell {
+  --text-2xs: 0.75rem;
   font-family: var(--ui-font, var(--font-sans));
   --text-xs: 0.8125rem;
   --text-xs--line-height: calc(1.15 / 0.8125);
@@ -63,6 +81,7 @@
 }
 
 #app-shell[data-ui-size="sm"] {
+  --text-2xs: 0.72rem;
   --text-xs: 0.75rem;
   --text-xs--line-height: calc(1.05 / 0.75);
   --text-sm: 0.84rem;
@@ -72,6 +91,7 @@
 }
 
 #app-shell[data-ui-size="lg"] {
+  --text-2xs: 0.82rem;
   --text-xs: 0.9rem;
   --text-xs--line-height: calc(1.3 / 0.9);
   --text-sm: 0.98rem;

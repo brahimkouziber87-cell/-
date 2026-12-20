@@ -118,7 +118,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
           dir="rtl"
           className="flex items-center justify-between border-b-2 border-teal-900 pb-2 gap-3 avoid-break"
         >
-          <div className="text-right text-[9.5px] leading-snug">
+          <div className="text-right text-p-sm leading-snug">
             <div className="font-bold text-slate-900">المملكة المغربية</div>
             <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
             <div>
@@ -136,12 +136,12 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
                 className={`${isLandscape ? 'w-10 h-10' : 'w-12 h-12'} object-contain mx-auto mb-0.5`}
               />
             )}
-            <div className="text-[9.5px] font-mono-num ltr-inline font-bold text-teal-900">
+            <div className="text-p-sm font-mono-num ltr-inline font-bold text-teal-900">
               {c.annee}
             </div>
           </div>
 
-          <div className="text-left ltr-inline text-[9.5px] leading-snug">
+          <div className="text-left ltr-inline text-p-sm leading-snug">
             <div className="font-bold text-slate-900">Royaume du Maroc</div>
             <div>Ministère de l&apos;Éducation Nationale, du Préscolaire,</div>
             <div>de la Formation Professionnelle et de la Qualification</div>
@@ -154,16 +154,16 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       {/* 2. Official Lesson Prep Sheet Title Banner */}
       <div className="bg-teal-900 text-white px-3.5 py-2 rounded-md border-b-2 border-amber-500 flex flex-wrap items-center justify-between gap-2 print-exact avoid-break">
         <div>
-          <div className="font-bold text-[13px] leading-tight">
+          <div className="font-bold text-p-lg leading-tight">
             {isBiof
               ? `Fiche Pédagogique N° ${sheet.sheetNumber} — Mathématiques`
               : `بطاقة إعداد درس نموذجية — جذاذة تربوية رقم ${sheet.sheetNumber}`}
           </div>
-          <div className="text-[11px] text-teal-100 mt-0.5">
+          <div className="text-p-base text-teal-100 mt-0.5">
             {isBiof ? sheet.titleFR : sheet.titleAR}
           </div>
         </div>
-        <div className={`${isBiof ? 'text-right' : 'ltr-inline text-left'} text-[10.5px]`}>
+        <div className={`${isBiof ? 'text-right' : 'ltr-inline text-left'} text-p-sm`}>
           <div className="font-semibold text-amber-200">
             {isBiof ? lv.nameFR : `Fiche Pédagogique · ${lv.short}`}
           </div>
@@ -174,7 +174,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </div>
 
       {/* 3. Structured 4-Column Pedagogical Identity Matrix */}
-      <table className="print-grid-table lesson-prep-meta-table w-full border-collapse text-[10px] avoid-break">
+      <table className="print-grid-table lesson-prep-meta-table w-full border-collapse text-p-sm avoid-break">
         <tbody>
           <tr>
             <th
@@ -234,7 +234,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
 
       {/* 4. Upgraded Pedagogical Framing Table (3 columns in Landscape, 2 columns in Portrait) */}
       {isLandscape ? (
-        <table className="print-grid-table table-fixed w-full border-collapse text-[9.8px] avoid-break">
+        <table className="print-grid-table table-fixed w-full border-collapse text-p-sm avoid-break">
           <thead>
             <tr className="bg-teal-50 text-teal-950 print-exact">
               <th className={`w-[26%] ${isBiof ? 'text-left' : 'text-right'}`}>
@@ -294,7 +294,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
           </tbody>
         </table>
       ) : (
-        <table className="print-grid-table table-fixed w-full border-collapse text-[10px] avoid-break">
+        <table className="print-grid-table table-fixed w-full border-collapse text-p-sm avoid-break">
           <thead>
             <tr className="bg-teal-50 text-teal-950 print-exact">
               <th className={`w-1/2 ${isBiof ? 'text-left' : 'text-right'}`}>
@@ -351,13 +351,13 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
 
       {/* 5. Upgraded Didactic Scenario Table (6 Columns in Landscape, 5 Columns in Portrait) */}
       <div>
-        <div className="print-table-heading flex items-center justify-between gap-2 font-bold text-teal-950 text-[11px] mb-1">
+        <div className="print-table-heading flex items-center justify-between gap-2 font-bold text-teal-950 text-p-base mb-1">
           <span>
             {isBiof
               ? 'Scénario de gestion didactique et déroulement de la séance / du chapitre'
               : 'سيناريو التدبير الديداكتيكي وسيرورة الحصة / الدرس'}
           </span>
-          <span className="text-[9.5px] font-normal text-slate-600 font-mono-num tabular-nums">
+          <span className="text-p-sm font-normal text-slate-600 font-mono-num tabular-nums">
             {isBiof
               ? `${sheet.phases.length} étapes · Total : ${formatTotalDuration(totalMins, true)}`
               : `${sheet.phases.length} مقاطع · المجموع: ${formatTotalDuration(totalMins, false)}`}
@@ -365,7 +365,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
         </div>
 
         {isLandscape ? (
-          <table className="lesson-prep-scenario-table table-fixed w-full border-collapse text-[9.8px]">
+          <table className="lesson-prep-scenario-table table-fixed w-full border-collapse text-p-sm">
             <thead>
               <tr className="bg-teal-900 text-white print-exact">
                 <th className={`w-[14%] ${isBiof ? 'text-left' : 'text-right'}`}>
@@ -423,14 +423,14 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
                 <td className="text-center font-mono-num whitespace-nowrap">
                   {isBiof ? `${totalMins} min` : `${totalMins} د`}
                 </td>
-                <td className="font-mono-num text-[9.2px] whitespace-nowrap">
+                <td className="font-mono-num text-p-xs whitespace-nowrap">
                   {formatHoursLabel(totalMins / 60)} {isBiof ? 'h' : 'ساعة'}
                 </td>
               </tr>
             </tbody>
           </table>
         ) : (
-          <table className="lesson-prep-scenario-table table-fixed w-full border-collapse text-[9.8px]">
+          <table className="lesson-prep-scenario-table table-fixed w-full border-collapse text-p-sm">
             <thead>
               <tr className="bg-teal-900 text-white print-exact">
                 <th className={`w-[16%] ${isBiof ? 'text-left' : 'text-right'}`}>
@@ -495,7 +495,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
                 <td className="text-center font-mono-num whitespace-nowrap">
                   {isBiof ? `${totalMins} min` : `${totalMins} د`}
                 </td>
-                <td className="font-mono-num text-[9.2px] whitespace-nowrap">
+                <td className="font-mono-num text-p-xs whitespace-nowrap">
                   {formatHoursLabel(totalMins / 60)} {isBiof ? 'h' : 'ساعة'}
                 </td>
               </tr>
@@ -505,7 +505,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </div>
 
       {/* 6. Upgraded Remediation & Homework Official Table */}
-      <table className="print-grid-table table-fixed w-full border-collapse text-[9.8px] avoid-break">
+      <table className="print-grid-table table-fixed w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className={`w-1/2 ${isBiof ? 'text-left' : 'text-right'}`}>
@@ -533,7 +533,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
       </table>
 
       {/* 7. Official Signatures & Inspection Table */}
-      <table className="print-sig-table table-fixed w-full border-collapse text-[9.8px] avoid-break">
+      <table className="print-sig-table table-fixed w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="py-1 px-2 w-1/3 text-center">
@@ -554,7 +554,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Date et signature : .......................'
@@ -563,7 +563,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Le : ............. Cachet et signature :'
@@ -572,7 +572,7 @@ export const LessonPrepPrintDocument: React.FC<LessonPrepPrintDocumentProps> = (
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Date et visa : ............................'

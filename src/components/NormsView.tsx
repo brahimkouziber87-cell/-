@@ -242,7 +242,7 @@ export const NormsView: React.FC<NormsViewProps> = ({
                       <div className="font-bold text-slate-900">
                         {row.label}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                      <div className="text-2xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
                         <span>{row.cycleLabel}</span>
                         {row.hasAppCurriculum && targetLevelKey && !isActive && (
                           <>

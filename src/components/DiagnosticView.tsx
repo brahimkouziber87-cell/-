@@ -316,10 +316,10 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                         className="py-2 px-2 text-center font-semibold border-r border-slate-200 min-w-[96px]"
                       >
                         <div className="text-teal-900 font-bold">{d.badge}</div>
-                        <div className="text-[10px] font-normal text-slate-500 truncate max-w-[110px] mx-auto">
+                        <div className="text-2xs font-normal text-slate-500 truncate max-w-[110px] mx-auto">
                           {langMode === 'biof' ? d.fr : d.ar}
                         </div>
-                        <div className="mt-1 flex items-center justify-center gap-0.5 text-[10px]">
+                        <div className="mt-1 flex items-center justify-center gap-0.5 text-2xs">
                           <button
                             type="button"
                             title="تعيين الكل: متحكم"
@@ -568,7 +568,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                     className="w-full font-mono-num text-sm border border-slate-300 rounded-lg px-2.5 py-1.5"
                   />
                   {total > 0 && (
-                    <div className="text-[11px] text-emerald-700 tabular-nums mt-1">
+                    <div className="text-2xs text-emerald-700 tabular-nums mt-1">
                       {Math.round((100 * m) / total)}%
                     </div>
                   )}
@@ -587,7 +587,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                     className="w-full font-mono-num text-sm border border-slate-300 rounded-lg px-2.5 py-1.5"
                   />
                   {total > 0 && (
-                    <div className="text-[11px] text-amber-700 tabular-nums mt-1">
+                    <div className="text-2xs text-amber-700 tabular-nums mt-1">
                       {Math.round((100 * dev) / total)}%
                     </div>
                   )}
@@ -606,7 +606,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                     className="w-full font-mono-num text-sm border border-slate-300 rounded-lg px-2.5 py-1.5"
                   />
                   {total > 0 && (
-                    <div className="text-[11px] text-red-700 tabular-nums mt-1">
+                    <div className="text-2xs text-red-700 tabular-nums mt-1">
                       {Math.round((100 * str) / total)}%
                     </div>
                   )}

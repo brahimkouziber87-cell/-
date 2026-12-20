@@ -423,7 +423,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                 <h4 className="text-xs font-bold text-teal-950">
                   استيراد موضوع {evalSpec.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} وعناصر الإجابة ({evalSpec.id}) لتضمينه في دفتر النصوص
                 </h4>
-                <p className="text-[11px] text-slate-600 mt-0.5">
+                <p className="text-2xs text-slate-600 mt-0.5">
                   يدعم ملفات <strong>PDF</strong> (يحول كل صفحاته تلقائياً)، الصور (<strong>PNG / JPG</strong>)، أو ملفات <strong>LaTeX / نص</strong> بالصيغ الرياضية، وتُدرج تلقائياً في صفحات الدفتر المطبوعة.
                 </p>
               </div>
@@ -573,7 +573,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                           onClick={() => setPreviewPaperModal(true)}
                           className="w-full h-28 object-cover object-top cursor-pointer"
                         />
-                        <div className="px-1.5 py-1 bg-white border-t border-slate-200 flex items-center justify-between text-[10.5px]">
+                        <div className="px-1.5 py-1 bg-white border-t border-slate-200 flex items-center justify-between text-2xs">
                           <span className="font-mono-num text-slate-600">ص {pIdx + 1}</span>
                           <button
                             type="button"
@@ -881,7 +881,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                               لائحة المتغيبين بالأسماء ({absSummary.named.length})
                             </span>
                             {hasNamed && (
-                              <span className="text-[10.5px] text-teal-800">
+                              <span className="text-2xs text-teal-800">
                                 الأعداد متزامنة تلقائياً
                               </span>
                             )}
@@ -1003,7 +1003,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                                 return (
                                   <div
                                     key={ab.studentId}
-                                    className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                    className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-2xs"
                                   >
                                     <div className="min-w-0">
                                       <span className="font-semibold text-slate-900">
@@ -1071,7 +1071,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                                                   )
                                                 )
                                               }
-                                              className="ltr-inline font-mono-num border border-slate-200 rounded px-1 py-0.5 text-[10.5px]"
+                                              className="ltr-inline font-mono-num border border-slate-200 rounded px-1 py-0.5 text-2xs"
                                             />
                                           )}
                                         </>
@@ -1162,28 +1162,28 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                     <div className="space-y-2">
                       <div className="grid grid-cols-5 gap-1 text-center bg-white border border-slate-200 rounded-lg p-2 text-xs tabular-nums">
                         <div>
-                          <div className="text-[11px] text-slate-500">الحاضرون</div>
+                          <div className="text-2xs text-slate-500">الحاضرون</div>
                           <div className="font-bold text-slate-900">{st.n}</div>
                         </div>
                         <div>
-                          <div className="text-[11px] text-slate-500">أعلى</div>
+                          <div className="text-2xs text-slate-500">أعلى</div>
                           <div className="font-bold text-emerald-700">{st.max}</div>
                         </div>
                         <div>
-                          <div className="text-[11px] text-slate-500">أدنى</div>
+                          <div className="text-2xs text-slate-500">أدنى</div>
                           <div className="font-bold text-red-700">{st.min}</div>
                         </div>
                         <div>
-                          <div className="text-[11px] text-slate-500">المعدل</div>
+                          <div className="text-2xs text-slate-500">المعدل</div>
                           <div className="font-bold text-teal-900">{st.moy.toFixed(2)}</div>
                         </div>
                         <div>
-                          <div className="text-[11px] text-slate-500">النجاح</div>
+                          <div className="text-2xs text-slate-500">النجاح</div>
                           <div className="font-bold text-sky-800">{st.succ.toFixed(1)}%</div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-7 gap-1 text-center text-[11px] tabular-nums">
+                      <div className="grid grid-cols-7 gap-1 text-center text-2xs tabular-nums">
                         {BIN_LABELS.map((b, bi) => (
                           <div
                             key={b}
@@ -1354,7 +1354,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                   key={idx}
                   className="bg-white border border-slate-300 rounded shadow-xs p-2"
                 >
-                  <div className="text-[11px] font-semibold text-slate-500 mb-1.5">
+                  <div className="text-2xs font-semibold text-slate-500 mb-1.5">
                     الصفحة {idx + 1} من {sharedMeta.subjectPaper!.pages.length}
                   </div>
                   <img

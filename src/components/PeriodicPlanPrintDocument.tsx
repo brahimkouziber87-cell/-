@@ -255,14 +255,14 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                   <>
                     <span>مراجعة ودعم وتثبيت</span>
                     {isBilingual && (
-                      <span className="ltr-inline text-[9px] text-slate-500 mr-1.5">
+                      <span className="ltr-inline text-p-xs text-slate-500 mr-1.5">
                         (Révision & soutien)
                       </span>
                     )}
                   </>
                 )}
                 {lessons.length > 1 && (
-                  <span className="font-mono-num text-[9px] text-slate-500 mx-1">
+                  <span className="font-mono-num text-p-xs text-slate-500 mx-1">
                     ({formatHoursLabel(h)} {isBiof ? 'h' : 'س'})
                   </span>
                 )}
@@ -283,14 +283,14 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                     <strong className="text-teal-950">د{ch.n}:</strong> {ch.ar}
                   </span>
                   {isBilingual && (
-                    <span className="ltr-inline text-[9px] text-slate-600 mr-1.5">
+                    <span className="ltr-inline text-p-xs text-slate-600 mr-1.5">
                       — {ch.fr}
                     </span>
                   )}
                 </>
               )}
               {lessons.length > 1 && (
-                <span className="font-mono-num text-[9px] text-slate-500 mx-1">
+                <span className="font-mono-num text-p-xs text-slate-500 mx-1">
                   ({formatHoursLabel(h)} {isBiof ? 'h' : 'س'})
                 </span>
               )}
@@ -314,7 +314,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
           dir="rtl"
           className="flex items-center justify-between border-b-2 border-teal-900 pb-2 gap-3 avoid-break"
         >
-          <div className="text-right text-[9.5px] leading-snug">
+          <div className="text-right text-p-sm leading-snug">
             <div className="font-bold text-slate-900">المملكة المغربية</div>
             <div>وزارة التربية الوطنية والتعليم الأولي والتكوين المهني والتأهيل</div>
             <div>
@@ -332,12 +332,12 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                 className="w-11 h-11 object-contain mx-auto mb-0.5"
               />
             )}
-            <div className="text-[9.5px] font-mono-num ltr-inline font-bold text-teal-900">
+            <div className="text-p-sm font-mono-num ltr-inline font-bold text-teal-900">
               {c.annee}
             </div>
           </div>
 
-          <div className="text-left ltr-inline text-[9.5px] leading-snug">
+          <div className="text-left ltr-inline text-p-sm leading-snug">
             <div className="font-bold text-slate-900">Royaume du Maroc</div>
             <div>Ministère de l&apos;Éducation Nationale, du Préscolaire,</div>
             <div>de la Formation Professionnelle et de la Qualification</div>
@@ -350,19 +350,19 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       {/* 2. Official Periodic Distribution Banner */}
       <div className="bg-teal-900 text-white px-4 py-2 rounded-lg border-b-2 border-amber-500 flex flex-wrap items-center justify-between gap-2 print-exact avoid-break">
         <div>
-          <div className="font-bold text-[13px] tracking-tight">
+          <div className="font-bold text-p-lg tracking-tight">
             {isBiof
               ? `Répartition Périodique Officielle — Mathématiques (${periodTitleFR})`
               : `التوزيع الدوري الرسمي لمادة الرياضيات — ${periodTitleAR}`}
           </div>
-          <div className="text-[10px] text-teal-100 mt-0.5">
+          <div className="text-p-sm text-teal-100 mt-0.5">
             {isBiof ? lv.nameFR : lv.name}
             {!isBiof && isBilingual && (
               <span className="ltr-inline text-teal-200 mr-2">· {lv.nameFR}</span>
             )}
           </div>
         </div>
-        <div className={`text-[10px] tabular-nums ${isBiof ? 'text-right' : 'text-left'}`}>
+        <div className={`text-p-sm tabular-nums ${isBiof ? 'text-right' : 'text-left'}`}>
           <div className="font-semibold text-amber-200">
             {isBiof
               ? `${totalWeeksCount} semaines · ${lv.weeklyHours} h/sem.`
@@ -381,7 +381,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       </div>
 
       {/* 3. Administrative & Pedagogical Identity Matrix */}
-      <table className="print-grid-table lesson-prep-meta-table table-fixed w-full border-collapse text-[9.6px] avoid-break">
+      <table className="print-grid-table lesson-prep-meta-table table-fixed w-full border-collapse text-p-sm avoid-break">
         <tbody>
           <tr>
             <th className="lesson-prep-label-cell bg-teal-50/75 w-[14%] print-exact">
@@ -464,20 +464,20 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
             key={slice.key}
             className={`space-y-1.5 ${shouldBreakBefore ? 'print-page-break' : ''}`}
           >
-            <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-[10.5px] font-bold text-teal-950 print-exact">
+            <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-p-sm font-bold text-teal-950 print-exact">
               <span>
                 {isBiof
                   ? `${slices.length > 1 ? `${sliceIdx + 1}. ` : ''}Répartition hebdomadaire — ${slice.labelFR}`
                   : `${slices.length > 1 ? `(${sliceIdx + 1}) ` : 'أولاً: '}الجدول الأسبوعي للتوزيع الدوري — ${slice.labelAR}`}
               </span>
-              <span className="font-normal text-slate-700 tabular-nums text-[9.5px]">
+              <span className="font-normal text-slate-700 tabular-nums text-p-sm">
                 {isBiof
                   ? `${slice.weeks.length} sem. · ${formatHoursLabel(sliceLessonHours)} h cours + ${formatHoursLabel(sliceEvalHours)} h éval. = ${formatHoursLabel(sliceTotalHours)} h`
                   : `${slice.weeks.length} أسبوعاً · ${formatHoursLabel(sliceLessonHours)} س دروس + ${formatHoursLabel(sliceEvalHours)} س تقويم = ${formatHoursLabel(sliceTotalHours)} س`}
               </span>
             </div>
 
-            <table className="print-grid-table w-full border-collapse text-[9.6px]">
+            <table className="print-grid-table w-full border-collapse text-p-sm">
               <thead>
                 <tr className="bg-teal-900 text-white print-exact">
                   <th className="w-[6%] text-center whitespace-nowrap">
@@ -537,13 +537,13 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                           <span className="text-slate-400">—</span>
                         )}
                         {wkEvalH > 0 && (
-                          <div className="text-[8.5px] text-amber-800">
+                          <div className="text-p-xs text-amber-800">
                             +{formatHoursLabel(wkEvalH)}
                             {isBiof ? ' h' : ' س'}
                           </div>
                         )}
                         {wkTotalH > 0 && wkLessonH > 0 && wkEvalH > 0 && (
-                          <div className="text-[8px] text-slate-400">
+                          <div className="text-p-2xs text-slate-400">
                             ({formatHoursLabel(wkTotalH)}
                             {isBiof ? ' h' : ' س'})
                           </div>
@@ -556,7 +556,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                               <div key={`${k}-${eIdx}`} className="leading-snug">
                                 {getEventName(lv, k, isBiof ? 'fr' : 'ar')}
                                 {h ? (
-                                  <span className="font-mono-num text-[8.8px] text-slate-600 mx-1">
+                                  <span className="font-mono-num text-p-xs text-slate-600 mx-1">
                                     ({formatHoursLabel(h)} {isBiof ? 'h' : 'س'})
                                   </span>
                                 ) : null}
@@ -570,7 +570,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                       {displayedClasses.map((cls) => (
                         <td
                           key={cls.id}
-                          className="text-center font-mono-num ltr-inline text-[8.8px] text-slate-700 whitespace-nowrap"
+                          className="text-center font-mono-num ltr-inline text-p-xs text-slate-700 whitespace-nowrap"
                         >
                           {weekRangeLabel(state, cls.id, wi + 1)}
                         </td>
@@ -610,20 +610,20 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       {/* 5. Official Chapters Time-Envelope Summary Table */}
       {payload.showChapterSummary && filteredChapters.length > 0 && (
         <div className="space-y-1.5">
-          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-[10.5px] font-bold text-teal-950 print-exact">
+          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-p-sm font-bold text-teal-950 print-exact">
             <span>
               {isBiof
                 ? 'Enveloppe horaire officielle par chapitre'
                 : 'ثانياً: الغلاف الزمني الرسمي للدروس والمحاور'}
             </span>
-            <span className="font-normal text-slate-700 tabular-nums text-[9.5px]">
+            <span className="font-normal text-slate-700 tabular-nums text-p-sm">
               {isBiof
                 ? `${filteredChapters.length} chapitres · ${formatHoursLabel(chaptersTotalHours)} h`
                 : `${filteredChapters.length} دروس · ${formatHoursLabel(chaptersTotalHours)} ساعة`}
             </span>
           </div>
 
-          <table className="print-grid-table w-full border-collapse text-[9.4px]">
+          <table className="print-grid-table w-full border-collapse text-p-xs">
             <thead>
               <tr className="bg-teal-900 text-white print-exact">
                 <th className="w-[7%] text-center whitespace-nowrap">
@@ -697,20 +697,20 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       {/* 6. Continuous Assessment Calendar (DS & DM) */}
       {payload.showEvalCalendar && filteredEvals.length > 0 && (
         <div className="space-y-1.5">
-          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-[10.5px] font-bold text-teal-950 print-exact">
+          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-p-sm font-bold text-teal-950 print-exact">
             <span>
               {isBiof
                 ? 'Calendrier prévisionnel du Contrôle Continu (DS & DM)'
                 : 'ثالثاً: البرمجة الزمنية لمحطات المراقبة المستمرة (الفروض المحروسة والمنزلية)'}
             </span>
-            <span className="font-normal text-slate-700 tabular-nums text-[9.5px]">
+            <span className="font-normal text-slate-700 tabular-nums text-p-sm">
               {isBiof
                 ? `${dsCountInScope} DS · ${dmCountInScope} DM`
                 : `${dsCountInScope} فروض محروسة · ${dmCountInScope} فروض منزلية`}
             </span>
           </div>
 
-          <table className="print-grid-table w-full border-collapse text-[9.3px]">
+          <table className="print-grid-table w-full border-collapse text-p-xs">
             <thead>
               <tr className="bg-teal-900 text-white print-exact">
                 <th className="w-[10%] text-center whitespace-nowrap">
@@ -755,7 +755,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                         <>
                           <span>{ev.ch}</span>
                           {isBilingual && ev.chFR && (
-                            <span className="ltr-inline text-[8.8px] text-slate-600 mr-1.5">
+                            <span className="ltr-inline text-p-xs text-slate-600 mr-1.5">
                               — {ev.chFR}
                             </span>
                           )}
@@ -782,7 +782,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
                       return (
                         <td
                           key={cls.id}
-                          className="text-center font-mono-num ltr-inline text-[8.8px] whitespace-nowrap"
+                          className="text-center font-mono-num ltr-inline text-p-xs whitespace-nowrap"
                         >
                           {dt ? formatDateFR(dt) : '—'}
                         </td>
@@ -799,18 +799,18 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       {/* 7. Official School Holidays */}
       {payload.showHolidays && sortedHolidays.length > 0 && (
         <div className="space-y-1.5">
-          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-[10.5px] font-bold text-teal-950 print-exact">
+          <div className="print-table-heading avoid-break bg-slate-100 border border-slate-300 px-3 py-1 flex items-center justify-between text-p-sm font-bold text-teal-950 print-exact">
             <span>
               {isBiof
                 ? 'Calendrier des vacances scolaires et jours fériés retenus'
                 : 'رابعاً: لائحة العطل البينية والأعياد الرسمية المعتمدة في البرمجة'}
             </span>
-            <span className="font-normal text-slate-700 tabular-nums text-[9.5px]">
+            <span className="font-normal text-slate-700 tabular-nums text-p-sm">
               {sortedHolidays.length} {isBiof ? 'périodes' : 'محطة'}
             </span>
           </div>
 
-          <table className="print-grid-table w-full border-collapse text-[9.2px]">
+          <table className="print-grid-table w-full border-collapse text-p-xs">
             <thead>
               <tr className="bg-teal-50 text-teal-950 print-exact">
                 <th className="w-[7%] text-center whitespace-nowrap">
@@ -842,7 +842,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
 
       {/* 8. Optional Teacher / Pedagogical Note */}
       {payload.teacherNote.trim() && (
-        <div className="border border-slate-400 rounded p-2.5 bg-slate-50/70 text-[9.6px] print-exact avoid-break">
+        <div className="border border-slate-400 rounded p-2.5 bg-slate-50/70 text-p-sm print-exact avoid-break">
           <div className="font-bold text-teal-950 mb-0.5">
             {isBiof
               ? 'Observations et précisions pédagogiques :'
@@ -855,7 +855,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
       )}
 
       {/* 9. Official Signatures & Inspection Visa Block */}
-      <table className="print-sig-table table-fixed w-full border-collapse text-[9.8px] avoid-break">
+      <table className="print-sig-table table-fixed w-full border-collapse text-p-sm avoid-break">
         <thead>
           <tr className="bg-teal-50 text-teal-950 print-exact">
             <th className="py-1 px-2 w-1/3 text-center">
@@ -876,7 +876,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Date et signature : .......................'
@@ -885,7 +885,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Le : ............. Cachet et signature :'
@@ -894,7 +894,7 @@ export const PeriodicPlanPrintDocument: React.FC<PeriodicPlanPrintDocumentProps>
             <td
               className={`${
                 isLandscape ? 'h-24' : 'h-28'
-              } align-bottom text-[8.8px] text-slate-500`}
+              } align-bottom text-p-xs text-slate-500`}
             >
               {isBiof
                 ? 'Date et visa : ............................'

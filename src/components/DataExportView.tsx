@@ -628,7 +628,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
   const renderMinistryPaletteStrip = (compact = false) => (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+      <span className="inline-flex items-center gap-1 text-2xs font-semibold text-slate-600 ml-1 whitespace-nowrap">
         <Palette className="w-3.5 h-3.5 text-teal-800 shrink-0" />
         خريطة ألوان ترويسات الوزارة:
       </span>
@@ -649,7 +649,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               })
             }
             className={`inline-flex items-center gap-1.5 ${
-              compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
+              compact ? 'px-2 py-1 text-2xs' : 'px-2.5 py-1.5 text-xs'
             } rounded-md border font-semibold transition-colors whitespace-nowrap ${
               isSelected
                 ? 'border-teal-900 bg-teal-50 text-teal-950 ring-1 ring-teal-800/30'
@@ -718,7 +718,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             <button
               type="button"
               onClick={resetTableColors}
-              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-teal-950 hover:bg-white rounded border border-slate-300/80 transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 text-2xs font-semibold text-slate-600 hover:text-teal-950 hover:bg-white rounded border border-slate-300/80 transition-colors"
             >
               <RotateCcw className="w-3 h-3" />
               استعادة الافتراضي
@@ -728,7 +728,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
         {/* قوالب سريعة للجداول وفق المذكرات الرسمية */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-600 ml-1 whitespace-nowrap">
+          <span className="text-2xs font-semibold text-slate-600 ml-1 whitespace-nowrap">
             نماذج المذكرة الجاهزة:
           </span>
           {PRINT_TABLE_MEMO_PRESETS.map((preset) => {
@@ -744,7 +744,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 title={preset.description}
                 aria-pressed={isMatched}
                 onClick={() => applyMemoPreset(preset)}
-                className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-md border text-2xs font-semibold transition-colors whitespace-nowrap ${
                   isMatched
                     ? 'border-teal-900 bg-teal-900 text-white shadow-2xs'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-teal-50/70 hover:border-teal-700/40'
@@ -759,7 +759,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         {/* ضوابط الألوان التفصيلية للأجزاء الأربعة للجدول */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold text-slate-700">ترويسة الجداول:</span>
+            <span className="text-2xs font-semibold text-slate-700">ترويسة الجداول:</span>
             <select
               aria-label="لون ترويسة الجداول المطبوعة"
               value={activeTableHeaderTone}
@@ -787,7 +787,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold text-slate-700">تظليل الصفوف المتناوبة:</span>
+            <span className="text-2xs font-semibold text-slate-700">تظليل الصفوف المتناوبة:</span>
             <select
               aria-label="تظليل الصفوف المتناوبة في الجداول"
               value={activeTableZebraTone}
@@ -812,7 +812,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold text-slate-700">لون حدود وشبكة الجداول:</span>
+            <span className="text-2xs font-semibold text-slate-700">لون حدود وشبكة الجداول:</span>
             <select
               aria-label="لون حدود وشبكة الجداول"
               value={activeTableBorderTone}
@@ -838,7 +838,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold text-slate-700">صفوف المجاميع والمحاور:</span>
+            <span className="text-2xs font-semibold text-slate-700">صفوف المجاميع والمحاور:</span>
             <select
               aria-label="نمط تلوين صفوف المجاميع والمحاور"
               value={activeTableAccentStyle}
@@ -881,7 +881,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                     }
                     className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white p-0.5"
                   />
-                  <span className="ltr-inline font-mono-num text-[11px] text-slate-600 uppercase">
+                  <span className="ltr-inline font-mono-num text-2xs text-slate-600 uppercase">
                     {activeTableHeaderCustomColor}
                   </span>
                 </label>
@@ -930,7 +930,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   }
                   className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white p-0.5"
                 />
-                <span className="ltr-inline font-mono-num text-[11px] text-slate-600 uppercase">
+                <span className="ltr-inline font-mono-num text-2xs text-slate-600 uppercase">
                   {activeTableBorderCustomColor}
                 </span>
               </label>
@@ -941,13 +941,13 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         {/* معاينة حية مصغرة لجدول مطبوع */}
         {showMiniPreview && (
           <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-            <div className="text-[11px] font-semibold text-slate-500">
+            <div className="text-2xs font-semibold text-slate-500">
               معاينة فورية لشكل الجدول المطبوع (تُطبَّق على جميع صفحات الدفتر والتقارير وجدول الحصص):
             </div>
             <div className="bg-white border border-slate-200 rounded-md p-2.5 overflow-x-auto">
               <div className={`a4-preview-sheet ${getPrintRootClasses(printOptions)}`} dir="rtl">
                 <style>{buildPrintTableCustomColorCss(printOptions)}</style>
-                <table className="w-full border-collapse text-[11px]">
+                <table className="w-full border-collapse text-2xs">
                   <thead>
                     <tr className="bg-teal-900 text-white print-exact">
                       <th className="p-1 text-right">فقرة الدرس / العنصر</th>
@@ -1395,7 +1395,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-500 ml-1">قوالب جاهزة:</span>
+                <span className="text-2xs font-semibold text-slate-500 ml-1">قوالب جاهزة:</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -1419,7 +1419,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       marginBind: PRINT_MARGIN_PRESETS.official.marginBind,
                     })
                   }
-                  className="px-2.5 py-1 text-[11px] font-semibold border border-emerald-800/30 bg-emerald-50/70 text-emerald-950 rounded-md hover:bg-emerald-100 whitespace-nowrap"
+                  className="px-2.5 py-1 text-2xs font-semibold border border-emerald-800/30 bg-emerald-50/70 text-emerald-950 rounded-md hover:bg-emerald-100 whitespace-nowrap"
                 >
                   الهوية الرسمية للوزارة
                 </button>
@@ -1442,7 +1442,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       showInstitutionHeader: true,
                     })
                   }
-                  className="px-2.5 py-1 text-[11px] font-semibold border border-amber-700/35 bg-amber-50/80 text-amber-950 rounded-md hover:bg-amber-100 whitespace-nowrap"
+                  className="px-2.5 py-1 text-2xs font-semibold border border-amber-700/35 bg-amber-50/80 text-amber-950 rounded-md hover:bg-amber-100 whitespace-nowrap"
                 >
                   معيار المذكرة 142-08
                 </button>
@@ -1461,7 +1461,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       tableAccentStyle: 'monochrome_clean',
                     })
                   }
-                  className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                  className="px-2.5 py-1 text-2xs font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
                 >
                   اقتصادي للحبر (أبيض/أسود)
                 </button>
@@ -1483,7 +1483,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       tableAccentStyle: 'subtle',
                     })
                   }
-                  className="px-2.5 py-1 text-[11px] font-semibold border border-sky-700/30 bg-sky-50/70 text-sky-950 rounded-md hover:bg-sky-100 whitespace-nowrap"
+                  className="px-2.5 py-1 text-2xs font-semibold border border-sky-700/30 bg-sky-50/70 text-sky-950 rounded-md hover:bg-sky-100 whitespace-nowrap"
                 >
                   تسليك وجهين + زخرفي
                 </button>
@@ -1539,7 +1539,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                           +
                         </button>
                       </div>
-                      <span className="text-[11px] text-slate-500">مم</span>
+                      <span className="text-2xs text-slate-500">مم</span>
                     </div>
 
                     <div className="inline-flex items-center gap-1.5 text-slate-700 whitespace-nowrap">
@@ -1581,7 +1581,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                           +
                         </button>
                       </div>
-                      <span className="text-[11px] text-slate-500">مم</span>
+                      <span className="text-2xs text-slate-500">مم</span>
                     </div>
 
                     {printOptions.bindingMode !== 'standard' && (
@@ -1622,19 +1622,19 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                             +
                           </button>
                         </div>
-                        <span className="text-[11px] text-slate-500">مم</span>
+                        <span className="text-2xs text-slate-500">مم</span>
                       </div>
                     )}
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-500 hidden sm:inline">
+                    <span className="text-2xs text-slate-500 hidden sm:inline">
                       ينطبق فورا على المعاينة والطباعة الورقية (A4)
                     </span>
                     <button
                       type="button"
                       onClick={() => applyMarginPreset('official')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-teal-900 bg-white border border-teal-700/30 rounded-md hover:bg-teal-50 whitespace-nowrap"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-2xs font-semibold text-teal-900 bg-white border border-teal-700/30 rounded-md hover:bg-teal-50 whitespace-nowrap"
                     >
                       <RotateCcw className="w-3 h-3" />
                       استعادة الرسمي (22/10/9)
@@ -1644,7 +1644,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               )}
 
               {isDuplex && (
-                <div className="w-full rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-[11.5px] leading-relaxed text-sky-950">
+                <div className="w-full rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-2xs leading-relaxed text-sky-950">
                   <strong>الطباعة على الوجهين:</strong> هامش التسليك ({margins.effectiveBind} مم) يمين الصفحات الفردية ويسار الزوجية، ورقم الصفحة
                   في الحافة الخارجية، والغلاف وحده على ورقته وكل فاصل يبدأ على وجه. في نافذة الطباعة اختر:{' '}
                   <strong>الطباعة على الوجهين ← القلب على الحافة الطويلة</strong> · المقياس <strong>100%</strong> · الهوامش{' '}
@@ -1670,7 +1670,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                       onClick={() =>
                         onChangeSelectedAllLevelKeys(getSavedLevelKeys(state.levelKey))
                       }
-                      className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                      className="px-2.5 py-1 text-2xs font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
                     >
                       المستويات المحفوظة فقط
                     </button>
@@ -1682,14 +1682,14 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                           Object.keys(CURRICULA).filter((k) => !hiddenSet.has(k) || k === state.levelKey)
                         );
                       }}
-                      className="px-2.5 py-1 text-[11px] font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                      className="px-2.5 py-1 text-2xs font-semibold border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 whitespace-nowrap"
                     >
                       كل المستويات
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowAllLevelsPicker((v) => !v)}
-                      className="px-2.5 py-1 text-[11px] font-semibold border border-teal-800/30 bg-teal-50 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
+                      className="px-2.5 py-1 text-2xs font-semibold border border-teal-800/30 bg-teal-50 text-teal-950 rounded-md hover:bg-teal-100 whitespace-nowrap"
                     >
                       {showAllLevelsPicker ? 'إخفاء قائمة المستويات' : 'اختيار المستويات يدوياً'}
                     </button>
@@ -1820,7 +1820,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-500 pt-1 border-t border-slate-100">
               <span>
                 <strong>المعاينة المطابقة للطباعة:</strong>{' '}
                 {printOptions.scope === 'all_classes' && allBundles.length > 0
@@ -1848,7 +1848,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                   <ListOrdered className="w-4 h-4 text-teal-800 shrink-0" />
                   <span>فهرس صفحات الدفتر</span>
                 </div>
-                <span className="text-[11px] font-semibold text-teal-900 tabular-nums">
+                <span className="text-2xs font-semibold text-teal-900 tabular-nums">
                   {pageIndex.length} ص
                 </span>
               </div>
@@ -1861,7 +1861,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 <div className="space-y-3">
                   {groupedPageIndex.map((grp) => (
                     <div key={grp.group} className="space-y-1">
-                      <div className="text-[10.5px] font-bold text-slate-500 px-1.5">
+                      <div className="text-2xs font-bold text-slate-500 px-1.5">
                         {grp.group}
                       </div>
                       {grp.items.map((item) => {
@@ -1878,7 +1878,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                             }`}
                           >
                             <span
-                              className={`font-mono-num text-[10.5px] shrink-0 mt-0.5 ${
+                              className={`font-mono-num text-2xs shrink-0 mt-0.5 ${
                                 isActive ? 'text-amber-300' : 'text-slate-500'
                               }`}
                             >
@@ -1949,7 +1949,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
             </p>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
               {renderMinistryPaletteStrip(false)}
-              <p className="text-[11px] text-slate-600">
+              <p className="text-2xs text-slate-600">
                 {PRINT_HEADER_PALETTES[activeHeaderPalette].description} — تُطبَّق تلقائياً على صفحة الغلاف والترويسات الجارية وعناوين الدروس والجداول وملفات XeLaTeX.
               </p>
             </div>
@@ -2295,10 +2295,10 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
 
           <p className="text-slate-700 leading-relaxed">
             تجمع الحزمة دفتر النصوص كاملاً في بنية مشروع LaTeX احترافية جاهزة للرفع مباشرة إلى Overleaf أو التجميع المحلي عبر{' '}
-            <span className="ltr-inline font-mono text-[11px]">latexmk -xelatex</span>: ملف{' '}
-            <span className="ltr-inline font-mono text-[11px]">main.tex</span> الجامع، حزمة التنسيق المغربية{' '}
-            <span className="ltr-inline font-mono text-[11px]">preamble_maroc_maths.sty</span> (مع اختصارات الرياضيات المغربية والإطار المختار)، ملفات البيانات والمقاطع المفصولة، شعار المؤسسة، وإعداد{' '}
-            <span className="ltr-inline font-mono text-[11px]">latexmkrc</span> + دليل التجميع <span className="ltr-inline font-mono text-[11px]">README.md</span>.
+            <span className="ltr-inline font-mono text-2xs">latexmk -xelatex</span>: ملف{' '}
+            <span className="ltr-inline font-mono text-2xs">main.tex</span> الجامع، حزمة التنسيق المغربية{' '}
+            <span className="ltr-inline font-mono text-2xs">preamble_maroc_maths.sty</span> (مع اختصارات الرياضيات المغربية والإطار المختار)، ملفات البيانات والمقاطع المفصولة، شعار المؤسسة، وإعداد{' '}
+            <span className="ltr-inline font-mono text-2xs">latexmkrc</span> + دليل التجميع <span className="ltr-inline font-mono text-2xs">README.md</span>.
           </p>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
@@ -2452,7 +2452,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-0.5 p-0.5 bg-white border border-slate-300 rounded-lg text-[11px]">
+                <div className="flex items-center gap-0.5 p-0.5 bg-white border border-slate-300 rounded-lg text-2xs">
                   <button
                     type="button"
                     onClick={() => setTexPreviewTarget('complete')}

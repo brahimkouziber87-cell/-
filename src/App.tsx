@@ -368,10 +368,10 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           )}
           {!compact && (
             <div className="min-w-0">
-              <div className="sb-brand-title font-bold text-[14.5px] leading-tight font-editorial truncate">
+              <div className="sb-brand-title font-bold text-sm leading-tight font-editorial truncate">
                 دفتر النصوص التفاعلي
               </div>
-              <div className="sb-brand-sub text-[11px] mt-0.5 truncate">
+              <div className="sb-brand-sub text-2xs mt-0.5 leading-snug">
                 الرياضيات · الثانوي التأهيلي
               </div>
             </div>
@@ -420,7 +420,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
             className="sb-nav-item w-11 h-10 rounded-lg flex flex-col items-center justify-center gap-0.5"
           >
             <Layers className="sb-nav-icon w-4 h-4" strokeWidth={1.9} />
-            <span className="text-[9px] font-mono-num font-bold leading-none truncate max-w-[44px] ltr-inline">
+            <span className="text-2xs font-mono-num font-bold leading-none truncate max-w-[44px] ltr-inline">
               {CURRICULA[levelKey]?.trackCode || ''}
             </span>
           </button>
@@ -430,7 +430,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           <div className="flex items-center justify-between gap-2 mb-1">
             <label
               htmlFor="level-select"
-              className="sb-muted block text-[11px] font-medium"
+              className="sb-muted block text-2xs font-medium"
             >
               المستوى الدراسي
             </label>
@@ -438,7 +438,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectTab('setup')}
-                className="sb-accent-link text-[10.5px] font-semibold hover:underline"
+                className="sb-accent-link text-2xs font-semibold hover:underline"
               >
                 إدارة ({Object.keys(CURRICULA).length - hiddenLevelKeys.length})
               </button>
@@ -479,7 +479,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
             }
           >
             {!compact && (
-              <div className="sb-group-title px-2 pb-0.5 text-[10.5px] font-semibold tracking-wide opacity-80">
+              <div className="sb-group-title px-2 pb-0.5 text-2xs font-semibold tracking-wide opacity-80">
                 {group.title}
               </div>
             )}
@@ -497,7 +497,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
                     compact
                       ? 'justify-center p-1.5'
-                      : 'gap-2.5 px-2 py-1.5 text-[13px] text-right'
+                      : 'gap-2.5 px-2 py-1.5 text-xs text-right'
                   }`}
                 >
                   <span
@@ -525,7 +525,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               type="button"
               onClick={() => setSecondaryToolsOpen((v) => !v)}
               aria-expanded={secondaryToolsOpen || isSecondaryActive}
-              className="sb-group-title w-full flex items-center justify-between px-2 py-1 text-[10.5px] font-semibold tracking-wide opacity-80 hover:opacity-100 rounded-lg transition-opacity"
+              className="sb-group-title w-full flex items-center justify-between px-2 py-1 text-2xs font-semibold tracking-wide opacity-80 hover:opacity-100 rounded-lg transition-opacity"
             >
               <span>أدوات مرجعية وإدارية (3)</span>
               {secondaryToolsOpen || isSecondaryActive ? (
@@ -550,7 +550,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
                     compact
                       ? 'justify-center p-1.5'
-                      : 'gap-2.5 px-2 py-1.5 text-[13px] text-right'
+                      : 'gap-2.5 px-2 py-1.5 text-xs text-right'
                   }`}
                 >
                   <span
@@ -575,7 +575,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
       {!compact && appearanceOpen && (
         <div className="sb-panel sb-divider px-3 py-3 border-t space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="sb-muted text-[11px] font-semibold">حجم الخط</span>
+            <span className="sb-muted text-2xs font-semibold">حجم الخط</span>
             <div className="sb-input inline-flex rounded-md border overflow-hidden">
               {(
                 [
@@ -591,7 +591,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   data-active={uiTypography.fontSize === opt.id}
                   aria-pressed={uiTypography.fontSize === opt.id}
                   onClick={() => onChangeUiTypography({ ...uiTypography, fontSize: opt.id })}
-                  className="sb-size-btn px-2.5 py-0.5 text-[11px] font-bold transition-colors"
+                  className="sb-size-btn px-2.5 py-0.5 text-2xs font-bold transition-colors"
                 >
                   {opt.label}
                 </button>
@@ -602,7 +602,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="ui-font-select"
-              className="sb-muted text-[11px] font-semibold whitespace-nowrap"
+              className="sb-muted text-2xs font-semibold whitespace-nowrap"
             >
               خط الواجهة
             </label>
@@ -615,7 +615,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   fontFamily: e.target.value as UiFontFamily,
                 })
               }
-              className="sb-input text-[11px] font-semibold border rounded-md px-1.5 py-1 focus:outline-none max-w-[138px]"
+              className="sb-input text-2xs font-semibold border rounded-md px-1.5 py-1 focus:outline-none max-w-[138px]"
             >
               <option value="ibm_plex">IBM Plex (افتراضي)</option>
               <option value="cairo">Cairo (هندسي)</option>
@@ -626,8 +626,8 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
 
           <div className="pt-2 border-t sb-divider space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="sb-muted text-[11px] font-semibold">مظهر القائمة</span>
-              <span className="sb-muted text-[10.5px] truncate">{activeThemeMeta.label}</span>
+              <span className="sb-muted text-2xs font-semibold">مظهر القائمة</span>
+              <span className="sb-muted text-2xs truncate">{activeThemeMeta.label}</span>
             </div>
             <div
               className="flex items-center justify-between gap-1.5"
@@ -693,14 +693,14 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
         <div className="sb-divider px-3 py-2.5 border-t flex items-center justify-between gap-2">
           <div className="min-w-0 text-xs sb-muted">
             <div className="sb-footer-name font-semibold truncate">{prof}</div>
-            <div className="text-[11px] truncate opacity-85">{lycee}</div>
+            <div className="text-2xs truncate opacity-85">{lycee}</div>
           </div>
           <button
             type="button"
             onClick={() => setAppearanceOpen((v) => !v)}
             aria-expanded={appearanceOpen}
             title="تخصيص الخط ومظهر القائمة"
-            className={`sb-nav-item inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium shrink-0 transition-colors ${
+            className={`sb-nav-item inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-2xs font-medium shrink-0 transition-colors ${
               appearanceOpen ? 'opacity-100 font-semibold' : 'opacity-80 hover:opacity-100'
             }`}
           >
@@ -1448,7 +1448,7 @@ export default function App() {
               </button>
 
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-[15px] font-bold text-slate-900 whitespace-nowrap shrink-0">
+                <h1 className="text-sm font-bold text-slate-900 whitespace-nowrap shrink-0">
                   {currentTabLabel}
                 </h1>
                 <span className="text-slate-300 hidden sm:inline" aria-hidden="true">
@@ -1485,7 +1485,7 @@ export default function App() {
                   title="تبديل سريع بين الأقسام المتوازية"
                   value={activeClassId}
                   onChange={(e) => setActiveClassId(e.target.value)}
-                  className="hidden sm:inline-block text-[11.5px] font-semibold text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2 py-1 ltr-inline focus:outline-none focus:border-teal-700"
+                  className="hidden sm:inline-block text-2xs font-semibold text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2 py-1 ltr-inline focus:outline-none focus:border-teal-700"
                 >
                   {state.config.classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -1497,7 +1497,7 @@ export default function App() {
 
               {/* Compact Language Switcher integrated in header */}
               <div
-                className="hidden md:inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-[11.5px]"
+                className="hidden md:inline-flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg text-2xs"
                 role="group"
                 aria-label="لغة عرض البرنامج"
               >
@@ -1535,7 +1535,7 @@ export default function App() {
               >
                 <Search className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden lg:inline">بحث...</span>
-                <span className="hidden xl:inline text-[10px] font-mono-num text-slate-400 ltr-inline">
+                <span className="hidden xl:inline text-2xs font-mono-num text-slate-400 ltr-inline">
                   Ctrl+K
                 </span>
               </button>
@@ -1925,18 +1925,18 @@ export default function App() {
                         <div className="text-xs font-semibold text-slate-900 truncate">
                           {res.title}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <div className="text-2xs text-slate-500 truncate mt-0.5">
                           {res.subtitle}
                         </div>
                       </div>
-                      <span className="text-[11px] font-medium text-teal-800 shrink-0">
+                      <span className="text-2xs font-medium text-teal-800 shrink-0">
                         {res.kindLabel}
                       </span>
                     </button>
                   ))
                 )}
               </div>
-              <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+              <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-2xs text-slate-400">
                 <span>اضغط على أي نتيجة للانتقال المباشر</span>
                 <span className="ltr-inline font-mono-num">ESC للإغلاق</span>
               </div>
