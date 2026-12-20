@@ -987,6 +987,11 @@
     bottom 3mm right 3mm;
 }
 
+/* زخارف الأركان تشغل 3–12mm من كل ركن: هامش داخلي أوسع حتى لا تلامس نص الترويسة والمعطيات */
+.print-frame-moroccan .print-cover-frame {
+  padding: 13mm 12mm !important;
+}
+
 .print-palette-men-official.print-frame-moroccan :is(.print-cover-frame, .print-divider-frame) {
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='translate(18 18)'%3E%3Cpolygon points='0,-13 13,0 0,13 -13,0' fill='none' stroke='%23c1272d' stroke-width='1.5'/%3E%3Crect x='-9.2' y='-9.2' width='18.4' height='18.4' fill='none' stroke='%23006233' stroke-width='1.4'/%3E%3Ccircle r='2.4' fill='%23c89d3c'/%3E%3C/g%3E%3C/svg%3E"),
