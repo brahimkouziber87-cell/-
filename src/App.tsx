@@ -619,8 +619,6 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
               className="sb-input text-2xs font-semibold border rounded-md px-1.5 py-1 focus:outline-none max-w-[138px]"
             >
               <option value="ibm_plex">IBM Plex (افتراضي)</option>
-              <option value="cairo">Cairo (هندسي)</option>
-              <option value="noto_naskh">Noto Naskh (نسخ)</option>
               <option value="amiri">Amiri (أميري)</option>
             </select>
           </div>
@@ -727,6 +725,10 @@ export default function App() {
   const [printOptions, setPrintOptionsState] = useState<PrintOptions>(() =>
     (() => {
       const saved = loadSavedPrintOptions(DEFAULT_PRINT_OPTIONS);
+      // خطّا Cairo وNoto Naskh حُذفا من الملف: من كان قد اختار أحدهما يعود إلى أميري
+      if (saved.fontFamily !== 'amiri' && saved.fontFamily !== 'ibm_plex') {
+        saved.fontFamily = 'amiri';
+      }
       // النطاق القديم «السنة الكاملة (س1 + س2)» لم يعد له معنى في الدفتر السنوي
       return (saved.scope as string) === 'full_year' ? { ...saved, scope: 'semester' as const } : saved;
     })()

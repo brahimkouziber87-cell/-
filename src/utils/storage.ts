@@ -497,7 +497,7 @@ export function saveLevelLangMode(levelKey: string, mode: 'bilingual' | 'ar' | '
   }
 }
 
-export type UiFontFamily = 'ibm_plex' | 'cairo' | 'noto_naskh' | 'amiri';
+export type UiFontFamily = 'ibm_plex' | 'amiri';
 export type UiFontSize = 'sm' | 'md' | 'lg';
 export type SidebarColorTheme =
   | 'teal_light'
@@ -534,10 +534,7 @@ export function loadUiTypography(): UiTypographyPrefs {
     if (!raw) return DEFAULT_UI_TYPOGRAPHY;
     const parsed = JSON.parse(raw) as Partial<UiTypographyPrefs>;
     const validFont =
-      parsed.fontFamily === 'ibm_plex' ||
-      parsed.fontFamily === 'cairo' ||
-      parsed.fontFamily === 'noto_naskh' ||
-      parsed.fontFamily === 'amiri'
+      parsed.fontFamily === 'ibm_plex' || parsed.fontFamily === 'amiri'
         ? parsed.fontFamily
         : DEFAULT_UI_TYPOGRAPHY.fontFamily;
     const validSize =

@@ -158,7 +158,7 @@ export type PrintDensity = 'normal' | 'compact';
 export type PrintPageFrame = 'none' | 'single' | 'double' | 'academic' | 'moroccan';
 
 /** عائلة الخط للمطبوع والمعاينة A4 */
-export type PrintFontFamily = 'amiri' | 'ibm_plex' | 'noto_naskh' | 'cairo';
+export type PrintFontFamily = 'amiri' | 'ibm_plex';
 
 /** حجم الكتابة في المطبوع والمعاينة A4 */
 export type PrintFontScale = 'sm' | 'md' | 'lg' | 'xl';
