@@ -1450,6 +1450,29 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
   const institutionLine = [c.lycee, c.direction].map((s) => (s || '').trim()).filter(Boolean);
 
+  // الترويسة تحمل المؤسسة والموسم، والتذييل يحمل اسم الأستاذ والتأشيرة ورقم الصفحة: لا تكرار بينهما.
+  // إذا أُخفيت الترويسة، يعود التذييل إلى حمل المؤسسة والأستاذ والموسم.
+  const renderYear = (extraClass = '') => {
+    const annee = (c.annee || '').trim();
+    return annee ? (
+      <span className={`ltr-inline font-mono-num shrink-0 ${extraClass}`}>{annee}</span>
+    ) : (
+      <span />
+    );
+  };
+  const renderFooterInfo = () =>
+    showInstitutionHeader ? (
+      <span className="truncate">{(c.prof || '').trim()}</span>
+    ) : (
+      <span className="truncate">{institutionLine.join(' · ')}</span>
+    );
+  const renderFooterMiddle = () =>
+    showInstitutionHeader ? (
+      <span className="shrink-0 text-slate-500">التأشيرة: ....................</span>
+    ) : (
+      <span className="shrink-0">{renderProfYear()}</span>
+    );
+
   const showInstitutionHeader = options.showInstitutionHeader !== false;
   const margins = resolvePrintMargins(options);
 
@@ -1468,7 +1491,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             ? `دفتر النصوص الشامل — الرياضيات — جميع الأقسام (${semAR})`
             : `دفتر النصوص — الرياضيات — ${curLv.short} — ${curSemAR}`}
         </span>
-        {renderProfYear('font-bold')}
+        {renderYear('font-bold')}
       </div>
     );
   };
@@ -1607,22 +1630,22 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           // الصفحة الفردية تُسلَّك من اليمين فرقمها يسارا، والزوجية بالعكس
           pNum % 2 === 1 ? (
             <>
-              <span className="truncate">{institutionLine.join(' · ')}</span>
-              <span className="shrink-0">{renderProfYear()}</span>
+              {renderFooterInfo()}
+              {renderFooterMiddle()}
               <span className="justify-self-end font-bold text-teal-950">{pageNumberLabel}</span>
             </>
           ) : (
             <>
               <span className="font-bold text-teal-950">{pageNumberLabel}</span>
-              <span className="shrink-0">{renderProfYear()}</span>
-              <span className="justify-self-end truncate">{institutionLine.join(' · ')}</span>
+              {renderFooterMiddle()}
+              <span className="justify-self-end truncate">{renderFooterInfo()}</span>
             </>
           )
         ) : (
           <>
-            <span className="truncate">{institutionLine.join(' · ')}</span>
+            {renderFooterInfo()}
             <span className="font-bold text-teal-950 shrink-0">{pNum ? pageNumberLabel : ''}</span>
-            <span className="justify-self-end">{renderProfYear()}</span>
+            <span className="justify-self-end">{renderFooterMiddle()}</span>
           </>
         )}
       </div>
