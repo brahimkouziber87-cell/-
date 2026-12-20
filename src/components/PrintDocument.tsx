@@ -1729,9 +1729,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
         renderSheet(
           'cover',
           'print-sec-cover',
-          <div className="print-cover-frame border-4 border-double border-teal-900 p-6 min-h-[250mm] flex flex-col justify-between text-center">
-        {/* رأس إداري متوازن: العربية يمينا، الشعار في الوسط، الفرنسية يسارا */}
-        <div className="flex items-start justify-between text-[length:calc(var(--print-base-size)*1)] leading-relaxed gap-3">
+          <div className="print-cover-frame border-4 border-double border-teal-900 p-6 min-h-[250mm] flex flex-col text-center">
+        {/* المنطقة 1 — رأس إداري متناظر: عمودان بالعرض نفسه والشعار في محور الصفحة تماما */}
+        <div className="print-cover-head grid grid-cols-[1fr_6rem_1fr] items-start gap-4 text-[length:calc(var(--print-base-size)*0.955)] leading-relaxed pb-3 border-b border-teal-900/30">
           <div className="text-right">
             <div className="font-bold text-teal-950">المملكة المغربية</div>
             <div className="font-semibold text-slate-900">
@@ -1740,30 +1740,28 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
             <div className="text-slate-700">الأكاديمية الجهوية: {c.academie || DOTS}</div>
             <div className="text-slate-700">{c.direction || 'المديرية الإقليمية: ' + DOTS}</div>
           </div>
-          {logoSrc && (
-            <img
-              src={logoSrc}
-              alt="شعار المؤسسة أو الأستاذ"
-              referrerPolicy="no-referrer"
-              className="w-24 h-24 object-contain shrink-0"
-            />
-          )}
-          <div className="text-left ltr-inline">
+          <div className="w-24 h-24 flex items-center justify-center">
+            {logoSrc && (
+              <img
+                src={logoSrc}
+                alt="شعار المؤسسة أو الأستاذ"
+                referrerPolicy="no-referrer"
+                className="w-24 h-24 object-contain"
+              />
+            )}
+          </div>
+          <div dir="ltr" className="text-left">
             <div className="font-bold text-teal-950">Royaume du Maroc</div>
-            <div className="font-semibold text-slate-900">Ministère de l&apos;Éducation Nationale,</div>
-            <div className="text-slate-700">du Préscolaire, de la Formation Professionnelle et de la Qualification</div>
-            <div className="text-slate-700">{c.directionFR}</div>
+            <div className="font-semibold text-slate-900">
+              Ministère de l&apos;Éducation Nationale, du Préscolaire, de la Formation Professionnelle et de la
+              Qualification
+            </div>
+            {c.directionFR && <div className="text-slate-700">{c.directionFR}</div>}
           </div>
         </div>
 
-        <div className="my-4">
-          <div className="inline-block border-2 border-teal-900 bg-teal-50/70 rounded-xl px-8 py-3 mb-8 print-exact">
-            <div className="print-head-font text-lg font-bold text-teal-950">
-              {c.lycee || 'المؤسسة: ' + DOTS}
-            </div>
-            {c.lyceeFR && <div className="text-sm text-slate-600 ltr-inline">{c.lyceeFR}</div>}
-          </div>
-
+        {/* المنطقة 2 — العنوان في وسط المساحة الحرة تماما */}
+        <div className="flex-1 flex flex-col justify-center py-6">
           {/* العنوان بخط أميري، وتحته خط ذهبي قصير هو لون الإبراز الوحيد في الغلاف */}
           <h1 className="print-title-font text-6xl font-bold text-teal-950 leading-tight">دفتر النصوص</h1>
           <div className="w-28 mx-auto border-b-[3px] border-amber-500 my-3" />
@@ -1792,9 +1790,17 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           )}
         </div>
 
-        {/* معطيات الأستاذ: جدول من عمودين (التسمية ثم القيمة) */}
+        {/* المنطقة 3 — المعطيات: المؤسسة والأستاذ والموسم والأقسام في جدول واحد */}
+        <div>
         <table dir="rtl" className="print-cover-info w-5/6 mx-auto border-collapse">
           <tbody>
+            <tr>
+              <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">المؤسسة</th>
+              <td className="border border-teal-900 px-3 py-2 text-right align-middle font-bold">
+                {c.lycee || DOTS}
+                {c.lyceeFR && <span className="ltr-inline font-normal text-slate-600"> ({c.lyceeFR})</span>}
+              </td>
+            </tr>
             <tr>
               <th className="border border-teal-900 bg-teal-50/70 print-exact print-head-font text-teal-950 font-bold text-right px-3 py-2 w-[32%] align-middle">الأستاذ(ة)</th>
               <td className="border border-teal-900 px-3 py-2 text-right align-middle font-bold">
@@ -1834,6 +1840,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
         <div className="mt-5 text-[length:calc(var(--print-base-size)*0.955)] text-slate-700 bg-teal-50/70 border border-teal-900/30 rounded p-3 text-right print-exact">
           <strong>مرجعية تنظيمية (المذكرة 142-08 والتوجيهات التربوية لمادة الرياضيات):</strong> يُعد دفتر النصوص وثيقة رسمية للقيادة البيداغوجية والتتبع الإداري، يوثق الإنجاز الفعلي لفقرات البرنامج، التمارين التطبيقية، الفروض المنزلية والمحروسة وتحليل نتائجها، ويُعرض عند كل مراقبة على الإدارة التربوية وهيئة التأطير والمراقبة التربوية.
+        </div>
         </div>
         </div>,
           { extraClassName: 'print-cover-page', dir: 'rtl', omitFooter: true }
