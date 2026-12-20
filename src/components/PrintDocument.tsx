@@ -514,6 +514,20 @@ const PRINT_BADGE_VARIANT: Record<string, string> = {
   'نشاط TICE': 'tice',
 };
 
+/** رقم قسم داخل بطاقة الفرض: دائرة صغيرة بلون القالب */
+const CardNum: React.FC<{ n: number }> = ({ n }) => (
+  <span className="print-card-num bg-teal-900 text-white print-exact">{n}</span>
+);
+
+/** عنوان قسم مرقّم داخل بطاقة الفرض (سطر مضغوط يحل محل الهامش بين الجداول) */
+const CardHeading: React.FC<{ n: number; ar: string; fr: string }> = ({ n, ar, fr }) => (
+  <div className="print-card-heading print-head-font text-teal-950 avoid-break">
+    <CardNum n={n} />
+    <span className="font-bold">{ar}</span>
+    <span className="ltr-inline font-normal text-slate-500">{fr}</span>
+  </div>
+);
+
 const PrintBadge: React.FC<{ label: string }> = ({ label }) => (
   <span className={`print-badge print-badge-${PRINT_BADGE_VARIANT[label] ?? 'other'}`}>{label}</span>
 );
@@ -1238,7 +1252,7 @@ const EvalDistributionSvg: React.FC<{
       </div>
       <svg
         viewBox={`0 0 ${chartW} ${chartH}`}
-        className="w-full h-[86px] block"
+        className="w-full h-[74px] block"
         role="img"
         aria-label="توزيع فئات النقط"
       >
@@ -2916,6 +2930,9 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   return rem ? `${k.nom}: ${rem}` : '';
                 })
                 .filter(Boolean);
+              // ترقيم أقسام البطاقة تلقائيا حسب ما يظهر منها (الفرض المنزلي أقسامه أقل)
+              let cardSec = 0;
+              const nextSec = () => ++cardSec;
 
               return (
                 <React.Fragment key={`${prefix}-E-${ev.id}-${idx}`}>
@@ -2929,7 +2946,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     ar={`بطاقة تتبع واستثمار ${ev.type === 'DS' ? 'الفرض المحروس' : 'الفرض المنزلي'} رقم ${ev.n} (${ev.id})`}
                     fr={ev.type === 'DS' ? `Analyse du DS N° ${ev.n} (Note 142-08)` : `Devoir à la Maison N° ${ev.n}`}
                   />
-                  <div className="text-[length:calc(var(--print-base-size)*0.91)] mb-2 space-y-1 border border-slate-300 rounded p-2 bg-slate-50/60 print-exact avoid-break">
+                  <div className="text-[length:calc(var(--print-base-size)*0.91)] mb-1 space-y-1 border border-slate-300 rounded px-2 py-1 bg-slate-50/60 print-exact avoid-break">
                     <div>
                       <strong>الدروس المستهدفة:</strong>{' '}
                       {langMode === 'biof' ? ev.chFR : ev.ch}
@@ -2948,35 +2965,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                         </span>
                       )}
                     </div>
-                    {ev.type === 'DS' &&
-                    curCfg.classes.some(
-                      (k) =>
-                        computeEvalAbsenceSummary(curState.ev[`${k.id}|${ev.id}`]).named.length > 0
-                    ) && (
-                      <div className="border border-slate-300 bg-slate-50/70 rounded px-2 py-1 mb-2 text-[length:calc(var(--print-base-size)*0.818)] leading-snug avoid-break print-exact">
-                        <strong className="text-teal-950">المتغيبون بالأسماء: </strong>
-                        {curCfg.classes
-                          .map((k) => {
-                            const named = computeEvalAbsenceSummary(
-                              curState.ev[`${k.id}|${ev.id}`]
-                            ).named;
-                            if (!named.length) return '';
-                            const listStr = named
-                              .map((ab) => {
-                                const status = ab.justified
-                                  ? ab.makeupDone
-                                    ? `بمبرر — استدراك ✓${ab.makeupDate ? ` ${formatDateFR(ab.makeupDate)}` : ''}`
-                                    : 'بمبرر'
-                                  : 'بدون مبرر — 0';
-                                return `${ab.fullName} (${status})`;
-                              })
-                              .join('، ');
-                            return curCfg.classes.length > 1 ? `${k.nom}: ${listStr}` : listStr;
-                          })
-                          .filter(Boolean)
-                          .join(' | ')}
-                      </div>
-                    )}
 
                   {ev.type === 'DS' && (
                       <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-800">
@@ -3005,7 +2993,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                   {/* Rubric / Component Weights Table (Note 142-08) */}
                   {ev.type === 'DS' && ev.comp && ev.comp.length > 0 && (
-                    <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
+                    <CardHeading n={nextSec()} ar="مواصفات الفرض ومكوناته" fr="Spécifications" />
+                  )}
+                  {ev.type === 'DS' && ev.comp && ev.comp.length > 0 && (
+                    <table className="print-ds-table w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-1 avoid-break">
                       <thead>
                         <tr className="bg-teal-50 text-teal-950 print-exact">
                           <th className="border border-slate-400 p-1 text-right">المكون / المحور</th>
@@ -3034,7 +3025,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   )}
 
                   {/* Evaluation Results Table */}
-                  <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
+                  <CardHeading n={nextSec()} ar="النتائج حسب الأقسام" fr="Résultats par classe" />
+                  <table className="print-ds-table w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-1 avoid-break">
                     <thead>
                       <tr className="bg-teal-900 text-white print-exact">
                         <th className="border border-slate-400 p-1 text-center whitespace-nowrap">القسم</th>
@@ -3130,7 +3122,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
 
                   {ev.type === 'DS' && (
                     <>
-                      <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)] mb-2 avoid-break">
+                      <CardHeading n={nextSec()} ar="توزيع النقط حسب الفئات" fr="Répartition des notes" />
+                      <table className="print-ds-table w-full border-collapse text-[length:calc(var(--print-base-size)*0.818)] mb-1 avoid-break">
                         <thead>
                           <tr className="bg-slate-100 print-exact">
                             <th className="border border-slate-400 p-1 text-center whitespace-nowrap">الفئات</th>
@@ -3182,7 +3175,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           )}
                       />
 
-                      <table className="w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-2 avoid-break">
+                      <CardHeading n={nextSec()} ar="تحليل الأخطاء وأنشطة المعالجة" fr="Analyse et remédiation" />
+                      <table className="print-ds-table w-full border-collapse text-[length:calc(var(--print-base-size)*0.864)] mb-1 avoid-break">
                         <thead>
                           <tr className="bg-teal-50 print-exact">
                             <th className="border border-slate-400 p-1 w-20 text-center whitespace-nowrap">التمرين</th>
@@ -3209,7 +3203,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   )}
 
                   <div className="border border-slate-400 rounded p-2 text-[length:calc(var(--print-base-size)*0.864)] bg-teal-50/30 mb-2 print-exact avoid-break">
-                    <strong>قرارات التعديل البيداغوجي وملاحظات القسم: </strong>
+                    <strong className="print-head-font text-teal-950">
+                      <CardNum n={nextSec()} />
+                      قرارات التعديل البيداغوجي وملاحظات القسم:{' '}
+                    </strong>
                     {classRemarks.length > 0
                       ? classRemarks.join(' | ')
                       : '....................................................................................'}
@@ -3262,7 +3259,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           {attachedPaper.pages.length > 0 && `(${attachedPaper.pages.length} صفحة)`}
                         </div>
                       ) : (
-                        <div className="border border-dashed border-slate-400 h-14 flex items-center justify-center text-slate-500 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
+                        <div className="border border-dashed border-slate-400 h-10 flex items-center justify-center text-slate-500 text-[length:calc(var(--print-base-size)*0.91)] mt-1 avoid-break">
                           يُلصق هنا نص موضوع الفرض وعناصر الإجابة وسلم التنقيط
                         </div>
                       )}

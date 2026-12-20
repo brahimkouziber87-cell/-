@@ -2488,3 +2488,48 @@ table.print-layout-frame > tfoot > tr > td {
 :is(.a4-preview-sheet, #print-area).print-theme-ink-saver.print-table-editorial tr.print-sec-row > td {
   border-top-color: #111827 !important;
 }
+
+/* ==========================================================================
+   بطاقات الفروض: عناوين أقسام مرقّمة وجداول أكثر إحكاما
+   ========================================================================== */
+:is(.a4-preview-sheet, #print-area) .print-card-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  margin-top: 0.3rem;
+  margin-bottom: 0.2rem;
+  font-size: calc(var(--print-base-size) * 0.86);
+  line-height: 1.25;
+  break-after: avoid;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-card-heading > .ltr-inline {
+  font-size: 0.85em;
+}
+
+:is(.a4-preview-sheet, #print-area) .print-card-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35em;
+  height: 1.35em;
+  margin-inline-end: 0.3em;
+  border-radius: 9999px;
+  font-family: var(--print-head-font, inherit);
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.05em;
+}
+
+:is(.a4-preview-sheet, #print-area) table.print-ds-table :is(th, td) {
+  padding-top: 0.12rem !important;
+  padding-bottom: 0.12rem !important;
+  line-height: 1.35;
+}
+
+:is(.a4-preview-sheet, #print-area).print-theme-ink-saver .print-card-num {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #111827;
+}
