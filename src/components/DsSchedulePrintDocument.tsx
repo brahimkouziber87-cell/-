@@ -19,12 +19,15 @@ interface DsSchedulePrintDocumentProps {
   payload: DsSchedulePrintPayload;
   state: SemesterState;
   isPreview?: boolean;
+  /** أصناف قالب ألوان الطباعة، لتتبع المعاينة قالب ألوان الدفتر */
+  paletteScopeClassName?: string;
 }
 
 export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = ({
   payload,
   state,
   isPreview = false,
+  paletteScopeClassName = '',
 }) => {
   const c = state.config;
   const { rows, langMode, censeurNote, semesterFilter, scope } = payload;
@@ -41,7 +44,7 @@ export const DsSchedulePrintDocument: React.FC<DsSchedulePrintDocumentProps> = (
       dir="rtl"
       className={
         isPreview
-          ? 'bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4'
+          ? `bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-p-base text-slate-900 space-y-4 ${paletteScopeClassName}`
           : 'text-p-sm text-slate-900 space-y-3'
       }
     >
@@ -294,6 +297,8 @@ interface DsScheduleModalProps {
   onClose: () => void;
   onPrintDsSchedule: (payload: DsSchedulePrintPayload) => void;
   onToast?: (msg: string) => void;
+  /** أصناف قالب ألوان الطباعة، لتتبع المعاينة قالب ألوان الدفتر */
+  paletteScopeClassName?: string;
 }
 
 export const DsScheduleModal: React.FC<DsScheduleModalProps> = ({
@@ -303,6 +308,7 @@ export const DsScheduleModal: React.FC<DsScheduleModalProps> = ({
   onClose,
   onPrintDsSchedule,
   onToast,
+  paletteScopeClassName,
 }) => {
   const [scope, setScope] = useState<'current_level' | 'all_levels'>('current_level');
   const [semesterFilter, setSemesterFilter] = useState<'all' | 1 | 2>(() =>
@@ -479,7 +485,12 @@ export const DsScheduleModal: React.FC<DsScheduleModalProps> = ({
 
         {/* Live Preview */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <DsSchedulePrintDocument payload={payload} state={state} isPreview />
+          <DsSchedulePrintDocument
+            payload={payload}
+            state={state}
+            isPreview
+            paletteScopeClassName={paletteScopeClassName}
+          />
         </div>
       </div>
     </div>

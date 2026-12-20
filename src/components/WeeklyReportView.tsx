@@ -31,6 +31,8 @@ interface WeeklyReportViewProps {
   langMode: LangMode;
   onPrintWeeklyReport: (payload: WeeklyReportPrintPayload) => void;
   onToast: (msg: string) => void;
+  /** أصناف قالب ألوان الطباعة، لتتبع المعاينة قالب ألوان الدفتر */
+  paletteScopeClassName?: string;
 }
 
 type ReportOutputTab = 'pdf_preview' | 'copy_text';
@@ -42,6 +44,7 @@ export const WeeklyReportView: React.FC<WeeklyReportViewProps> = ({
   langMode,
   onPrintWeeklyReport,
   onToast,
+  paletteScopeClassName,
 }) => {
   const initialBounds = useMemo(() => getWeekBounds(activeDate || isoDate(new Date())), [activeDate]);
 
@@ -394,6 +397,7 @@ export const WeeklyReportView: React.FC<WeeklyReportViewProps> = ({
           state={state}
           curriculum={curriculum}
           isPreview
+          paletteScopeClassName={paletteScopeClassName}
         />
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">

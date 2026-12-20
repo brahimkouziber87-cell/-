@@ -500,6 +500,17 @@ function chunkArray<T>(items: T[], size: number): T[][] {
   return chunks;
 }
 
+/** أصناف قالب الألوان وحدها: لمعاينات الوثائق الثانوية داخل الواجهة كي تتبع قالب ألوان الدفتر. */
+export function getPrintPaletteScopeClasses(options: PrintOptions): string {
+  const themeClass =
+    options.colorTheme === 'ink_saver' ? 'print-theme-ink-saver' : 'print-theme-official';
+  const paletteKey: PrintHeaderPalette =
+    options.headerPalette && options.headerPalette in PRINT_HEADER_PALETTES
+      ? options.headerPalette
+      : 'men_official';
+  return `print-palette-scope ${themeClass} print-palette-${paletteKey.replace(/_/g, '-')}`;
+}
+
 export function getPrintRootClasses(options: PrintOptions): string {
   const bindingClass =
     options.bindingMode === 'rtl_duplex'

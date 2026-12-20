@@ -51,6 +51,8 @@ interface EvaluationsViewProps {
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
   onPrintDsSchedule?: (payload: DsSchedulePrintPayload) => void;
   onToast?: (msg: string) => void;
+  /** أصناف قالب ألوان الطباعة، لتتبع المعاينة قالب ألوان الدفتر */
+  paletteScopeClassName?: string;
 }
 
 const DEFAULT_EXERCISES: ExerciseDiagnosis[] = [
@@ -67,6 +69,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
   onUpdateState,
   onPrintDsSchedule,
   onToast,
+  paletteScopeClassName,
 }) => {
   const [selectedEvalId, setSelectedEvalId] = useState<string>(
     curriculum.level.evals[1]?.id || curriculum.level.evals[0]?.id || 'DS1'
@@ -1381,6 +1384,7 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
           onClose={() => setShowScheduleModal(false)}
           onPrintDsSchedule={onPrintDsSchedule}
           onToast={onToast}
+          paletteScopeClassName={paletteScopeClassName}
         />
       )}
     </div>
