@@ -1,12 +1,22 @@
-const CACHE_NAME = 'daftar-annusus-v2.8';
+const CACHE_NAME = 'daftar-annusus-v2.9';
 
 function isDevOrSourceRequest(url) {
+  const host = url.hostname || '';
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('ais-dev-') ||
+    host.startsWith('ais-pre-')
+  ) {
+    return true;
+  }
   const p = url.pathname;
   if (
     p.startsWith('/src/') ||
     p.startsWith('/@') ||
     p.startsWith('/node_modules/') ||
-    p.startsWith('/__vite') ||
+    p.startsWith('/__') ||
+    p.startsWith('/_aistudio') ||
     p.endsWith('/sw.js') ||
     p === '/sw.js' ||
     /\.(tsx?|mts|jsx)$/i.test(p)
@@ -72,9 +82,9 @@ self.addEventListener('fetch', (event) => {
         caches.match(event.request).then((cached) => {
           if (cached) return cached;
           if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
+            return caches.match('./index.html').then((idx) => idx || Response.error());
           }
-          return undefined;
+          return Response.error();
         })
       )
   );

@@ -20,7 +20,8 @@
         var isDevHost =
           location.hostname === 'localhost' ||
           location.hostname === '127.0.0.1' ||
-          location.hostname.indexOf('ais-dev-') === 0;
+          location.hostname.indexOf('ais-dev-') === 0 ||
+          location.hostname.indexOf('ais-pre-') === 0;
         if (isDevHost) {
           navigator.serviceWorker
             .getRegistrations()
