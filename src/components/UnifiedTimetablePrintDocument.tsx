@@ -117,12 +117,6 @@ export const UnifiedTimetablePrintDocument: React.FC<
   const logo = resolveInstitutionLogo(c.customLogo);
 
   const hasFrame = (opts.pageFrame ?? 'double') !== 'none';
-  const pageCss = `
-    @page {
-      size: A4 landscape;
-      margin: ${hasFrame ? '9mm 10mm' : '8mm 10mm'};
-    }
-  `;
 
   // Group class slot summaries for the workload table
   const slotsSummaryByClass = new Map<string, string[]>();
@@ -398,7 +392,7 @@ export const UnifiedTimetablePrintDocument: React.FC<
                   className={idx % 2 === 1 ? 'bg-slate-50/50 print-exact' : ''}
                 >
                   <td className="border border-slate-400 py-1 px-2 font-semibold text-slate-900">
-                    {row.levelShort}
+                    <span className="ltr-inline">{row.levelShort}</span>
                   </td>
                   <td className="border border-slate-400 py-1 px-2 text-center font-bold ltr-inline text-teal-950">
                     {row.className}
@@ -467,7 +461,6 @@ export const UnifiedTimetablePrintDocument: React.FC<
 
   return (
     <>
-      <style media="print">{pageCss}</style>
       {hasFrame && (
         <div className="lesson-prep-print-frame print-exact" aria-hidden="true" />
       )}

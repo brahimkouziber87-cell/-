@@ -1,11 +1,33 @@
 {
+  "id": "./",
   "name": "دفتر النصوص التفاعلي — الرياضيات",
   "short_name": "دفتر النصوص",
   "description": "دفتر النصوص الرقمي لأستاذ الرياضيات بالسلك الثانوي التأهيلي المغربي — يعمل دون اتصال",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "dir": "rtl",
   "lang": "ar",
   "background_color": "#f7f9fa",
-  "theme_color": "#115e59"
+  "theme_color": "#115e59",
+  "icons": [
+    {
+      "src": "./pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

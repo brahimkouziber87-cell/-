@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daftar-annusus-v2.9';
+const CACHE_NAME = 'daftar-annusus-v2.10';
 
 function isDevOrSourceRequest(url) {
   const host = url.hostname || '';

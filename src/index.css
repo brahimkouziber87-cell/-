@@ -57,6 +57,13 @@
    مقروئية الواجهة: أغلب نصوص التطبيق بحجم text-xs (12px). يُرفع إلى 13px في الشاشات وحدها؛
    أوراق المعاينة A4 تحتفظ بالمقاس الأصلي حتى تطابق الطباعة وكشفَ تجاوز الصفحة.
    ========================================================================== */
+/* تثبيت عرض شريط التمرير على الشاشة لمنع القفزة الأفقية عند التنقل بين التبويبات */
+@media screen {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
 #app-shell {
   --text-2xs: 0.75rem;
   font-family: var(--ui-font, var(--font-sans));
@@ -2310,7 +2317,7 @@ table.print-layout-frame > tfoot > tr > td {
 @keyframes viewFadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -2319,7 +2326,24 @@ table.print-layout-frame > tfoot > tr > td {
 }
 
 .view-fade-in {
-  animation: viewFadeIn 150ms ease-out;
+  animation: viewFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
+}
+
+@keyframes appDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.app-drawer-in {
+  animation: appDrawerIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity, transform;
 }
 
 
@@ -2401,6 +2425,15 @@ table.print-layout-frame > tfoot > tr > td {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .view-fade-in,
+  .app-drawer-in,
+  .app-toast {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    will-change: auto !important;
   }
 }
 

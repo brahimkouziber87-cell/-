@@ -68,6 +68,7 @@ interface DashboardViewProps {
   onChangeDate: (dateStr: string) => void;
   onSwitchToLevelClass: (levelKey: string, classId: string, targetDate?: string) => void;
   onOpenTab: (tab: QuickWorkspaceTab) => void;
+  onOpenClassBook?: (levelKey: string, classId: string) => void;
   onOpenBackupTab: () => void;
   onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
   onPrintUnifiedTimetable?: (payload: UnifiedTimetablePrintPayload) => void;
@@ -106,6 +107,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onChangeDate,
   onSwitchToLevelClass,
   onOpenTab,
+  onOpenClassBook,
   onOpenBackupTab,
   onApplyAssignedClasses,
   onPrintUnifiedTimetable,
@@ -305,6 +307,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             setShowAssignedWizard(false);
             onApplyAssignedClasses(res);
           }}
+          onOpenClassBook={
+            onOpenClassBook
+              ? (lk, cid) => {
+                  setShowAssignedWizard(false);
+                  onOpenClassBook(lk, cid);
+                }
+              : undefined
+          }
           onToast={(m) => onToast?.(m)}
           onClose={() => setShowAssignedWizard(false)}
         />

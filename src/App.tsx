@@ -26,7 +26,7 @@ import {
   Stethoscope,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AdminRecordsView } from './components/AdminRecordsView';
 import { BookView } from './components/BookView';
@@ -315,40 +315,45 @@ const SIDEBAR_COLOR_OPTIONS: Array<{
   },
 ];
 
-const AppSidebar: React.FC<AppSidebarProps> = ({
-  levelKey,
-  hiddenLevelKeys,
-  tab,
-  prof,
-  lycee,
-  customLogo,
-  uiTypography,
-  compact = false,
-  onToggleCompact,
-  onHideSidebar,
-  onChangeUiTypography,
-  onSwitchLevel,
-  onSelectTab,
-}) => {
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const isSecondaryActive = SECONDARY_NAV_ITEMS.some((i) => i.key === tab);
-  const [secondaryToolsOpen, setSecondaryToolsOpen] = useState(isSecondaryActive);
-  const sidebarLogo = resolveInstitutionLogo(customLogo);
-  const hiddenSet = new Set(hiddenLevelKeys);
-  const groupedLevels = TRACK_GROUP_ORDER.map((grp) => ({
-    ...grp,
-    levels: Object.values(CURRICULA).filter(
-      (lv) =>
-        lv.trackCode === grp.code &&
-        (!hiddenSet.has(lv.key) || lv.key === levelKey)
-    ),
-  })).filter((grp) => grp.levels.length > 0);
+const ALL_CURRICULA_LIST = Object.values(CURRICULA);
 
-  const activeThemeMeta =
-    SIDEBAR_COLOR_OPTIONS.find((t) => t.id === uiTypography.sidebarTheme) ??
-    SIDEBAR_COLOR_OPTIONS[0];
+const AppSidebar: React.FC<AppSidebarProps> = React.memo(
+  ({
+    levelKey,
+    hiddenLevelKeys,
+    tab,
+    prof,
+    lycee,
+    customLogo,
+    uiTypography,
+    compact = false,
+    onToggleCompact,
+    onHideSidebar,
+    onChangeUiTypography,
+    onSwitchLevel,
+    onSelectTab,
+  }) => {
+    const [appearanceOpen, setAppearanceOpen] = useState(false);
+    const isSecondaryActive = SECONDARY_NAV_ITEMS.some((i) => i.key === tab);
+    const [secondaryToolsOpen, setSecondaryToolsOpen] = useState(isSecondaryActive);
+    const sidebarLogo = useMemo(() => resolveInstitutionLogo(customLogo), [customLogo]);
+    const groupedLevels = useMemo(() => {
+      const hiddenSet = new Set(hiddenLevelKeys);
+      return TRACK_GROUP_ORDER.map((grp) => ({
+        ...grp,
+        levels: ALL_CURRICULA_LIST.filter(
+          (lv) =>
+            lv.trackCode === grp.code &&
+            (!hiddenSet.has(lv.key) || lv.key === levelKey)
+        ),
+      })).filter((grp) => grp.levels.length > 0);
+    }, [hiddenLevelKeys, levelKey]);
 
-  const activeLevelShort = CURRICULA[levelKey]?.short || levelKey;
+    const activeThemeMeta =
+      SIDEBAR_COLOR_OPTIONS.find((t) => t.id === uiTypography.sidebarTheme) ??
+      SIDEBAR_COLOR_OPTIONS[0];
+
+    const activeLevelShort = CURRICULA[levelKey]?.short || levelKey;
 
   return (
     <div className="flex flex-col h-full">
@@ -495,7 +500,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   title={compact ? item.label : undefined}
                   aria-label={item.label}
                   onClick={() => onSelectTab(item.key)}
-                  className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
+                  className={`sb-nav-item w-full flex items-center rounded-xl transition-colors whitespace-nowrap ${
                     compact
                       ? 'justify-center p-1.5'
                       : 'gap-2.5 px-2 py-1.5 text-xs text-right'
@@ -548,7 +553,7 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
                   title={compact ? item.label : undefined}
                   aria-label={item.label}
                   onClick={() => onSelectTab(item.key)}
-                  className={`sb-nav-item w-full flex items-center rounded-xl transition-all whitespace-nowrap ${
+                  className={`sb-nav-item w-full flex items-center rounded-xl transition-colors whitespace-nowrap ${
                     compact
                       ? 'justify-center p-1.5'
                       : 'gap-2.5 px-2 py-1.5 text-xs text-right'
@@ -714,7 +719,8 @@ const AppSidebar: React.FC<AppSidebarProps> = ({
       )}
     </div>
   );
-};
+});
+AppSidebar.displayName = 'AppSidebar';
 
 export default function App() {
   const [state, setState] = useState<SemesterState>(() =>
@@ -796,6 +802,9 @@ export default function App() {
       return next;
     });
   }, []);
+  const handleHideSidebar = useCallback(() => {
+    setSidebarMode('hidden');
+  }, [setSidebarMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -846,8 +855,12 @@ export default function App() {
     [levelKey, state.customChapters]
   );
 
+  const needAllBundles =
+    printOptions.scope === 'all_classes' &&
+    (tab === 'data' || tab === 'preview' || fullPrintMounted);
+
   const allBundles = useMemo<SemesterBundle[]>(() => {
-    if (printOptions.scope !== 'all_classes') return [];
+    if (!needAllBundles) return [];
     const keys =
       selectedAllLevelKeys.length > 0 ? selectedAllLevelKeys : [levelKey];
     return keys
@@ -860,7 +873,7 @@ export default function App() {
         const cur = getBuiltCurriculum(k, st.customChapters);
         return { state: st, curriculum: cur };
       });
-  }, [printOptions.scope, selectedAllLevelKeys, levelKey, state, curriculum]);
+  }, [needAllBundles, selectedAllLevelKeys, levelKey, state, curriculum]);
 
   const showToast = useCallback((msg: string, action?: ToastAction) => {
     if (
@@ -1006,10 +1019,6 @@ export default function App() {
         saveActiveLevelKey(nextKey);
       }
       const loaded = loadSemesterState(nextKey);
-      setState(loaded);
-      setSelectedAllLevelKeys((prev) =>
-        prev.includes(nextKey) ? prev : [...prev, nextKey]
-      );
       const validPreferred =
         preferredClassId && loaded.config.classes.some((c) => c.id === preferredClassId)
           ? preferredClassId
@@ -1017,30 +1026,41 @@ export default function App() {
       const autoDetected = pickAutoActiveSession(
         detectDaySessionsForState(loaded, activeDate)
       )?.classId;
-      setActiveClassId(validPreferred || autoDetected || loaded.config.classes[0]?.id || 'A');
       const savedLevelLang = loadLevelLangMode(nextKey);
-      if (savedLevelLang) {
-        setLangMode(savedLevelLang);
-        if (!readOnly) saveLangMode(savedLevelLang);
+      if (savedLevelLang && !readOnly) {
+        saveLangMode(savedLevelLang);
       }
-      setLessonSheetToPrint(null);
-      setWeeklyReportToPrint(null);
-      setPeriodicPlanToPrint(null);
-      setDsScheduleToPrint(null);
-      setUnifiedTimetableToPrint(null);
       setMobileMenuOpen(false);
+      startTransition(() => {
+        setState(loaded);
+        setSelectedAllLevelKeys((prev) =>
+          prev.includes(nextKey) ? prev : [...prev, nextKey]
+        );
+        setActiveClassId(validPreferred || autoDetected || loaded.config.classes[0]?.id || 'A');
+        if (savedLevelLang) {
+          setLangMode(savedLevelLang);
+        }
+        setLessonSheetToPrint(null);
+        setWeeklyReportToPrint(null);
+        setPeriodicPlanToPrint(null);
+        setDsScheduleToPrint(null);
+        setUnifiedTimetableToPrint(null);
+      });
       showToast(`تم الانتقال إلى: ${CURRICULA[nextKey].name}`);
     },
     [activeDate, hiddenLevelKeys, showToast]
   );
 
-  const handleLangChange = (mode: LangMode) => {
-    setLangMode(mode);
-    if (!tabReadOnlyRef.current) {
-      saveLangMode(mode);
-      saveLevelLangMode(levelKey, mode);
-    }
-  };
+  const handleLangChange = useCallback(
+    (mode: LangMode) => {
+      setLangMode(mode);
+      if (!tabReadOnlyRef.current) {
+        saveLangMode(mode);
+        saveLevelLangMode(levelKey, mode);
+      }
+    },
+    [levelKey]
+  );
 
   const handleReplaceState = useCallback(
     (next: SemesterState, switchToKey?: string) => {
@@ -1199,27 +1219,78 @@ export default function App() {
   }, []);
 
   const handleSelectTab = useCallback((nextTab: TabKey) => {
-    setTab(nextTab);
-    setLessonSheetToPrint(null);
-    setWeeklyReportToPrint(null);
-    setPeriodicPlanToPrint(null);
-    setDsScheduleToPrint(null);
-    setUnifiedTimetableToPrint(null);
     setMobileMenuOpen(false);
+    startTransition(() => {
+      setTab(nextTab);
+      setLessonSheetToPrint(null);
+      setWeeklyReportToPrint(null);
+      setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
+    });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
   selectTabRef.current = handleSelectTab;
 
   const handleOpenOutputPreview = useCallback(() => {
-    setTab('preview');
-    setLessonSheetToPrint(null);
-    setWeeklyReportToPrint(null);
-    setPeriodicPlanToPrint(null);
-    setDsScheduleToPrint(null);
-    setUnifiedTimetableToPrint(null);
     setMobileMenuOpen(false);
+    startTransition(() => {
+      setTab('preview');
+      setLessonSheetToPrint(null);
+      setWeeklyReportToPrint(null);
+      setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
+    });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
+
+  const handleOpenWeeklyReport = useCallback(() => {
+    handleSelectTab('weekly');
+  }, [handleSelectTab]);
+
+  const handleOpenBackupTab = useCallback(() => {
+    handleSelectTab('data');
+  }, [handleSelectTab]);
+
+  const handleTodaySwitchToLevelClass = useCallback(
+    (targetLevelKey: string, targetClassId: string) => {
+      if (targetLevelKey === levelKey) {
+        setActiveClassId(targetClassId);
+      } else {
+        handleSwitchLevel(targetLevelKey, targetClassId);
+      }
+    },
+    [levelKey, handleSwitchLevel]
+  );
+
+  const handleDashboardSwitchToLevelClass = useCallback(
+    (targetLevelKey: string, targetClassId: string, targetDate?: string) => {
+      if (targetDate) {
+        setActiveDate(targetDate);
+      }
+      if (targetLevelKey === levelKey) {
+        setActiveClassId(targetClassId);
+        handleSelectTab('today');
+      } else {
+        handleSwitchLevel(targetLevelKey, targetClassId);
+        handleSelectTab('today');
+      }
+    },
+    [levelKey, handleSwitchLevel, handleSelectTab]
+  );
+
+  const handleOpenClassBook = useCallback(
+    (targetLevelKey: string, targetClassId: string) => {
+      if (targetLevelKey === levelKey) {
+        setActiveClassId(targetClassId);
+      } else {
+        handleSwitchLevel(targetLevelKey, targetClassId);
+      }
+      handleSelectTab('book');
+    },
+    [levelKey, handleSwitchLevel, handleSelectTab]
+  );
 
   // Ensure activeClassId always points to a valid class
   useEffect(() => {
@@ -1327,10 +1398,18 @@ export default function App() {
     return results.slice(0, 18);
   }, [searchQuery, curriculum, state]);
 
-  const currentTabLabel =
-    NAV_ITEMS.find((n) => n.key === tab)?.label || 'دفتر النصوص';
-  const sharedPrintAreaClasses = getPrintRootClasses(printOptions);
-  const printPaletteScopeClasses = getPrintPaletteScopeClasses(printOptions);
+  const currentTabLabel = useMemo(
+    () => NAV_ITEMS.find((n) => n.key === tab)?.label || 'دفتر النصوص',
+    [tab]
+  );
+  const sharedPrintAreaClasses = useMemo(
+    () => getPrintRootClasses(printOptions),
+    [printOptions]
+  );
+  const printPaletteScopeClasses = useMemo(
+    () => getPrintPaletteScopeClasses(printOptions),
+    [printOptions]
+  );
 
   return (
     <>
@@ -1344,6 +1423,7 @@ export default function App() {
       >
         {/* Desktop Sidebar (Expandable / Compact Icon Rail / Hidden) */}
         <aside
+          dir="rtl"
           aria-hidden={sidebarMode === 'hidden'}
           className={`app-sidebar-shell hidden lg:block shrink-0 sticky top-0 h-screen ${
             sidebarMode === 'hidden'
@@ -1363,7 +1443,7 @@ export default function App() {
             uiTypography={uiTypography}
             compact={sidebarMode === 'compact'}
             onToggleCompact={handleToggleSidebarCompact}
-            onHideSidebar={() => setSidebarMode('hidden')}
+            onHideSidebar={handleHideSidebar}
             onChangeUiTypography={handleChangeUiTypography}
             onSwitchLevel={handleSwitchLevel}
             onSelectTab={handleSelectTab}
@@ -1372,8 +1452,8 @@ export default function App() {
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
-            <div className="app-sidebar-shell w-72 max-w-[85vw] h-full border-l shadow-xl flex flex-col">
+          <div className="fixed inset-0 z-50 lg:hidden flex" dir="rtl">
+            <div className="app-sidebar-shell app-drawer-in w-72 max-w-[85vw] h-full border-l shadow-xl flex flex-col">
               <div className="sb-divider flex justify-end p-2 border-b">
                 <button
                   type="button"
@@ -1411,13 +1491,16 @@ export default function App() {
         {/* Main Content Viewport */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Unified Cohesive Workspace Header */}
-          <header className="bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 h-14 flex items-center justify-between gap-3 sticky top-0 z-30">
+          <header
+            dir="rtl"
+            className="bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 h-14 flex items-center justify-between gap-3 sticky top-0 z-30"
+          >
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="فتح القائمة"
-                className="lg:hidden p-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                className="lg:hidden p-1.5 text-slate-700 hover:bg-slate-100 rounded-lg transition-colors shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -1435,7 +1518,7 @@ export default function App() {
                     ? 'إظهار القائمة الجانبية'
                     : 'إخفاء القائمة الجانبية'
                 }
-                className={`hidden lg:inline-flex items-center gap-1.5 p-1.5 rounded-lg transition-colors ${
+                className={`hidden lg:inline-flex items-center gap-1.5 p-1.5 rounded-lg transition-colors shrink-0 whitespace-nowrap ${
                   sidebarMode === 'hidden'
                     ? 'bg-teal-50 text-teal-900 border border-teal-200/80 hover:bg-teal-100/80 px-2.5 text-xs font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -1455,16 +1538,16 @@ export default function App() {
                 <h1 className="text-sm font-bold text-slate-900 whitespace-nowrap min-w-0 truncate" title={currentTabLabel}>
                   {currentTabLabel}
                 </h1>
-                <span className="text-slate-300 hidden sm:inline lg:hidden xl:inline" aria-hidden="true">
+                <span className="text-slate-300 hidden sm:inline lg:hidden xl:inline shrink-0" aria-hidden="true">
                   /
                 </span>
                 <button
                   type="button"
                   onClick={() => handleSelectTab('norms')}
                   title={`${curriculum.level.name} — الموسم ${state.config.annee}`}
-                  className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors truncate"
+                  className="hidden sm:inline-flex lg:hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-teal-900 transition-colors min-w-0 truncate"
                 >
-                  <span className="font-medium text-slate-700 truncate">
+                  <span className="font-medium text-slate-700 ltr-inline truncate">
                     {curriculum.level.short}
                   </span>
                   <span className="hidden 2xl:inline text-slate-300" aria-hidden="true">
@@ -1485,11 +1568,12 @@ export default function App() {
               {/* Quick Active Class Switcher across tabs */}
               {state.config.classes.length > 1 && (
                 <select
+                  dir="auto"
                   aria-label="تبديل القسم النشط"
                   title="تبديل سريع بين الأقسام المتوازية"
                   value={activeClassId}
                   onChange={(e) => setActiveClassId(e.target.value)}
-                  className="hidden sm:inline-block text-2xs font-semibold text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2 py-1 ltr-inline focus:outline-none focus:border-teal-700"
+                  className="hidden sm:inline-block max-w-[9.5rem] lg:max-w-[11rem] truncate text-2xs font-semibold text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2 py-1 focus:outline-none focus:border-teal-700"
                 >
                   {state.config.classes.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -1499,13 +1583,13 @@ export default function App() {
                 </select>
               )}
 
-              {/* لغة عرض البرنامج: قائمة صغيرة واحدة بدل ثلاثة أزرار، لترك مساحة لعنوان الصفحة */}
+              {/* لغة عرض البرنامج: عرض ثابت يمنع القفزة الأفقية عند التبديل بين العربية وBIOF */}
               <select
                 aria-label="لغة عرض البرنامج"
                 title="لغة عرض البرنامج"
                 value={langMode}
                 onChange={(e) => handleLangChange(e.target.value as LangMode)}
-                className="hidden md:inline-block text-2xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 rounded-lg px-2 py-1 focus:outline-none focus:border-teal-700"
+                className="hidden md:inline-block w-[6.75rem] text-2xs font-semibold text-slate-700 bg-slate-100 border border-slate-200/80 rounded-lg px-2 py-1 focus:outline-none focus:border-teal-700"
               >
                 <option value="bilingual">ثنائي AR/FR</option>
                 <option value="ar">عربية</option>
@@ -1577,8 +1661,8 @@ export default function App() {
           </header>
 
           {/* Compact Mobile-Only Language Strip */}
-          <div className="md:hidden px-4 pt-3 flex items-center justify-between gap-2 text-xs">
-            <span className="text-slate-500 truncate">{curriculum.level.short}</span>
+          <div dir="rtl" className="md:hidden px-4 pt-3 flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-500 ltr-inline truncate">{curriculum.level.short}</span>
             <div className="inline-flex items-center gap-0.5 p-0.5 bg-slate-200/70 rounded-lg">
               {(
                 [
@@ -1659,9 +1743,9 @@ export default function App() {
           )}
 
           {/* Main Active View */}
-          <main key={levelKey} className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
+          <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
             <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
-              <div key={tab} className="view-fade-in">
+              <div key={`${levelKey}-${tab}`} className="view-fade-in">
               {tab === 'today' && (
                 <TodayView
                   state={state}
@@ -1672,15 +1756,9 @@ export default function App() {
                   setActiveDate={setActiveDate}
                   langMode={langMode}
                   onUpdateState={handleUpdateState}
-                  onSwitchToLevelClass={(targetLevelKey, targetClassId) => {
-                    if (targetLevelKey === levelKey) {
-                      setActiveClassId(targetClassId);
-                    } else {
-                      handleSwitchLevel(targetLevelKey, targetClassId);
-                    }
-                  }}
+                  onSwitchToLevelClass={handleTodaySwitchToLevelClass}
                   onToast={showToast}
-                  onOpenWeeklyReport={() => setTab('weekly')}
+                  onOpenWeeklyReport={handleOpenWeeklyReport}
                 />
               )}
               {tab === 'dashboard' && (
@@ -1690,20 +1768,10 @@ export default function App() {
                   activeDate={activeDate}
                   langMode={langMode}
                   onChangeDate={setActiveDate}
-                  onSwitchToLevelClass={(targetLevelKey, targetClassId, targetDate) => {
-                    if (targetDate) {
-                      setActiveDate(targetDate);
-                    }
-                    if (targetLevelKey === levelKey) {
-                      setActiveClassId(targetClassId);
-                      handleSelectTab('today');
-                    } else {
-                      handleSwitchLevel(targetLevelKey, targetClassId);
-                      handleSelectTab('today');
-                    }
-                  }}
-                  onOpenTab={(targetTab) => handleSelectTab(targetTab)}
-                  onOpenBackupTab={() => handleSelectTab('data')}
+                  onSwitchToLevelClass={handleDashboardSwitchToLevelClass}
+                  onOpenTab={handleSelectTab}
+                  onOpenClassBook={handleOpenClassBook}
+                  onOpenBackupTab={handleOpenBackupTab}
                   onApplyAssignedClasses={handleApplyAssignedClasses}
                   onPrintUnifiedTimetable={(payload) => {
                     setLessonSheetToPrint(null);
@@ -1834,6 +1902,7 @@ export default function App() {
                   onDeleteLevels={handleDeleteLevels}
                   onRestoreLevels={handleRestoreLevels}
                   onApplyAssignedClasses={handleApplyAssignedClasses}
+                  onOpenClassBook={handleOpenClassBook}
                   onUpdateState={handleUpdateState}
                   onToast={showToast}
                 />
@@ -1844,7 +1913,7 @@ export default function App() {
                   curriculum={curriculum}
                   langMode={langMode}
                   viewMode={tab === 'preview' ? 'preview' : 'controls'}
-                  onViewModeChange={(mode) => setTab(mode === 'preview' ? 'preview' : 'data')}
+                  onViewModeChange={(mode) => handleSelectTab(mode === 'preview' ? 'preview' : 'data')}
                   printOptions={printOptions}
                   onChangePrintOptions={setPrintOptions}
                   allBundles={allBundles}
@@ -1855,7 +1924,7 @@ export default function App() {
                   onUpdateState={handleUpdateState}
                   onReplaceState={handleReplaceState}
                   onToast={showToast}
-                  onOpenWeeklyReport={() => setTab('weekly')}
+                  onOpenWeeklyReport={handleOpenWeeklyReport}
                 />
               )}
               </div>
@@ -1911,7 +1980,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         if (res.classId) setActiveClassId(res.classId);
-                        setTab(res.targetTab);
+                        handleSelectTab(res.targetTab);
                         setSearchOpen(false);
                       }}
                       className="w-full px-4 py-2.5 text-right hover:bg-teal-50/60 transition-colors flex items-center justify-between gap-3"

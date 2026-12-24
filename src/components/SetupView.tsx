@@ -42,6 +42,7 @@ interface SetupViewProps {
   onDeleteLevels: (targetKeys: string[], hideFromList?: boolean) => void;
   onRestoreLevels: (keysToRestore: string[]) => void;
   onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
+  onOpenClassBook?: (levelKey: string, classId: string) => void;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
   onToast: (msg: string) => void;
 }
@@ -56,6 +57,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
   onDeleteLevels,
   onRestoreLevels,
   onApplyAssignedClasses,
+  onOpenClassBook,
   onUpdateState,
   onToast,
 }) => {
@@ -571,6 +573,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
           key={state.levelKey}
           currentState={state}
           onApplied={onApplyAssignedClasses}
+          onOpenClassBook={onOpenClassBook}
           onToast={onToast}
         />
       )}

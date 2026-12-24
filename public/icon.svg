@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#115e59" />
+      <stop offset="100%" stop-color="#0b3f3c" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#bg)" />
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="4" />
+  <!-- Notebook body -->
+  <rect x="128" y="102" width="268" height="308" rx="28" fill="#f7f9fa" />
+  <!-- Notebook spine strip (RTL right side) -->
+  <rect x="348" y="102" width="48" height="308" rx="18" fill="#0d9488" />
+  <rect x="344" y="102" width="16" height="308" fill="#0d9488" />
+  <!-- Binding rings on right spine -->
+  <rect x="364" y="148" width="22" height="14" rx="7" fill="#f7f9fa" />
+  <rect x="364" y="212" width="22" height="14" rx="7" fill="#f7f9fa" />
+  <rect x="364" y="276" width="22" height="14" rx="7" fill="#f7f9fa" />
+  <rect x="364" y="340" width="22" height="14" rx="7" fill="#f7f9fa" />
+  <!-- Mathematical Sigma emblem (pure geometric path) -->
+  <path
+    d="M294 176 H194 L250 250 L194 324 H294"
+    fill="none"
+    stroke="#115e59"
+    stroke-width="26"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Accent bookmark ribbon -->
+  <path d="M168 102 H208 V146 L188 134 L168 146 Z" fill="#f59e0b" />
+</svg>

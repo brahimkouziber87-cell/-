@@ -7,13 +7,18 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Copy,
   Download,
   FileCode2,
+  PenLine,
   Plus,
   Radio,
   RotateCcw,
+  Sparkles,
+  Sun,
+  Sunset,
   Trash2,
   Wand2,
   X,
@@ -58,7 +63,12 @@ import {
 } from '../utils/schedule';
 import { LOST_REASONS } from '../utils/sanitize';
 import { blockIfReadOnly, isTabReadOnly } from '../utils/tabLock';
-import { detectAllSavedLevelsDaySessions } from '../utils/storage';
+import {
+  detectAllSavedLevelsDaySessions,
+  loadSemesterState,
+  makeUid,
+  type SavedLevelSessionMatch,
+} from '../utils/storage';
 import {
   buildSessionLessonLatex,
   type SessionLatexSource,
@@ -67,7 +77,6 @@ import { MathText } from './MathText';
 import { triggerDownload } from '../utils/download';
 import { getOfficialTextbooksForTrack } from '../data/textbookRefs';
 import { badgeLabelFR } from '../utils/lessonPrep';
-import { makeUid } from '../utils/storage';
 import {
   buildMassarSessionCard,
   formatExerciseRef,
@@ -198,17 +207,21 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Refresh live session clock every 60 seconds
+  // Refresh live session clock every 60 seconds only when viewing today's date
+  const isViewingToday = activeDate === isoDate(new Date());
   useEffect(() => {
+    if (!isViewingToday) return;
     const id = window.setInterval(() => setNowTick(Date.now()), 60_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isViewingToday]);
 
   const nowDate = useMemo(() => new Date(nowTick), [nowTick]);
 
   const classSlots = useMemo(
     () => computeClassSlots(state, activeClassId),
-    [state, activeClassId]
+    // computeClassSlots يعتمد فقط على الجدول والعطل والتغيبات المبررة والحصص الضائعة
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.config, state.freeSessions, state.absences, activeClassId]
   );
 
   const activeClassConfig = useMemo(
@@ -336,6 +349,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null);
   const pendingSlotStartRef = useRef<string | null>(null);
+  const sessionLoggerRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollToLoggerRef = useRef<boolean>(false);
 
   const effectiveActiveSlot = useMemo(() => {
     if (!activeClassDaySessions.length) return null;
@@ -355,45 +370,64 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const fallbackSessionHours = useMemo(
     () => getOfficialClassDefaultSessionHours(state, activeClassId) ?? 1,
-    [state, activeClassId]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.config.classes, activeClassId]
   );
 
   const [sessionHours, setSessionHours] = useState<number>(() =>
     detectedSessionHours > 0 ? detectedSessionHours : fallbackSessionHours
   );
 
+  // توقيع مستقر لحصص القسم في هذا اليوم: يمنع مؤقت الساعة الدوري (كل 60 ثانية) من تصفير اختيارات الأستاذ أثناء التدوين
+  const daySlotsSignature = useMemo(
+    () => activeClassDaySessions.map((s) => `${s.startH}:${s.durationHours}`).join('|'),
+    [activeClassDaySessions]
+  );
+  const autoSlotDurationRef = useRef<number>(
+    autoActiveSlot?.durationHours ??
+      (fullDayOfficialHours > 0 ? fullDayOfficialHours : fallbackSessionHours)
+  );
+  autoSlotDurationRef.current =
+    autoActiveSlot?.durationHours ??
+    (fullDayOfficialHours > 0 ? fullDayOfficialHours : fallbackSessionHours);
+  const activeClassDaySessionsRef = useRef(activeClassDaySessions);
+  activeClassDaySessionsRef.current = activeClassDaySessions;
+
   useEffect(() => {
+    const scrollIfRequested = () => {
+      if (!pendingScrollToLoggerRef.current) return;
+      pendingScrollToLoggerRef.current = false;
+      requestAnimationFrame(() => {
+        sessionLoggerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    };
+
     const pendingStart = pendingSlotStartRef.current;
     if (pendingStart) {
       pendingSlotStartRef.current = null;
-      const matched = activeClassDaySessions.find((s) => s.startH === pendingStart);
+      const matched = activeClassDaySessionsRef.current.find((s) => s.startH === pendingStart);
       if (matched) {
         setSelectedSlotKey(matched.startH);
         setSessionHours(matched.durationHours);
         setFreeDuration(Math.min(4, Math.max(1, matched.durationHours)));
         setSelectedItems({});
+        scrollIfRequested();
         return;
       }
     }
     setSelectedSlotKey(null);
-    const autoSlotDur =
-      autoActiveSlot?.durationHours ??
-      (fullDayOfficialHours > 0 ? fullDayOfficialHours : fallbackSessionHours);
+    const autoSlotDur = autoSlotDurationRef.current;
     setSessionHours(autoSlotDur);
     setFreeDuration(Math.min(4, Math.max(1, autoSlotDur)));
     setSelectedItems({});
-  }, [
-    activeClassId,
-    activeDate,
-    autoActiveSlot,
-    fullDayOfficialHours,
-    fallbackSessionHours,
-    activeClassDaySessions,
-  ]);
+    scrollIfRequested();
+  }, [activeClassId, activeDate, daySlotsSignature, fallbackSessionHours]);
 
   const allDaySessions = useMemo(
     () => detectAllSavedLevelsDaySessions(activeDate, state, nowDate),
-    [activeDate, state, nowDate]
+    // إعادة قراءة حصص كل المستويات فقط عند تغيّر التاريخ أو الجدول أو الساعة (وليس عند كل تعديل في real/ev)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeDate, state.levelKey, state.config, state.freeSessions, state.absences, nowDate]
   );
 
   const totalDayHours = useMemo(
@@ -403,7 +437,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const nextScheduledSession = useMemo(
     () => findNextScheduledClassSession(state, activeClassId, activeDate),
-    [state, activeClassId, activeDate]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.config, state.freeSessions, state.absences, activeClassId, activeDate]
   );
 
   const shiftActiveDate = (deltaDays: number) => {
@@ -560,6 +595,182 @@ export const TodayView: React.FC<TodayViewProps> = ({
     onToast(
       `تم التعرف آلياً على ${statusText}: ${chosenMatch.session.className} (${chosenMatch.session.rangeLabel} · ${chosenMatch.session.durationHours} س)`
     );
+  };
+
+  // تجميع حصص اليوم (صباحاً ابتداءً من 08:00 / مساءً) مع تمييز الحصة الجارية والقادمة والحصص الاستثنائية (دعم/استدراك/فرض محروس)
+  const dayScheduleOverview = useMemo(() => {
+    const keyOf = (m: SavedLevelSessionMatch) =>
+      `${m.levelKey}|${m.session.classId}|${m.session.startH}`;
+
+    const levelStateCache = new Map<string, SemesterState>();
+    levelStateCache.set(state.levelKey, state);
+    for (const m of allDaySessions) {
+      if (!levelStateCache.has(m.levelKey)) {
+        levelStateCache.set(m.levelKey, loadSemesterState(m.levelKey));
+      }
+    }
+
+    const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+    const firstUpcoming = allDaySessions.find((m) => m.session.status === 'upcoming') || null;
+    const nextImmediateKey = firstUpcoming ? keyOf(firstUpcoming) : null;
+
+    const formatCountdown = (startMinutes: number): string | null => {
+      if (!isViewingToday || startMinutes < 0) return null;
+      const diff = startMinutes - nowMinutes;
+      if (diff <= 0) return null;
+      if (diff < 60) return `بعد ${diff} د`;
+      const h = Math.floor(diff / 60);
+      const rem = diff % 60;
+      return rem > 0 ? `بعد ${h} س ${rem} د` : `بعد ${h} س`;
+    };
+
+    type ExceptionalTag = { kind: 'ds' | 'eval' | 'support'; label: string };
+    const metaByKey = new Map<
+      string,
+      {
+        isLogged: boolean;
+        isNextImmediate: boolean;
+        countdownLabel: string | null;
+        period: 'morning' | 'afternoon';
+        exceptional: ExceptionalTag | null;
+      }
+    >();
+
+    for (const m of allDaySessions) {
+      const mk = keyOf(m);
+      const st = levelStateCache.get(m.levelKey) || state;
+      const clsPrefix = `${m.session.classId}|`;
+
+      const hasLessonLog = Object.entries(st.real).some(
+        ([k, v]) => k.startsWith(clsPrefix) && v?.date === activeDate
+      );
+      const classFreeToday = st.freeSessions.filter(
+        (fs) => fs.classId === m.session.classId && fs.date === activeDate && fs.kind !== 'تغيب / تعليق'
+      );
+      const loggedEvalKeys = Object.entries(st.ev)
+        .filter(([k, v]) => k.startsWith(clsPrefix) && v?.date === activeDate)
+        .map(([k]) => k.slice(clsPrefix.length));
+
+      const plannedEvalKeys =
+        m.levelKey === state.levelKey && m.session.classId === activeClassId ? dueEvals : [];
+      const allEvalKeys = Array.from(new Set([...loggedEvalKeys, ...plannedEvalKeys]));
+
+      const dsKey = allEvalKeys.find((ek) => /^DS\d+$/i.test(ek));
+      const evalCorrKey = allEvalKeys.find((ek) => /^(DS|DM)\d+c$/i.test(ek));
+      const hasRemediation = Object.entries(st.ev).some(
+        ([k, v]) =>
+          (k.startsWith(clsPrefix) || k.startsWith('__SHARED__|')) &&
+          v?.remediationDate === activeDate
+      );
+
+      let exceptional: ExceptionalTag | null = null;
+      if (dsKey) {
+        exceptional = { kind: 'ds', label: `فرض محروس · ${dsKey}` };
+      } else if (evalCorrKey) {
+        exceptional = { kind: 'eval', label: `تصحيح فرض · ${evalCorrKey}` };
+      } else if (classFreeToday.length > 0) {
+        exceptional = { kind: 'support', label: classFreeToday[0].kind };
+      } else if (hasRemediation) {
+        exceptional = { kind: 'support', label: 'دعم ومعالجة' };
+      }
+
+      const afternoonCutoffMinutes =
+        state.config.scheduleSystem === 'continuous' ? 12 * 60 + 30 : 13 * 60;
+      const isNextImmediate = mk === nextImmediateKey;
+      metaByKey.set(mk, {
+        isLogged: hasLessonLog || classFreeToday.length > 0 || loggedEvalKeys.length > 0,
+        isNextImmediate,
+        countdownLabel: isNextImmediate ? formatCountdown(m.session.startMinutes) : null,
+        period: m.session.startMinutes >= afternoonCutoffMinutes ? 'afternoon' : 'morning',
+        exceptional,
+      });
+    }
+
+    const afternoonCutoffMinutes =
+      state.config.scheduleSystem === 'continuous' ? 12 * 60 + 30 : 13 * 60;
+    const morningSessions = allDaySessions.filter((m) => m.session.startMinutes < afternoonCutoffMinutes);
+    const afternoonSessions = allDaySessions.filter((m) => m.session.startMinutes >= afternoonCutoffMinutes);
+
+    // حصص استثنائية (دعم/تعويض/تحضير...) مسجلة في هذا اليوم لقسم ليست له حصة رسمية في استعمال الزمن اليوم
+    const scheduledActiveLevelClassIds = new Set(
+      allDaySessions
+        .filter((m) => m.levelKey === state.levelKey)
+        .map((m) => m.session.classId)
+    );
+    const standaloneExceptional = state.freeSessions
+      .filter(
+        (fs) =>
+          fs.date === activeDate &&
+          fs.kind !== 'تغيب / تعليق' &&
+          !scheduledActiveLevelClassIds.has(fs.classId)
+      )
+      .map((fs) => ({
+        entry: fs,
+        className:
+          state.config.classes.find((c) => c.id === fs.classId)?.nom || fs.classId,
+      }));
+
+    return {
+      keyOf,
+      metaByKey,
+      morningSessions,
+      afternoonSessions,
+      standaloneExceptional,
+    };
+  }, [
+    allDaySessions,
+    state,
+    activeDate,
+    activeClassId,
+    dueEvals,
+    nowDate,
+    isViewingToday,
+  ]);
+
+  const handleQuickLogSession = (
+    match: SavedLevelSessionMatch,
+    openExceptionalForm = false
+  ) => {
+    const isSameClass =
+      match.levelKey === state.levelKey && match.session.classId === activeClassId;
+    if (isSameClass) {
+      setSelectedSlotKey(match.session.startH);
+      setSessionHours(match.session.durationHours);
+      setFreeDuration(Math.min(4, Math.max(1, match.session.durationHours)));
+      setShowFreeForm(openExceptionalForm);
+      if (openExceptionalForm) {
+        setFreeKind('تمارين ودعم');
+      }
+      requestAnimationFrame(() => {
+        sessionLoggerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } else {
+      pendingSlotStartRef.current = match.session.startH;
+      pendingScrollToLoggerRef.current = true;
+      setShowFreeForm(openExceptionalForm);
+      if (openExceptionalForm) {
+        setFreeKind('تمارين ودعم');
+      }
+      if (onSwitchToLevelClass) {
+        onSwitchToLevelClass(match.levelKey, match.session.classId);
+      } else {
+        setActiveClassId(match.session.classId);
+      }
+    }
+    onToast(
+      openExceptionalForm
+        ? `نموذج الحصة الاستثنائية جاهز: ${match.session.className} (${match.session.durationHours} س)`
+        : `نموذج التسجيل جاهز: ${match.session.className} · ${match.session.rangeLabel} (${match.session.durationHours} س)`
+    );
+  };
+
+  const handleOpenExceptionalDrawer = () => {
+    setFreeKind('تمارين ودعم');
+    setFreeDuration(Math.min(4, Math.max(1, sessionHours || fallbackSessionHours)));
+    setShowFreeForm(true);
+    requestAnimationFrame(() => {
+      sessionLoggerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   };
 
   const handleAutoFitBySessionHours = () => {
@@ -1284,6 +1495,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <Clock className="w-3.5 h-3.5 text-teal-800" />
               حصة الآن
             </button>
+            <button
+              type="button"
+              onClick={handleOpenExceptionalDrawer}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100/80 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+              حصة استثنائية
+            </button>
           </div>
         </div>
 
@@ -1291,95 +1510,273 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <p className="text-xs text-amber-800 font-medium">
             يوم عطلة رسمية — لا توجد حصص مبرمجة في هذا التاريخ.
           </p>
-        ) : allDaySessions.length === 0 ? (
+        ) : allDaySessions.length === 0 && dayScheduleOverview.standaloneExceptional.length === 0 ? (
           <p className="text-xs text-slate-500">
-            لا توجد حصص مبرمجة في جدول الحصص لهذا اليوم ({dayOfWeek}). يمكنك اختيار يوم آخر أو تعديل جدول الحصص من «الأقسام والإعداد».
+            لا توجد حصص مبرمجة في جدول الحصص لهذا اليوم ({dayOfWeek}). يمكنك اختيار يوم آخر أو تسجيل حصة استثنائية (دعم/تعويض) من الزر أعلاه.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {allDaySessions.map((match, idx) => {
-              const isCurrentSelection =
-                match.levelKey === state.levelKey &&
-                match.session.classId === activeClassId &&
-                (activeClassDaySessions.length <= 1 ||
-                  selectedSlotKey === 'ALL' ||
-                  effectiveActiveSlot?.startH === match.session.startH);
-              const isLive = match.session.status === 'live';
-              const isUpcoming = match.session.status === 'upcoming';
-              return (
-                <button
-                  key={`${match.levelKey}-${match.session.classId}-${match.session.startH}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    if (
-                      match.levelKey === state.levelKey &&
-                      match.session.classId === activeClassId
-                    ) {
-                      setSelectedSlotKey(match.session.startH);
-                      setSessionHours(match.session.durationHours);
-                      setFreeDuration(Math.min(4, Math.max(1, match.session.durationHours)));
-                    } else {
-                      pendingSlotStartRef.current = match.session.startH;
-                      if (onSwitchToLevelClass) {
-                        onSwitchToLevelClass(match.levelKey, match.session.classId);
-                      } else {
-                        setActiveClassId(match.session.classId);
-                      }
-                    }
-                  }}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-colors whitespace-nowrap ${
-                    isCurrentSelection
-                      ? 'bg-teal-900 border-teal-900 text-white font-semibold'
-                      : isLive
-                        ? 'bg-emerald-50 border-emerald-400 text-emerald-950 hover:bg-emerald-100'
-                        : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="ltr-inline font-bold">{match.session.className}</span>
-                  {match.levelKey !== state.levelKey && (
-                    <span
-                      className={`ltr-inline text-2xs ${
-                        isCurrentSelection ? 'text-teal-200' : 'text-slate-500'
-                      }`}
+          <div className="space-y-3.5">
+            {(
+              [
+                {
+                  id: 'morning',
+                  label: 'الفترة الصباحية',
+                  hint: 'ابتداءً من 08:00',
+                  icon: Sun,
+                  items: dayScheduleOverview.morningSessions,
+                },
+                {
+                  id: 'afternoon',
+                  label: 'الفترة المسائية',
+                  hint:
+                    state.config.scheduleSystem === 'continuous'
+                      ? 'ابتداءً من 12:30'
+                      : state.config.scheduleSystem === 'custom'
+                        ? 'فترة ما بعد الزوال'
+                        : 'ابتداءً من 14:00',
+                  icon: Sunset,
+                  items: dayScheduleOverview.afternoonSessions,
+                },
+              ] as const
+            )
+              .filter((periodGroup) => periodGroup.items.length > 0)
+              .map((periodGroup) => {
+                const PeriodIcon = periodGroup.icon;
+                const periodHours = periodGroup.items.reduce(
+                  (sum, m) => sum + m.session.durationHours,
+                  0
+                );
+                return (
+                  <div key={periodGroup.id} className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-600 pb-1 border-b border-slate-100">
+                      <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                        <PeriodIcon
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            periodGroup.id === 'morning'
+                              ? 'text-amber-600'
+                              : 'text-indigo-600'
+                          }`}
+                        />
+                        <span>{periodGroup.label}</span>
+                        <span aria-hidden="true" className="text-slate-300">·</span>
+                        <span className="font-normal text-slate-500 ltr-inline">
+                          {periodGroup.hint}
+                        </span>
+                      </div>
+                      <span className="tabular-nums text-slate-500">
+                        {periodGroup.items.length} حصة · {periodHours} س
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {periodGroup.items.map((match, idx) => {
+                        const mk = dayScheduleOverview.keyOf(match);
+                        const meta = dayScheduleOverview.metaByKey.get(mk);
+                        const isCurrentSelection =
+                          match.levelKey === state.levelKey &&
+                          match.session.classId === activeClassId &&
+                          (activeClassDaySessions.length <= 1 ||
+                            selectedSlotKey === 'ALL' ||
+                            effectiveActiveSlot?.startH === match.session.startH);
+                        const isLive = match.session.status === 'live';
+                        const isNextImmediate = Boolean(meta?.isNextImmediate);
+                        const isUpcoming = match.session.status === 'upcoming';
+                        const isFinished = match.session.status === 'finished';
+                        const isLogged = Boolean(meta?.isLogged);
+                        const exceptional = meta?.exceptional || null;
+
+                        const cardSurface = isCurrentSelection
+                          ? 'bg-teal-900 text-white border-teal-900'
+                          : isLive
+                            ? 'bg-emerald-50/75 text-slate-900 border-emerald-500'
+                            : isNextImmediate
+                              ? 'bg-sky-50/70 text-slate-900 border-sky-400'
+                              : exceptional?.kind === 'ds' || exceptional?.kind === 'eval'
+                                ? 'bg-violet-50/50 text-slate-900 border-violet-300 hover:border-violet-400'
+                                : exceptional?.kind === 'support'
+                                  ? 'bg-amber-50/55 text-slate-900 border-amber-300 hover:border-amber-400'
+                                  : 'bg-white text-slate-900 border-slate-200 hover:border-teal-300';
+
+                        return (
+                          <div
+                            key={`${mk}-${idx}`}
+                            className={`rounded-lg border p-3 flex flex-col justify-between gap-2.5 transition-colors ${cardSurface}`}
+                          >
+                            {/* Top Row: Class Identity + Live/Next/Logged State */}
+                            <div className="space-y-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="ltr-inline font-bold text-sm truncate">
+                                    {match.session.className}
+                                  </span>
+                                  {match.levelKey !== state.levelKey && (
+                                    <span
+                                      className={`ltr-inline text-2xs shrink-0 ${
+                                        isCurrentSelection ? 'text-teal-200' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      ({match.levelShort})
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 text-2xs font-semibold whitespace-nowrap shrink-0">
+                                  {isLive ? (
+                                    <span
+                                      className={`inline-flex items-center gap-1 ${
+                                        isCurrentSelection ? 'text-emerald-300' : 'text-emerald-800'
+                                      }`}
+                                    >
+                                      <Radio className="w-3 h-3 shrink-0" />
+                                      جارية الآن
+                                    </span>
+                                  ) : isNextImmediate ? (
+                                    <span
+                                      className={`inline-flex items-center gap-1 ${
+                                        isCurrentSelection ? 'text-sky-200' : 'text-sky-800'
+                                      }`}
+                                    >
+                                      <Clock className="w-3 h-3 shrink-0" />
+                                      القادمة
+                                      {meta?.countdownLabel ? ` · ${meta.countdownLabel}` : ''}
+                                    </span>
+                                  ) : isUpcoming ? (
+                                    <span
+                                      className={
+                                        isCurrentSelection ? 'text-teal-200' : 'text-slate-500'
+                                      }
+                                    >
+                                      لاحقاً
+                                    </span>
+                                  ) : isFinished ? (
+                                    <span
+                                      className={
+                                        isCurrentSelection ? 'text-teal-200/80' : 'text-slate-400'
+                                      }
+                                    >
+                                      انتهت
+                                    </span>
+                                  ) : null}
+
+                                  {isLogged && (
+                                    <span
+                                      className={`inline-flex items-center gap-0.5 ${
+                                        isCurrentSelection ? 'text-amber-300' : 'text-teal-800'
+                                      }`}
+                                    >
+                                      <Check className="w-3 h-3 shrink-0" />
+                                      مسجّلة
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Time & Duration Row */}
+                              <div
+                                className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums ${
+                                  isCurrentSelection ? 'text-teal-100' : 'text-slate-600'
+                                }`}
+                              >
+                                <span className="ltr-inline font-mono-num font-semibold">
+                                  {match.session.rangeLabel}
+                                </span>
+                                <span aria-hidden="true" className="opacity-40">·</span>
+                                <span
+                                  className={`font-mono-num font-bold ${
+                                    isCurrentSelection ? 'text-amber-300' : 'text-teal-800'
+                                  }`}
+                                >
+                                  {formatSessionDurationAR(match.session.durationHours)}
+                                </span>
+                              </div>
+
+                              {/* Exceptional Session Indicator (DS Exam or Support/Remediation) */}
+                              {exceptional && (
+                                <div
+                                  className={`inline-flex items-center gap-1 text-2xs font-semibold pt-0.5 ${
+                                    isCurrentSelection
+                                      ? 'text-amber-200'
+                                      : exceptional.kind === 'ds' || exceptional.kind === 'eval'
+                                        ? 'text-violet-800'
+                                        : 'text-amber-800'
+                                  }`}
+                                >
+                                  {exceptional.kind === 'ds' || exceptional.kind === 'eval' ? (
+                                    <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>{exceptional.label}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Quick Action Button: Pre-filled Session Logger */}
+                            <div className="pt-1.5 border-t border-current/10 flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleQuickLogSession(match, false)}
+                                className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+                                  isCurrentSelection
+                                    ? 'bg-white text-teal-950 hover:bg-teal-50'
+                                    : isLive
+                                      ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                                      : isNextImmediate
+                                        ? 'bg-sky-700 text-white hover:bg-sky-800'
+                                        : 'bg-teal-50 text-teal-950 border border-teal-200 hover:bg-teal-100'
+                                }`}
+                              >
+                                <PenLine className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {isCurrentSelection
+                                    ? 'متابعة تسجيل الحصة'
+                                    : isLogged
+                                      ? 'تعديل تسجيل الحصة'
+                                      : 'تسجيل الحصة'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+            {/* Standalone Exceptional Sessions Logged Today (outside regular slots) */}
+            {dayScheduleOverview.standaloneExceptional.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="inline-flex items-center gap-1.5 text-2xs font-semibold text-amber-900">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                  <span>حصص استثنائية مسجّلة في هذا اليوم (خارج التوقيت الاعتيادي)</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {dayScheduleOverview.standaloneExceptional.map(({ entry, className }) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveClassId(entry.classId);
+                        requestAnimationFrame(() => {
+                          sessionLoggerRef.current?.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start',
+                          });
+                        });
+                      }}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100/70 text-xs text-amber-950 transition-colors"
                     >
-                      ({match.levelShort})
-                    </span>
-                  )}
-                  <span
-                    className={`ltr-inline font-mono-num ${
-                      isCurrentSelection ? 'text-teal-100' : 'text-slate-600'
-                    }`}
-                  >
-                    {match.session.rangeLabel}
-                  </span>
-                  <span
-                    className={`font-mono-num font-bold ${
-                      isCurrentSelection ? 'text-amber-300' : 'text-teal-800'
-                    }`}
-                  >
-                    {match.session.durationHours} س
-                  </span>
-                  {isLive && (
-                    <span
-                      className={`text-2xs font-bold ${
-                        isCurrentSelection ? 'text-emerald-300' : 'text-emerald-700'
-                      }`}
-                    >
-                      · جارية الآن
-                    </span>
-                  )}
-                  {!isLive && isUpcoming && (
-                    <span
-                      className={`text-2xs ${
-                        isCurrentSelection ? 'text-teal-200' : 'text-sky-700'
-                      }`}
-                    >
-                      · قادمة
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                      <span className="ltr-inline font-bold">{className}</span>
+                      <span aria-hidden="true" className="text-amber-400">·</span>
+                      <span className="font-semibold">{entry.kind}</span>
+                      <span aria-hidden="true" className="text-amber-400">·</span>
+                      <span className="tabular-nums">{entry.duration} س</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1448,7 +1845,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
       )}
 
       {/* Main Daily Session Logger (overflow-clip بدل hidden: يسمح بتثبيت زر التأكيد أسفل شاشة الهاتف) */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-clip">
+      <div
+        id="daily-session-logger"
+        ref={sessionLoggerRef}
+        className="bg-white border border-slate-200 rounded-xl overflow-clip scroll-mt-4"
+      >
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
             <div className="flex items-center gap-2">

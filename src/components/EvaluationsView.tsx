@@ -36,6 +36,7 @@ import {
   computeEvalStats,
   formatDateFR,
   getSharedEvalMeta,
+  parseIsoDate,
   SHARED_EVAL_CLASS_KEY,
   suggestedEvalDate,
 } from '../utils/schedule';
@@ -99,7 +100,8 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
       Object.fromEntries(
         state.config.classes.map((c) => [c.id, computeClassSlots(state, c.id)])
       ),
-    [state]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.config, state.freeSessions, state.absences]
   );
 
   const updateEvField = (
@@ -209,20 +211,34 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
     });
   };
 
+  // حساب إحصائيات كل قسم مرة واحدة لكل فرض بدل تكراره في المبيان وبطاقات الأقسام
+  const evalStatsByClass = useMemo(
+    () =>
+      Object.fromEntries(
+        state.config.classes.map((cls) => [
+          cls.id,
+          computeEvalStats(state, cls.id, evalSpec.id),
+        ])
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.config.classes, state.students, state.ev, evalSpec.id]
+  );
+
   // Chart data comparing classes across the 7 official brackets
   const chartData = useMemo(() => {
     return BIN_LABELS.map((label, binIdx) => {
       const row: Record<string, string | number> = { bracket: label };
       state.config.classes.forEach((cls) => {
-        const st = computeEvalStats(state, cls.id, evalSpec.id);
+        const st = evalStatsByClass[cls.id];
         row[cls.nom] = st ? st.bins[binIdx] : 0;
       });
       return row;
     });
-  }, [state, evalSpec.id]);
+  }, [state.config.classes, evalStatsByClass]);
 
-  const hasAnyStats = state.config.classes.some(
-    (cls) => computeEvalStats(state, cls.id, evalSpec.id) !== null
+  const hasAnyStats = useMemo(
+    () => state.config.classes.some((cls) => evalStatsByClass[cls.id] !== null),
+    [state.config.classes, evalStatsByClass]
   );
 
   const l3Val = Number(sharedMeta.l3Pct);
@@ -237,6 +253,80 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
     sharedMeta.coveragePct !== '' &&
     sharedMeta.coveragePct !== undefined &&
     covVal < 75;
+
+  // فحص تناسق معايير المذكرة 142-08 قبل الطباعة: مجموع المستويات = 100%، مجموع نقط المكونات = 20، وأجل 10 أيام للتصحيح والإرجاع
+  const note142Checks = useMemo(() => {
+    if (evalSpec.type !== 'DS') {
+      return {
+        levelsSum: null as number | null,
+        levelsSumWarn: false,
+        compPointsSum: null as number | null,
+        compPointsWarn: false,
+        deadlineByClass: {} as Record<string, { days: number; status: 'ok' | 'late' | 'invalid' }>,
+        deadlineWarnings: [] as string[],
+      };
+    }
+
+    const l1Has = sharedMeta.l1Pct !== '' && sharedMeta.l1Pct !== undefined;
+    const l2Has = sharedMeta.l2Pct !== '' && sharedMeta.l2Pct !== undefined;
+    const l3Has = sharedMeta.l3Pct !== '' && sharedMeta.l3Pct !== undefined;
+    const levelsSum =
+      l1Has || l2Has || l3Has
+        ? (l1Has ? Number(sharedMeta.l1Pct) : 0) +
+          (l2Has ? Number(sharedMeta.l2Pct) : 0) +
+          (l3Has ? Number(sharedMeta.l3Pct) : 0)
+        : null;
+    const levelsSumWarn =
+      levelsSum !== null && ((l1Has && l2Has && l3Has && levelsSum !== 100) || levelsSum > 100);
+
+    let compPointsSum: number | null = null;
+    let compPointsWarn = false;
+    if (evalSpec.comp?.length) {
+      const filled = evalSpec.comp
+        .map(([name]) => sharedMeta.compPoints?.[name])
+        .filter((v) => v !== '' && v !== undefined)
+        .map(Number)
+        .filter((n) => Number.isFinite(n));
+      if (filled.length > 0) {
+        compPointsSum = Math.round(filled.reduce((a, b) => a + b, 0) * 100) / 100;
+        compPointsWarn =
+          (filled.length === evalSpec.comp.length && Math.abs(compPointsSum - 20) > 0.01) ||
+          compPointsSum > 20.01;
+      }
+    }
+
+    const dayMs = 86_400_000;
+    const deadlineByClass: Record<string, { days: number; status: 'ok' | 'late' | 'invalid' }> = {};
+    const deadlineWarnings: string[] = [];
+    state.config.classes.forEach((cls) => {
+      const gDate = state.ev[`${cls.id}|${evalSpec.g}`]?.date;
+      const cDate = state.ev[`${cls.id}|${evalSpec.c}`]?.date;
+      const rDate = state.ev[`${cls.id}|${evalSpec.id}`]?.returnDate;
+      const checkDate = rDate || cDate;
+      if (!gDate || !checkDate) return;
+      const days = Math.round(
+        (parseIsoDate(checkDate).getTime() - parseIsoDate(gDate).getTime()) / dayMs
+      );
+      if (days < 0) {
+        deadlineByClass[cls.id] = { days, status: 'invalid' };
+        deadlineWarnings.push(`${cls.nom}: تاريخ التصحيح/الإرجاع سابق لتاريخ الإنجاز`);
+      } else if (days > 10) {
+        deadlineByClass[cls.id] = { days, status: 'late' };
+        deadlineWarnings.push(`${cls.nom}: تجاوز أجل 10 أيام (${days} يوماً)`);
+      } else {
+        deadlineByClass[cls.id] = { days, status: 'ok' };
+      }
+    });
+
+    return {
+      levelsSum,
+      levelsSumWarn,
+      compPointsSum,
+      compPointsWarn,
+      deadlineByClass,
+      deadlineWarnings,
+    };
+  }, [evalSpec, sharedMeta, state.config.classes, state.ev]);
 
   const CHART_COLORS = ['#0d5c57', '#0277bd', '#d97706', '#7c3aed'];
 
@@ -408,14 +498,33 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
             )}
           </div>
 
-          {(l3Warn || covWarn) && (
-            <div className="flex items-center gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                تنبيه المذكرة 142-08:{' '}
-                {covWarn && 'نسبة التغطية أقل من 75% الموصى بها. '}
-                {l3Warn && 'نسبة أسئلة المستوى الثالث ينبغي أن تتراوح بين 10% و 20%.'}
-              </span>
+          {(l3Warn ||
+            covWarn ||
+            note142Checks.levelsSumWarn ||
+            note142Checks.compPointsWarn ||
+            note142Checks.deadlineWarnings.length > 0) && (
+            <div className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+              <div className="space-y-0.5 leading-relaxed">
+                <span className="font-bold">تنبيه تناسق تقرير الفرض (المذكرة 142-08): </span>
+                {covWarn && <span>نسبة التغطية أقل من 75% الموصى بها. </span>}
+                {l3Warn && <span>نسبة أسئلة المستوى الثالث ينبغي أن تتراوح بين 10% و 20%. </span>}
+                {note142Checks.levelsSumWarn && (
+                  <span>
+                    مجموع المستويات المهارية (م1 + م2 + م3) يساوي{' '}
+                    <strong className="font-mono-num">{note142Checks.levelsSum}%</strong> ويجب أن يساوي 100%.{' '}
+                  </span>
+                )}
+                {note142Checks.compPointsWarn && (
+                  <span>
+                    مجموع نقط المكونات يساوي{' '}
+                    <strong className="font-mono-num">{note142Checks.compPointsSum}/20</strong> ويجب أن يساوي 20/20.{' '}
+                  </span>
+                )}
+                {note142Checks.deadlineWarnings.length > 0 && (
+                  <span>أجل التصحيح والإرجاع (10 أيام): {note142Checks.deadlineWarnings.join(' · ')}.</span>
+                )}
+              </div>
             </div>
           )}
 
@@ -666,6 +775,30 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                     </tr>
                   ))}
                 </tbody>
+                {note142Checks.compPointsSum !== null && (
+                  <tfoot>
+                    <tr
+                      className={`font-bold ${
+                        note142Checks.compPointsWarn
+                          ? 'bg-amber-50 text-amber-900'
+                          : 'bg-teal-50/50 text-teal-950'
+                      }`}
+                    >
+                      <td className="py-1.5 px-3 border border-slate-200">المجموع</td>
+                      <td className="py-1.5 px-3 border border-slate-200 text-center font-mono-num">
+                        100% (20.0 ن)
+                      </td>
+                      <td className="py-1.5 px-2 border border-slate-200 text-center font-mono-num">
+                        {note142Checks.compPointsSum} / 20
+                      </td>
+                      <td className="py-1.5 px-2 border border-slate-200 text-2xs font-medium">
+                        {note142Checks.compPointsWarn
+                          ? 'يجب أن يساوي المجموع 20 نقطة لسلامة التقرير المطبوع'
+                          : 'مجموع النقط مطابق (20/20)'}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           )}
@@ -682,7 +815,8 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
               const gRec = state.ev[`${cls.id}|${evalSpec.g}`] || {};
               const cRec = state.ev[`${cls.id}|${evalSpec.c}`] || {};
               const xRec = state.ev[`${cls.id}|${evalSpec.id}`] || {};
-              const st = computeEvalStats(state, cls.id, evalSpec.id);
+              const st = evalStatsByClass[cls.id];
+              const deadlineInfo = note142Checks.deadlineByClass[cls.id];
               const sugG = suggestedEvalDate(
                 state,
                 curriculum,
@@ -779,9 +913,28 @@ export const EvaluationsView: React.FC<EvaluationsViewProps> = ({
                           />
                         </div>
                         <div className="col-span-2">
-                          <label className="block text-slate-600 mb-1">
-                            إرجاع الأوراق للتلاميذ / التصحيح الجماعي في القسم
-                          </label>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <label className="text-slate-600">
+                              إرجاع الأوراق للتلاميذ / التصحيح الجماعي في القسم
+                            </label>
+                            {deadlineInfo && (
+                              <span
+                                className={`text-2xs font-semibold font-mono-num ${
+                                  deadlineInfo.status === 'ok'
+                                    ? 'text-emerald-700'
+                                    : deadlineInfo.status === 'late'
+                                      ? 'text-amber-700'
+                                      : 'text-red-700'
+                                }`}
+                              >
+                                {deadlineInfo.status === 'ok'
+                                  ? `ضمن أجل 10 أيام (${deadlineInfo.days} ي)`
+                                  : deadlineInfo.status === 'late'
+                                    ? `تجاوز أجل 10 أيام (${deadlineInfo.days} ي)`
+                                    : 'التاريخ سابق للإنجاز'}
+                              </span>
+                            )}
+                          </div>
                           <input
                             type="date"
                             value={xRec.returnDate || ''}
