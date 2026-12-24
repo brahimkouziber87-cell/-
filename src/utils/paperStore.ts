@@ -170,3 +170,33 @@ export async function persistPaperPages<T extends WithEv>(state: T, levelKey: st
     return false;
   }
 }
+
+/**
+ * يحذف جميع صفحات أوراق الفروض من الذاكرة وقاعدة IndexedDB (عند تصفير التطبيق بالكامل).
+ * لا يرمي خطأ أبداً ويعيد true إذا اكتمل الحذف.
+ */
+export async function clearPaperStore(): Promise<boolean> {
+  cache.clear();
+  if (!db) return true;
+  const database = db;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      new Promise<void>((resolve, reject) => {
+        const tx = database.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      }),
+      new Promise<void>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('clearPaperStore timeout')), INIT_TIMEOUT_MS);
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}

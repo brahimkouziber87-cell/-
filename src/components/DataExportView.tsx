@@ -93,6 +93,7 @@ interface DataExportViewProps {
   onChangeSelectedAllLevelKeys?: (keys: string[]) => void;
   hiddenLevelKeys?: string[];
   onDeleteLevels?: (targetKeys: string[], hideFromList?: boolean) => void;
+  onFactoryReset?: () => void | Promise<void>;
   onUpdateState?: (updater: (prev: SemesterState) => SemesterState) => void;
   onReplaceState: (next: SemesterState, switchLevelKey?: string) => void;
   onToast: (msg: string) => void;
@@ -128,6 +129,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
   onChangeSelectedAllLevelKeys,
   hiddenLevelKeys = [],
   onDeleteLevels,
+  onFactoryReset,
   onUpdateState,
   onReplaceState,
   onToast,
@@ -2412,6 +2414,7 @@ export const DataExportView: React.FC<DataExportViewProps> = ({
         hiddenLevelKeys={hiddenLevelKeys}
         onReplaceState={onReplaceState}
         onDeleteLevels={onDeleteLevels}
+        onFactoryReset={onFactoryReset}
         onToast={onToast}
       />
         </>

@@ -139,8 +139,11 @@ import {
 } from './utils/schedule';
 import { blockIfReadOnly, createTabLock, READ_ONLY_MSG, type TabLock } from './utils/tabLock';
 import {
+  createDefaultState,
+  DEFAULT_UI_TYPOGRAPHY,
   deleteLevelFromWorkspace,
   ensureSafetySnapshot,
+  factoryResetApplication,
   getSavedLevelKeys,
   getLastBackupTimestamp,
   loadActiveLevelKey,
@@ -745,6 +748,7 @@ export default function App() {
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [resetEpoch, setResetEpoch] = useState(0);
   const [hiddenLevelKeys, setHiddenLevelKeys] = useState<string[]>(() =>
     loadHiddenLevelKeys()
   );
@@ -1292,6 +1296,33 @@ export default function App() {
     [levelKey, handleSwitchLevel, handleSelectTab]
   );
 
+  const handleFactoryReset = useCallback(async () => {
+    if (blockIfReadOnly(showToast)) return;
+    await factoryResetApplication();
+    const fresh = createDefaultState(DEFAULT_LEVEL_KEY);
+    setState(fresh);
+    setHiddenLevelKeys([]);
+    setSelectedAllLevelKeys([DEFAULT_LEVEL_KEY]);
+    setActiveClassId(fresh.config.classes[0]?.id || 'A');
+    setActiveDate(isoDate(new Date()));
+    setLangMode('bilingual');
+    setUiTypographyState(DEFAULT_UI_TYPOGRAPHY);
+    setPrintOptionsState(DEFAULT_PRINT_OPTIONS);
+    setSidebarModeState('expanded');
+    setSaveFailed(false);
+    setSearchOpen(false);
+    setSearchQuery('');
+    setMobileMenuOpen(false);
+    setLessonSheetToPrint(null);
+    setWeeklyReportToPrint(null);
+    setPeriodicPlanToPrint(null);
+    setDsScheduleToPrint(null);
+    setUnifiedTimetableToPrint(null);
+    setResetEpoch((n) => n + 1);
+    handleSelectTab('setup');
+    showToast('تم تصفير التطبيق وحذف جميع المعطيات التجريبية والمحلية بنجاح — يمكنك البدء من جديد');
+  }, [handleSelectTab, showToast]);
+
   // Ensure activeClassId always points to a valid class
   useEffect(() => {
     if (!state.config.classes.some((c) => c.id === activeClassId)) {
@@ -1744,8 +1775,8 @@ export default function App() {
 
           {/* Main Active View */}
           <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1200px] w-full mx-auto">
-            <TabErrorBoundary resetKey={`${levelKey}-${tab}`}>
-              <div key={`${levelKey}-${tab}`} className="view-fade-in">
+            <TabErrorBoundary resetKey={`${levelKey}-${tab}-${resetEpoch}`}>
+              <div key={`${levelKey}-${tab}-${resetEpoch}`} className="view-fade-in">
               {tab === 'today' && (
                 <TodayView
                   state={state}
@@ -1903,6 +1934,7 @@ export default function App() {
                   onRestoreLevels={handleRestoreLevels}
                   onApplyAssignedClasses={handleApplyAssignedClasses}
                   onOpenClassBook={handleOpenClassBook}
+                  onFactoryReset={handleFactoryReset}
                   onUpdateState={handleUpdateState}
                   onToast={showToast}
                 />
@@ -1921,6 +1953,7 @@ export default function App() {
                   onChangeSelectedAllLevelKeys={setSelectedAllLevelKeys}
                   hiddenLevelKeys={hiddenLevelKeys}
                   onDeleteLevels={handleDeleteLevels}
+                  onFactoryReset={handleFactoryReset}
                   onUpdateState={handleUpdateState}
                   onReplaceState={handleReplaceState}
                   onToast={showToast}

@@ -24,6 +24,7 @@ interface BackupRestoreSectionProps {
   hiddenLevelKeys: string[];
   onReplaceState: (next: SemesterState, switchToKey?: string) => void;
   onDeleteLevels?: (keysToDelete: string[], hideLevels: boolean) => void | Promise<void>;
+  onFactoryReset?: () => void | Promise<void>;
   onToast: (msg: string) => void;
 }
 
@@ -33,10 +34,13 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
   hiddenLevelKeys,
   onReplaceState,
   onDeleteLevels,
+  onFactoryReset,
   onToast,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDeleteLevel, setConfirmDeleteLevel] = useState(false);
+  const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
+  const [resettingAll, setResettingAll] = useState(false);
   const [snapshotInfo, setSnapshotInfo] = useState(() => getSafetySnapshotInfo());
 
   /** ملخص محتوى ملف النسخة قبل الاستعادة: المستويات والأقسام والتلاميذ والفقرات المسجلة */
@@ -264,6 +268,7 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
               onClick={() => {
                 setConfirmReset(true);
                 setConfirmDeleteLevel(false);
+                setConfirmFactoryReset(false);
               }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
             >
@@ -278,11 +283,27 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
               onClick={() => {
                 setConfirmDeleteLevel(true);
                 setConfirmReset(false);
+                setConfirmFactoryReset(false);
               }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:text-red-900"
             >
               <Trash2 className="w-3.5 h-3.5" />
               حذف هذا المستوى وإزالته من التطبيق...
+            </button>
+          )}
+
+          {onFactoryReset && !confirmFactoryReset && (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmFactoryReset(true);
+                setConfirmReset(false);
+                setConfirmDeleteLevel(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-red-300 bg-red-50/70 text-xs font-bold text-red-800 hover:bg-red-100 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              تصفير التطبيق بالكامل وحذف جميع المعطيات التجريبية...
             </button>
           )}
         </div>
@@ -341,6 +362,60 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
             </div>
           );
         })()}
+
+        {confirmFactoryReset && onFactoryReset && (
+          <div className="p-3.5 bg-red-50 border-2 border-red-300 rounded-lg space-y-2.5 text-xs">
+            <div className="text-red-950 leading-relaxed">
+              <strong className="block mb-1">
+                تأكيد التصفير الشامل للتطبيق وحذف جميع المعطيات التجريبية:
+              </strong>
+              سيتم حذف جميع المستويات والأقسام المسندة، جداول الحصص، تواريخ الدروس، لوائح التلاميذ والنقط، أوراق الفروض المرفقة (PDF/صور)، نقاط الأمان، وجميع الإعدادات المحلية وإعادة التطبيق إلى حالته الفارغة الأصلية (لا يمكن التراجع بعد التنفيذ).
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={resettingAll}
+                onClick={() => {
+                  triggerDownload(
+                    `archive_avant_reset_${isoDate(new Date())}.json`,
+                    exportAllLevelsArchive(),
+                    'application/json'
+                  );
+                  markBackupExported();
+                  onToast('تم تنزيل نسخة احتياطية كاملة قبل التصفير');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 bg-white text-slate-800 rounded-md font-semibold hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                تصدير نسخة احتياطية أولاً
+              </button>
+              <button
+                type="button"
+                disabled={resettingAll}
+                onClick={() => {
+                  setResettingAll(true);
+                  void Promise.resolve(onFactoryReset()).finally(() => {
+                    setResettingAll(false);
+                    setConfirmFactoryReset(false);
+                    setSnapshotInfo(getSafetySnapshotInfo());
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-700 text-white rounded-md font-bold hover:bg-red-800 disabled:opacity-60"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {resettingAll ? 'جارٍ التصفير...' : 'نعم، صفّر التطبيق بالكامل'}
+              </button>
+              <button
+                type="button"
+                disabled={resettingAll}
+                onClick={() => setConfirmFactoryReset(false)}
+                className="px-3 py-1.5 border border-slate-300 bg-white rounded-md text-slate-700 hover:bg-slate-50"
+              >
+                تراجع
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

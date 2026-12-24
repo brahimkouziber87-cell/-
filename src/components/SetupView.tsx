@@ -43,6 +43,7 @@ interface SetupViewProps {
   onRestoreLevels: (keysToRestore: string[]) => void;
   onApplyAssignedClasses?: (res: ApplyAssignedClassesResult) => void;
   onOpenClassBook?: (levelKey: string, classId: string) => void;
+  onFactoryReset?: () => void | Promise<void>;
   onUpdateState: (updater: (prev: SemesterState) => SemesterState) => void;
   onToast: (msg: string) => void;
 }
@@ -58,6 +59,7 @@ export const SetupView: React.FC<SetupViewProps> = ({
   onRestoreLevels,
   onApplyAssignedClasses,
   onOpenClassBook,
+  onFactoryReset,
   onUpdateState,
   onToast,
 }) => {
@@ -70,6 +72,8 @@ export const SetupView: React.FC<SetupViewProps> = ({
     keys: string[];
     label: string;
   } | null>(null);
+  const [confirmFactoryReset, setConfirmFactoryReset] = useState(false);
+  const [resettingAll, setResettingAll] = useState(false);
   const [showHiddenLevels, setShowHiddenLevels] = useState(false);
   const [gridTargetClassId, setGridTargetClassId] = useState<string>(
     () => activeClassId || state.config.classes[0]?.id || ''
@@ -1652,6 +1656,66 @@ export const SetupView: React.FC<SetupViewProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Full Factory Reset (Purge All Test / Local Data) */}
+        {onFactoryReset && (
+          <div className="pt-4 border-t border-slate-200">
+            {!confirmFactoryReset ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-red-200 bg-red-50/50 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-red-950">
+                    تصفير التطبيق وحذف جميع المعطيات التجريبية
+                  </div>
+                  <div className="text-red-800/90">
+                    يمسح جميع المسالك المحفوظة والأقسام وجداول الحصص ولوائح التلاميذ وأوراق الفروض ويعيد التطبيق لحالته الفارغة للبدء من جديد.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingDeleteTarget(null);
+                    setConfirmFactoryReset(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-red-700 text-white font-semibold hover:bg-red-800 shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  تصفير التطبيق بالكامل
+                </button>
+              </div>
+            ) : (
+              <div className="p-3.5 bg-red-50 border-2 border-red-300 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="text-red-950 leading-relaxed">
+                  <strong>تأكيد نهائي:</strong> سيتم حذف جميع المعطيات التجريبية والمحلية في جميع المسالك وأوراق الفروض ونقاط الأمان دون إمكانية التراجع.
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={resettingAll}
+                    onClick={() => {
+                      setResettingAll(true);
+                      void Promise.resolve(onFactoryReset()).finally(() => {
+                        setResettingAll(false);
+                        setConfirmFactoryReset(false);
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-700 text-white rounded-md font-bold hover:bg-red-800 disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {resettingAll ? 'جارٍ التصفير...' : 'نعم، احذف كل شيء وصفّر التطبيق'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resettingAll}
+                    onClick={() => setConfirmFactoryReset(false)}
+                    className="px-3 py-1.5 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

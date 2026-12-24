@@ -10,7 +10,7 @@ import {
 } from '../data/curricula';
 import { mergeSemesterStates } from './annualMigration';
 import { sanitizeState } from './sanitize';
-import { getSnapshotText, putSnapshotText } from './snapshotStore';
+import { clearSnapshotStore, getSnapshotText, putSnapshotText } from './snapshotStore';
 import { isTabReadOnly } from './tabLock';
 import type { AppConfig, HolidayItem, SemesterState } from '../types';
 import {
@@ -24,6 +24,7 @@ import {
   type DetectedClassSession,
 } from './schedule';
 import {
+  clearPaperStore,
   hydratePaperPages,
   isPaperStoreReady,
   persistPaperPages,
@@ -1497,6 +1498,57 @@ export function applyAssignedClassesToWorkspace(
     totalClasses,
     preservedDataClasses,
   };
+}
+
+/**
+ * تصفير شامل للتطبيق وحذف جميع المعطيات التجريبية والمحلية:
+ * - يحذف كل مفاتيح التطبيق (cdt-math-v2:*، تفضيلات الشريط الجانبي، والمفاتيح القديمة v1) من localStorage
+ * - يحذف مفاتيح الجلسة (sessionStorage) الخاصة بالتطبيق
+ * - يفرغ قاعدتي IndexedDB لأوراق الفروض (daftar-annusus-papers) ونقاط الأمان (daftar-annusus-snapshots)
+ */
+export async function factoryResetApplication(): Promise<{ removedKeysCount: number }> {
+  let removedKeysCount = 0;
+
+  const legacyKeys = new Set<string>(['cdt-sidebar-mode-v1']);
+  for (const cur of [...Object.values(CURRICULA), ...Object.values(SEMESTER_CURRICULA)]) {
+    if (cur.legacyKey) legacyKeys.add(cur.legacyKey);
+  }
+
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith(STORAGE_PREFIX) || legacyKeys.has(k)) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      localStorage.removeItem(k);
+      removedKeysCount++;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    const sessionKeysToRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(STORAGE_PREFIX)) {
+        sessionKeysToRemove.push(k);
+      }
+    }
+    for (const k of sessionKeysToRemove) {
+      sessionStorage.removeItem(k);
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  await Promise.all([clearPaperStore(), clearSnapshotStore()]);
+
+  return { removedKeysCount };
 }
 
 

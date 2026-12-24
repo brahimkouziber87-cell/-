@@ -107,3 +107,23 @@ export function getSnapshotText(): Promise<string | null> {
   };
   return withTimeout(run(), null);
 }
+
+/** يحذف نقطة الأمان المحفوظة في IndexedDB (عند التصفير الشامل للتطبيق). */
+export function clearSnapshotStore(): Promise<boolean> {
+  const run = async () => {
+    const db = await openDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+    return true;
+  };
+  return withTimeout(run(), false);
+}
