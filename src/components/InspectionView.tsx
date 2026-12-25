@@ -42,7 +42,13 @@ import {
   getLoggedItemHours,
   getSharedEvalMeta,
   isItemCompleted,
+  parseIsoDate,
 } from '../utils/schedule';
+import {
+  findLegacyEvalViolations,
+  findLegacyHolidayViolations,
+  isBlockedHolidayDate,
+} from '../utils/sessionValidation';
 import {
   LessonPrepPrintDocument,
   type LessonPrepPrintPayload,
@@ -239,11 +245,26 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
 
     const dsSpecs = curriculum.level.evals.filter((e) => e.type === 'DS');
     let dsSpecsOk = true;
-    let dsTurnaroundOk = true;
+    let dsTurnaroundLate = false;
+    let dsChronologyBroken = false;
     let dsLoggedCount = 0;
+
+    const legacyLessonViolations = findLegacyHolidayViolations(state, curriculum);
+    const legacyEvalViolations = findLegacyEvalViolations(state, curriculum);
+    const holidayEvalViolations = legacyEvalViolations.filter(
+      (v) => v.reason === 'holiday' || v.reason === 'sunday'
+    );
+    if (legacyEvalViolations.some((v) => v.reason === 'chronology')) {
+      dsChronologyBroken = true;
+    }
+
+    let secondaryHolidayCount = 0;
 
     dsSpecs.forEach((ds) => {
       const meta = getSharedEvalMeta(state, ds.id);
+      if (meta.remediationDate && isBlockedHolidayDate(state, meta.remediationDate)) {
+        secondaryHolidayCount++;
+      }
       const anyLogged = state.config.classes.some(
         (cls) => Boolean(state.ev[`${cls.id}|${ds.g}`]?.date)
       );
@@ -266,26 +287,57 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
         const gDate = state.ev[`${cls.id}|${ds.g}`]?.date;
         const cDate = state.ev[`${cls.id}|${ds.c}`]?.date;
         if (gDate && cDate) {
-          const diffDays =
-            (new Date(cDate).getTime() - new Date(gDate).getTime()) /
-            (1000 * 3600 * 24);
-          if (diffDays > 10) dsTurnaroundOk = false;
+          const diffDays = Math.round(
+            (parseIsoDate(cDate).getTime() - parseIsoDate(gDate).getTime()) /
+              (1000 * 3600 * 24)
+          );
+          if (diffDays <= 0) dsChronologyBroken = true;
+          else if (diffDays > 10) dsTurnaroundLate = true;
         }
-        // تاريخ إرجاع الأوراق (اختياري): يخضع لنفس الأجل
-        const rDate = state.ev[`${cls.id}|${ds.id}`]?.returnDate;
+        // تاريخ إرجاع الأوراق (اختياري): يخضع لنفس الأجل والتسلسل الزمني ومنع العطل
+        const classMeta = state.ev[`${cls.id}|${ds.id}`];
+        const rDate = classMeta?.returnDate;
+        if (rDate && isBlockedHolidayDate(state, rDate)) {
+          secondaryHolidayCount++;
+        }
         if (gDate && rDate) {
-          const diffDays =
-            (new Date(rDate).getTime() - new Date(gDate).getTime()) / (1000 * 3600 * 24);
-          if (diffDays > 10) dsTurnaroundOk = false;
+          const diffDays = Math.round(
+            (parseIsoDate(rDate).getTime() - parseIsoDate(gDate).getTime()) /
+              (1000 * 3600 * 24)
+          );
+          if (diffDays <= 0) dsChronologyBroken = true;
+          else if (diffDays > 10) dsTurnaroundLate = true;
+        }
+        if (Array.isArray(classMeta?.absentStudents)) {
+          classMeta.absentStudents.forEach((ab) => {
+            if (ab.makeupDone && ab.makeupDate && isBlockedHolidayDate(state, ab.makeupDate)) {
+              secondaryHolidayCount++;
+            }
+          });
         }
       });
     });
+
+    const totalHolidayViolations =
+      legacyLessonViolations.length + holidayEvalViolations.length + secondaryHolidayCount;
+    const dsTurnaroundOk = !dsTurnaroundLate && !dsChronologyBroken;
 
     const maxPacingGap =
       classSummaries.length >= 2
         ? Math.max(...classSummaries.map((c) => c.progress.hours)) -
           Math.min(...classSummaries.map((c) => c.progress.hours))
         : 0;
+
+    const holidayParts: string[] = [];
+    if (legacyLessonViolations.length > 0) {
+      holidayParts.push(`${legacyLessonViolations.length} حصة دراسية/مستقلة`);
+    }
+    if (holidayEvalViolations.length > 0) {
+      holidayParts.push(`${holidayEvalViolations.length} موعد فرض/تصحيح`);
+    }
+    if (secondaryHolidayCount > 0) {
+      holidayParts.push(`${secondaryHolidayCount} موعد إرجاع/استدراك/دعم`);
+    }
 
     return [
       {
@@ -298,6 +350,14 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
           : 'لم يُوثّق بعد في تبويب «التقويم التشخيصي»',
       },
       {
+        label: 'احترام أيام الدراسة الفعلية (خلو السجل من العطل والآحاد)',
+        ok: totalHolidayViolations === 0,
+        detail:
+          totalHolidayViolations === 0
+            ? 'جميع الحصص والفروض المسجلة تقع في أيام الدراسة الفعلية دون تعارض مع العطل أو الأحد'
+            : `تم رصد تعارض مع العطل/الأحد في: ${holidayParts.join(' و ')} — يُرجى الترحيل لأقرب حصص صالحة`,
+      },
+      {
         label: 'احترام مواصفات الفروض المحروسة (المذكرة 142-08)',
         ok: dsSpecsOk && dsLoggedCount > 0,
         detail: !dsSpecsOk
@@ -307,11 +367,15 @@ export const InspectionView: React.FC<InspectionViewProps> = ({
             : 'لم تُسجَّل فروض محروسة بعد',
       },
       {
-        label: 'احترام أجل تصحيح الفروض وإرجاع الأوراق (الأسبوع الموالي)',
+        label: 'احترام أجل وتسلسل تصحيح الفروض وإرجاع الأوراق',
         ok: dsTurnaroundOk,
         detail: dsTurnaroundOk
-          ? 'تواريخ التصحيح المسجلة مطابقة للأجل التنظيمي'
-          : 'يوجد فرض تجاوز الفارق بين إنجازه وتصحيحه 10 أيام',
+          ? 'تواريخ التصحيح وإرجاع الأوراق المسجلة تحترم التسلسل الزمني والأجل التنظيمي (≤10 أيام)'
+          : dsChronologyBroken && dsTurnaroundLate
+            ? 'يوجد تصحيح مسجل قبل/مع تاريخ الفرض، وفرض آخر تجاوز أجل 10 أيام'
+            : dsChronologyBroken
+              ? 'اختلال في التسلسل الزمني: يوجد تصحيح أو إرجاع أوراق قبل تاريخ الفرض أو في نفس يومه'
+              : 'يوجد فرض تجاوز الفارق بين إنجازه وتصحيحه 10 أيام',
       },
       {
         label: 'توازن وتيرة الإنجاز بين الأقسام المتوازية',

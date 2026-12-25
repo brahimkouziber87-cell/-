@@ -75,7 +75,13 @@ const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);base
 export const isSafeImageSrc = (v: unknown): v is string => typeof v === 'string' && SAFE_IMAGE_DATA_URL.test(v);
 
 function sanitizeSlot(raw: Record<string, unknown>): TimeSlot | null {
-  const d = num(raw.d, NaN, 1, 7);
+  const rawD =
+    typeof raw.d === 'number'
+      ? raw.d
+      : typeof raw.d === 'string' && raw.d.trim() !== ''
+        ? Number(raw.d)
+        : NaN;
+  const d = Number.isInteger(rawD) && rawD >= 1 && rawD <= 6 ? rawD : NaN;
   const h = typeof raw.h === 'string' && /^\d{1,2}:\d{2}$/.test(raw.h) ? raw.h : null;
   if (!Number.isInteger(d) || !h) return null;
   return { d, h, dur: Math.round(num(raw.dur, 1, 1, 4)) };
@@ -127,6 +133,7 @@ export function sanitizeConfig(raw: unknown, def: AppConfig): AppConfig {
       ? r.scheduleSystem
       : def.scheduleSystem;
   if (typeof r.printPersonalData === 'boolean') out.printPersonalData = r.printPersonalData;
+  if (typeof r.onboardingCompleted === 'boolean') out.onboardingCompleted = r.onboardingCompleted;
   if (typeof r.preferredTextbook === 'string') {
     const tb = r.preferredTextbook.trim();
     if (tb) out.preferredTextbook = tb;
@@ -153,6 +160,9 @@ function sanitizeLog(v: Record<string, unknown>): LessonLogEntry {
   if (v.sessionHours !== undefined) {
     const sh = num(v.sessionHours, NaN, 0, 12);
     if (Number.isFinite(sh) && sh > 0) e.sessionHours = sh;
+  }
+  if (typeof v.slotStart === 'string' && /^\d{1,2}:\d{2}$/.test(v.slotStart)) {
+    e.slotStart = v.slotStart;
   }
   const note = optStr(v.note);
   if (note !== undefined) e.note = note;
@@ -196,6 +206,16 @@ function sanitizeEval(v: Record<string, unknown>): EvalRecord {
     const d = optIsoDate(v[k]);
     if (d) e[k] = d;
   });
+  if (typeof v.slotStart === 'string' && /^\d{1,2}:\d{2}$/.test(v.slotStart)) {
+    e.slotStart = v.slotStart;
+  }
+  if (v.durationHours !== undefined) {
+    const dh = num(v.durationHours, NaN, 1, 6);
+    if (Number.isFinite(dh)) e.durationHours = Math.round(dh);
+  }
+  if (typeof v.outsideTimetable === 'boolean') {
+    e.outsideTimetable = v.outsideTimetable;
+  }
   EV_NUM_FIELDS.forEach((k) => {
     if (v[k] !== undefined) e[k] = numOrEmpty(v[k], 0, 1000);
   });

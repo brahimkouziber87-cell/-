@@ -1,11 +1,18 @@
 import type { BuiltCurriculum } from '../data/curricula';
-import type { LangMode, SemesterState } from '../types';
+import type { EvalSpec, LangMode, SemesterState } from '../types';
 import {
   computeClassSlots,
   formatDateFR,
   formatSessionDurationAR,
   suggestedEvalDate,
+  type ScheduledHourSlot,
 } from './schedule';
+import {
+  evaluateEvalDate,
+  findNextValidClassSession,
+  findNextValidCorrectionSession,
+  isBlockedHolidayDate,
+} from './sessionValidation';
 import { escapePlainTex, texifyInlineMath, wrapFrenchWithMath } from './texHelpers';
 
 export interface DsScheduleRow {
@@ -22,8 +29,12 @@ export interface DsScheduleRow {
   durationHours: number;
   plannedDate: string;
   isActualDate: boolean;
+  plannedSlotStart?: string;
+  plannedSlotRange?: string;
   correctionDate: string;
   isActualCorrection: boolean;
+  correctionSlotStart?: string;
+  correctionSlotRange?: string;
   notifyDate: string;
   weekNumber?: number;
 }
@@ -34,6 +45,149 @@ export interface DsSchedulePrintPayload {
   rows: DsScheduleRow[];
   langMode: LangMode;
   censeurNote: string;
+}
+
+export interface ResolvedEvalPlannedSchedule {
+  plannedDate: string;
+  isActualDate: boolean;
+  plannedSlotStart?: string;
+  plannedSlotRange?: string;
+  correctionDate: string;
+  isActualCorrection: boolean;
+  correctionSlotStart?: string;
+  correctionSlotRange?: string;
+}
+
+function formatSlotRange(startH: string, durationHours: number): string {
+  const [hh, mm] = startH.split(':').map(Number);
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return startH;
+  const endMin = hh * 60 + mm + Math.max(1, durationHours) * 60;
+  const eh = String(Math.floor(endMin / 60) % 24).padStart(2, '0');
+  const em = String(endMin % 60).padStart(2, '0');
+  return `${startH} – ${eh}:${em}`;
+}
+
+/**
+ * يحسب تاريخ وساعة الفرض وتاريخ وساعة التصحيح لقسم معين بالاعتماد على محرك التحقق الموحد:
+ * - يتخطى العطل المدرسية/الوطنية/الدينية ويوم الأحد تلقائياً عند التوليد التوقعي.
+ * - يضمن التسلسل الزمني (تاريخ التصحيح > تاريخ الفرض، والفرض اللاحق بعد السابق).
+ * - يوائم الساعة والمدة مع استعمال زمن القسم مع أولوية لحصة الساعتين للفرض من ساعتين.
+ */
+export function resolveEvalPlannedSchedule(
+  state: SemesterState,
+  curriculum: BuiltCurriculum,
+  classId: string,
+  e: EvalSpec,
+  slots?: ScheduledHourSlot[],
+  prevExamDate?: string
+): ResolvedEvalPlannedSchedule {
+  const clsSlots = slots ?? computeClassSlots(state, classId);
+  const durationHours =
+    e.type === 'DS' ? (e.durationHours ?? curriculum.level.dsDurationHours ?? 2) : 1;
+
+  const gRec = state.ev[`${classId}|${e.g}`];
+  const loggedDate = (gRec?.date || '').trim();
+  const isActualDate = Boolean(loggedDate);
+
+  let plannedDate = loggedDate;
+  if (!plannedDate) {
+    let candidate = suggestedEvalDate(state, curriculum, classId, e.g, clsSlots);
+    const needsFallback =
+      !candidate ||
+      isBlockedHolidayDate(state, candidate) ||
+      Boolean(prevExamDate && candidate <= prevExamDate);
+
+    if (needsFallback) {
+      const anchor =
+        candidate && prevExamDate
+          ? candidate > prevExamDate
+            ? candidate
+            : prevExamDate
+          : candidate || prevExamDate || state.config.week1;
+      const next = findNextValidClassSession(state, classId, anchor, {
+        includeFromDate: !candidate && !prevExamDate,
+        preferredDurationHours: durationHours,
+      });
+      candidate = next?.date || '';
+    }
+    plannedDate = candidate;
+  }
+
+  let plannedSlotStart = gRec?.slotStart;
+  let plannedSlotRange: string | undefined;
+  if (plannedDate) {
+    const examEval = evaluateEvalDate(state, classId, plannedDate, {
+      role: 'exam',
+      preferredDurationHours: durationHours,
+    });
+    const matchedSlot = plannedSlotStart
+      ? examEval.scheduledSlots.find((s) => s.startH === plannedSlotStart)
+      : examEval.preferredSlot;
+    if (matchedSlot) {
+      plannedSlotStart = matchedSlot.startH;
+      plannedSlotRange = matchedSlot.rangeLabel;
+    } else if (plannedSlotStart) {
+      plannedSlotRange = formatSlotRange(plannedSlotStart, gRec?.durationHours || durationHours);
+    }
+  }
+
+  const cRec = state.ev[`${classId}|${e.c}`];
+  const loggedCorr = (cRec?.date || '').trim();
+  const isActualCorrection = Boolean(loggedCorr);
+
+  let correctionDate = loggedCorr;
+  if (!correctionDate) {
+    let candidate = suggestedEvalDate(state, curriculum, classId, e.c, clsSlots);
+    const invalidVsExam = Boolean(plannedDate && (!candidate || candidate <= plannedDate));
+    const hitsHoliday = Boolean(candidate && isBlockedHolidayDate(state, candidate));
+
+    if (!candidate || invalidVsExam || hitsHoliday) {
+      if (plannedDate && (invalidVsExam || !candidate)) {
+        const nextCorr = findNextValidCorrectionSession(state, classId, plannedDate, {
+          preferredDurationHours: 1,
+        });
+        candidate = nextCorr?.date || '';
+      } else {
+        const anchor = candidate || plannedDate || state.config.week1;
+        const nextCorr = findNextValidClassSession(state, classId, anchor, {
+          includeFromDate: false,
+          preferredDurationHours: 1,
+        });
+        candidate = nextCorr?.date || '';
+      }
+    }
+    correctionDate = candidate;
+  }
+
+  let correctionSlotStart = cRec?.slotStart;
+  let correctionSlotRange: string | undefined;
+  if (correctionDate) {
+    const corrEval = evaluateEvalDate(state, classId, correctionDate, {
+      role: 'correction',
+      examDate: plannedDate || undefined,
+      preferredDurationHours: 1,
+    });
+    const matchedSlot = correctionSlotStart
+      ? corrEval.scheduledSlots.find((s) => s.startH === correctionSlotStart)
+      : corrEval.preferredSlot;
+    if (matchedSlot) {
+      correctionSlotStart = matchedSlot.startH;
+      correctionSlotRange = matchedSlot.rangeLabel;
+    } else if (correctionSlotStart) {
+      correctionSlotRange = formatSlotRange(correctionSlotStart, cRec?.durationHours || 1);
+    }
+  }
+
+  return {
+    plannedDate,
+    isActualDate,
+    plannedSlotStart,
+    plannedSlotRange,
+    correctionDate,
+    isActualCorrection,
+    correctionSlotStart,
+    correctionSlotRange,
+  };
 }
 
 export function buildDsScheduleRows(
@@ -51,19 +205,24 @@ export function buildDsScheduleRows(
 
     for (const cls of state.config.classes) {
       const slots = computeClassSlots(state, cls.id);
+      let prevExamDate = '';
       for (const e of dsEvals) {
-        const loggedDate = state.ev[`${cls.id}|${e.g}`]?.date || '';
-        const plannedDate =
-          loggedDate || suggestedEvalDate(state, curriculum, cls.id, e.g, slots);
-        const isActualDate = Boolean(loggedDate);
-
-        const loggedCorr = state.ev[`${cls.id}|${e.c}`]?.date || '';
-        const correctionDate =
-          loggedCorr || suggestedEvalDate(state, curriculum, cls.id, e.c, slots);
-        const isActualCorrection = Boolean(loggedCorr);
+        const resolved = resolveEvalPlannedSchedule(
+          state,
+          curriculum,
+          cls.id,
+          e,
+          slots,
+          prevExamDate || undefined
+        );
+        if (resolved.plannedDate && resolved.plannedDate > prevExamDate) {
+          prevExamDate = resolved.plannedDate;
+        }
 
         const weekNumber =
-          (plannedDate ? slots.find((s) => s.date === plannedDate)?.week : undefined) ??
+          (resolved.plannedDate
+            ? slots.find((s) => s.date === resolved.plannedDate)?.week
+            : undefined) ??
           (curriculum.evUnit[e.g] !== undefined
             ? curriculum.units[curriculum.evUnit[e.g]]?.week
             : undefined);
@@ -83,10 +242,14 @@ export function buildDsScheduleRows(
           chaptersAR: e.ch,
           chaptersFR: e.chFR,
           durationHours,
-          plannedDate,
-          isActualDate,
-          correctionDate,
-          isActualCorrection,
+          plannedDate: resolved.plannedDate,
+          isActualDate: resolved.isActualDate,
+          plannedSlotStart: resolved.plannedSlotStart,
+          plannedSlotRange: resolved.plannedSlotRange,
+          correctionDate: resolved.correctionDate,
+          isActualCorrection: resolved.isActualCorrection,
+          correctionSlotStart: resolved.correctionSlotStart,
+          correctionSlotRange: resolved.correctionSlotRange,
           notifyDate,
           weekNumber,
         });

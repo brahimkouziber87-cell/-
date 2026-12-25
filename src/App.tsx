@@ -45,6 +45,10 @@ import {
 } from './components/LessonPrepPrintDocument';
 import { NormsView } from './components/NormsView';
 import {
+  OnboardingModal,
+  type OnboardingCompletePayload,
+} from './components/OnboardingModal';
+import {
   PeriodicPlanPrintDocument,
   type PeriodicPlanPrintPayload,
 } from './components/PeriodicPlanPrintDocument';
@@ -161,6 +165,7 @@ import {
   savePrintOptions,
   saveSemesterState,
   saveUiTypography,
+  shouldShowOnboarding,
   type ApplyAssignedClassesResult,
   type SidebarColorTheme,
   type UiFontFamily,
@@ -749,6 +754,9 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [resetEpoch, setResetEpoch] = useState(0);
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() =>
+    shouldShowOnboarding(state)
+  );
   const [hiddenLevelKeys, setHiddenLevelKeys] = useState<string[]>(() =>
     loadHiddenLevelKeys()
   );
@@ -880,9 +888,10 @@ export default function App() {
   }, [needAllBundles, selectedAllLevelKeys, levelKey, state, curriculum]);
 
   const showToast = useCallback((msg: string, action?: ToastAction) => {
-    if (
+    if (msg === READ_ONLY_MSG) {
+      lastRefusalRef.current = Date.now();
+    } else if (
       tabReadOnlyRef.current &&
-      msg !== READ_ONLY_MSG &&
       Date.now() - lastRefusalRef.current < 1500
     ) {
       return;
@@ -1319,8 +1328,52 @@ export default function App() {
     setDsScheduleToPrint(null);
     setUnifiedTimetableToPrint(null);
     setResetEpoch((n) => n + 1);
+    setShowOnboarding(true);
     handleSelectTab('setup');
     showToast('تم تصفير التطبيق وحذف جميع المعطيات التجريبية والمحلية بنجاح — يمكنك البدء من جديد');
+  }, [handleSelectTab, showToast]);
+
+  const handleOnboardingComplete = useCallback(
+    (payload: OnboardingCompletePayload) => {
+      const nextLoaded = loadSemesterState(payload.applied.primaryLevelKey);
+      setState(nextLoaded);
+      setHiddenLevelKeys(payload.applied.hiddenKeys);
+      setSelectedAllLevelKeys(getSavedLevelKeys(payload.applied.primaryLevelKey));
+      setActiveClassId(payload.applied.primaryClassId);
+      setLangMode(payload.langMode);
+      setLessonSheetToPrint(null);
+      setWeeklyReportToPrint(null);
+      setPeriodicPlanToPrint(null);
+      setDsScheduleToPrint(null);
+      setUnifiedTimetableToPrint(null);
+      setSaveFailed(false);
+      setShowOnboarding(false);
+      setResetEpoch((n) => n + 1);
+      handleSelectTab('dashboard');
+      showToast(
+        `مرحباً ${payload.teacherName} — تم إعداد ${payload.applied.totalClasses} أقسام بنجاح وفضاء عملك جاهز الآن`
+      );
+    },
+    [handleSelectTab, showToast]
+  );
+
+  const handleOnboardingImportedBackup = useCallback(
+    (nextState: SemesterState, switchToKey?: string, message?: string) => {
+      handleReplaceState(nextState, switchToKey);
+      setShowOnboarding(false);
+      setResetEpoch((n) => n + 1);
+      handleSelectTab('dashboard');
+      showToast(message || 'تم استيراد النسخة الاحتياطية بنجاح');
+    },
+    [handleReplaceState, handleSelectTab, showToast]
+  );
+
+  const handleOnboardingSkip = useCallback(() => {
+    setShowOnboarding(false);
+    handleSelectTab('setup');
+    if (!tabReadOnlyRef.current) {
+      showToast('يمكنك ضبط بياناتك والأقسام المسندة في أي وقت من صفحة الإعدادات');
+    }
   }, [handleSelectTab, showToast]);
 
   // Ensure activeClassId always points to a valid class
@@ -1468,7 +1521,7 @@ export default function App() {
             levelKey={levelKey}
             hiddenLevelKeys={hiddenLevelKeys}
             tab={tab}
-            prof={state.config.prof}
+            prof={state.config.prof || state.config.profFR}
             lycee={state.config.lycee}
             customLogo={state.config.customLogo}
             uiTypography={uiTypography}
@@ -1500,7 +1553,7 @@ export default function App() {
                   levelKey={levelKey}
                   hiddenLevelKeys={hiddenLevelKeys}
                   tab={tab}
-                  prof={state.config.prof}
+                  prof={state.config.prof || state.config.profFR}
                   lycee={state.config.lycee}
                   customLogo={state.config.customLogo}
                   uiTypography={uiTypography}
@@ -2041,11 +2094,25 @@ export default function App() {
           </div>
         )}
 
+        {/* First-Run Onboarding Wizard (2-Step) */}
+        {showOnboarding && (
+          <OnboardingModal
+            currentState={state}
+            currentLangMode={langMode}
+            isReadOnly={tabReadOnly}
+            onComplete={handleOnboardingComplete}
+            onImportedBackup={handleOnboardingImportedBackup}
+            onSkip={handleOnboardingSkip}
+            onSaveFailure={() => setSaveFailed(true)}
+            onToast={showToast}
+          />
+        )}
+
         {/* Toast Notification */}
         {toastMsg && (
           <div
             role="status"
-            className="app-toast fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-3"
+            className="app-toast fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-3"
           >
             <span>{toastMsg}</span>
             {toastAction && (

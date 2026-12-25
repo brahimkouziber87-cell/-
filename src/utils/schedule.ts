@@ -302,7 +302,12 @@ export function computeClassSlots(
       const d = new Date(mon);
       d.setDate(d.getDate() + s.d - 1);
       const t = isoDate(d);
-      if (!isHoliday(state, t) && !isJustifiedAbsenceDate(state, t) && !isLostSlot(lost, t, s.h)) {
+      if (
+        d.getDay() !== 0 &&
+        !isHoliday(state, t) &&
+        !isJustifiedAbsenceDate(state, t) &&
+        !isLostSlot(lost, t, s.h)
+      ) {
         wk.push({ date: t, h: s.h, dur: Number(s.dur) || 1 });
       }
     });
@@ -453,23 +458,33 @@ export function findDateForClassSlot(
   classId: string,
   slotWeekday: number,
   referenceDateStr: string
-): string {
+): string | null {
+  const normalizedDay = Number(slotWeekday);
+  if (!Number.isInteger(normalizedDay) || normalizedDay < 1 || normalizedDay > 6) {
+    return null;
+  }
   const mon = mondayOf(referenceDateStr);
-  const targetOffset = (Number(slotWeekday) + 6) % 7;
+  const targetOffset = (normalizedDay + 6) % 7;
   const candidate = new Date(mon);
   candidate.setDate(candidate.getDate() + targetOffset);
-  const candidateIso = isoDate(candidate);
   const lost = lostSlotsByDate(state, classId);
-  if (!isHoliday(state, candidateIso) && !isJustifiedAbsenceDate(state, candidateIso) && !isWholeDayLost(lost, candidateIso)) {
+  const isAllowed = (d: Date, iso: string) =>
+    d.getDay() !== 0 &&
+    !isHoliday(state, iso) &&
+    !isJustifiedAbsenceDate(state, iso) &&
+    !isWholeDayLost(lost, iso);
+
+  const candidateIso = isoDate(candidate);
+  if (isAllowed(candidate, candidateIso)) {
     return candidateIso;
   }
-  for (let weekShift = 1; weekShift <= 4; weekShift++) {
+  for (let weekShift = 1; weekShift <= 40; weekShift++) {
     const next = new Date(candidate);
     next.setDate(next.getDate() + weekShift * 7);
     const nextIso = isoDate(next);
-    if (!isHoliday(state, nextIso) && !isJustifiedAbsenceDate(state, nextIso) && !isWholeDayLost(lost, nextIso)) return nextIso;
+    if (isAllowed(next, nextIso)) return nextIso;
   }
-  return candidateIso;
+  return null;
 }
 
 /**
@@ -1192,14 +1207,14 @@ export function detectClassSessionsOnDate(
   now: Date = new Date(),
   precomputedSlots?: ScheduledHourSlot[]
 ): DetectedClassSession[] {
-  if (isHoliday(state, dateStr) || isJustifiedAbsenceDate(state, dateStr)) return [];
+  const dayIndex = parseIsoDate(dateStr).getDay();
+  if (dayIndex === 0 || isHoliday(state, dateStr) || isJustifiedAbsenceDate(state, dateStr)) return [];
   const cls = state.config.classes.find((c) => c.id === classId);
   if (!cls || !cls.slots.length) return [];
 
   const lost = lostSlotsByDate(state, classId);
   if (isWholeDayLost(lost, dateStr)) return [];
 
-  const dayIndex = parseIsoDate(dateStr).getDay();
   const matchingSlots = cls.slots
     .filter((s) => Number(s.d) === dayIndex && !isLostSlot(lost, dateStr, s.h))
     .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));
@@ -1291,7 +1306,14 @@ export function findNextScheduledClassSession(
     const d = new Date(base);
     d.setDate(d.getDate() + offset);
     const iso = isoDate(d);
-    if (isHoliday(state, iso) || isJustifiedAbsenceDate(state, iso) || isWholeDayLost(lost, iso)) continue;
+    if (
+      d.getDay() === 0 ||
+      isHoliday(state, iso) ||
+      isJustifiedAbsenceDate(state, iso) ||
+      isWholeDayLost(lost, iso)
+    ) {
+      continue;
+    }
     const daySlots = cls.slots
       .filter((s) => Number(s.d) === d.getDay() && !isLostSlot(lost, iso, s.h))
       .sort((a, b) => slotToMinutes(a.h) - slotToMinutes(b.h));

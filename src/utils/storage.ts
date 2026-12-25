@@ -38,6 +38,7 @@ const LANG_MODE_KEY = 'cdt-math-v2:lang-mode';
 const LANG_BY_LEVEL_KEY = 'cdt-math-v2:lang-by-level';
 const PRINT_OPTIONS_KEY = 'cdt-math-v2:print-options';
 const UI_TYPOGRAPHY_KEY = 'cdt-math-v2:ui-typography';
+const ONBOARDING_COMPLETED_KEY = 'cdt-math-v2:onboarding-completed';
 
 export const DEFAULT_HOLIDAYS_S1: HolidayItem[] = [
   { from: '2026-10-18', to: '2026-10-25', label: 'العطلة البينية الأولى (تقديري)' },
@@ -274,6 +275,7 @@ const SHARED_PROFILE_FIELDS: Array<keyof AppConfig> = [
   'email',
   'scheduleSystem',
   'printPersonalData',
+  'onboardingCompleted',
   'customLogo',
 ];
 
@@ -767,6 +769,7 @@ export function syncInstitutionProfileAcrossSavedLevels(
       | 'phone'
       | 'email'
       | 'printPersonalData'
+      | 'onboardingCompleted'
     >
   >,
   excludeKey?: string
@@ -1549,6 +1552,70 @@ export async function factoryResetApplication(): Promise<{ removedKeysCount: num
   await Promise.all([clearPaperStore(), clearSnapshotStore()]);
 
   return { removedKeysCount };
+}
+
+export function loadOnboardingCompleted(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_COMPLETED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveOnboardingCompleted(completed: boolean): void {
+  try {
+    if (completed) {
+      localStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true');
+    } else {
+      localStorage.removeItem(ONBOARDING_COMPLETED_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function stateHasTeacherAndClasses(st: SemesterState | null | undefined): boolean {
+  if (!st?.config) return false;
+  const hasTeacher = Boolean(st.config.prof?.trim() || st.config.profFR?.trim());
+  const hasClasses =
+    Array.isArray(st.config.classes) &&
+    st.config.classes.some((c) => Boolean(c?.nom?.trim()));
+  return hasTeacher && hasClasses;
+}
+
+/**
+ * يحدد بدقة إن كان يجب إظهار معالج الإعداد الأولي (First-Run Onboarding):
+ * 1. إذا أُكمل أو تُخطّي الإعداد سابقاً (`onboardingCompleted === true`) -> لا يظهر.
+ * 2. حماية المستخدمين الحاليين: إذا كانت البيانات المحفوظة مسبقاً تحتوي على اسم أستاذ
+ *    وقسم واحد على الأقل (حتى دون حقل `onboardingCompleted`) -> يُسجَّل مكتملاً تلقائياً ولا يظهر.
+ * 3. غير ذلك (أول دخول فارغ أو بعد تصفير التطبيق) -> يظهر المعالج.
+ */
+export function shouldShowOnboarding(activeState: SemesterState): boolean {
+  if (loadOnboardingCompleted() || activeState.config.onboardingCompleted === true) {
+    return false;
+  }
+
+  if (stateHasTeacherAndClasses(activeState)) {
+    if (!isTabReadOnly()) saveOnboardingCompleted(true);
+    return false;
+  }
+
+  // فحص باقي المستويات المحفوظة مسبقاً في المتصفح (حماية للنسخ القديمة والمستخدمين الحاليين)
+  try {
+    for (const key of [...Object.keys(CURRICULA), ...Object.keys(SEMESTER_CURRICULA)]) {
+      if (key === activeState.levelKey) continue;
+      const stored = readStoredLevel(key);
+      if (!stored) continue;
+      if (stored.config.onboardingCompleted === true || stateHasTeacherAndClasses(stored)) {
+        if (!isTabReadOnly()) saveOnboardingCompleted(true);
+        return false;
+      }
+    }
+  } catch {
+    // ignore storage read error
+  }
+
+  return true;
 }
 
 

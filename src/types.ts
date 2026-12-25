@@ -131,6 +131,8 @@ export interface LessonLogEntry {
   status?: LogStatus;
   actualHours?: number;
   sessionHours?: number;
+  /** بداية الحصة المختارة من استعمال الزمن (اختياري، متوافق مع البيانات القديمة) */
+  slotStart?: string;
   note?: string; // Exercises done in class
   homework?: string; // Homework for next session
 }
@@ -210,6 +212,12 @@ export interface EvalAbsentStudent {
 
 export interface EvalRecord {
   date?: string; // for event keys like DS1, DS1c, DM1g, DM1c
+  /** بداية الحصة المختارة من استعمال الزمن (اختياري، متوافق مع البيانات القديمة) */
+  slotStart?: string;
+  /** مدة الحصة بالساعات (اختياري، متوافق مع البيانات القديمة) */
+  durationHours?: number;
+  /** true عند تسجيل الفرض/التصحيح كحصة استثنائية خارج استعمال الزمن */
+  outsideTimetable?: boolean;
   notifyDate?: string; // تاريخ إخبار التلاميذ
   adminDate?: string; // تاريخ تسليم النقط للإدارة
   remediationDate?: string; // تاريخ حصة الدعم
@@ -288,6 +296,8 @@ export interface AppConfig extends ProfProfile {
   printPersonalData?: boolean;
   /** الكتاب المدرسي المعتمد من طرف الأستاذ لهذا المستوى (يعوّض المرجع المقترح في الجذاذات) */
   preferredTextbook?: string;
+  /** هل أُكمل أو تُخطّي معالج الإعداد الأولي (حقل اختياري متوافق مع النسخ السابقة) */
+  onboardingCompleted?: boolean;
   activitiesWeight: number; // % of الأنشطة المندمجة (default 0% = 100% DS per Note 142-08)
 }
 

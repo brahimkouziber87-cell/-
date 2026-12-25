@@ -1954,7 +1954,8 @@ table.print-layout-frame > tfoot > tr > td {
     line-height: 1.48;
   }
 
-  #app-shell {
+  #app-shell,
+  .no-print {
     display: none !important;
   }
 
@@ -2434,6 +2435,10 @@ table.print-layout-frame > tfoot > tr > td {
     transition: none !important;
     transform: none !important;
     will-change: auto !important;
+  }
+
+  .onboarding-modal-root {
+    display: none !important;
   }
 }
 

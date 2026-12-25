@@ -1,13 +1,17 @@
 import {
+  AlertTriangle,
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ChevronDown,
   ChevronLeft,
+  Clock,
   CornerDownLeft,
   Edit3,
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Target,
   Trash2,
   Users,
@@ -39,6 +43,12 @@ import {
   isItemCompleted,
   suggestedItemDate,
 } from '../utils/schedule';
+import {
+  evaluateSessionDate,
+  findLegacyHolidayViolations,
+  type LegacyHolidayViolation,
+  type SessionDateEvaluation,
+} from '../utils/sessionValidation';
 import { MathText } from './MathText';
 import { getLessonDidactics } from '../data/lessonDidactics';
 import { makeUid } from '../utils/storage';
@@ -164,10 +174,100 @@ export const BookView: React.FC<BookViewProps> = ({
     [state]
   );
 
+  const [pendingDateWarningByCell, setPendingDateWarningByCell] = useState<
+    Record<string, { attemptedDate: string; evaluation: SessionDateEvaluation }>
+  >({});
+
   const mismatchedHourKeys = useMemo(
     () => findMismatchedSessionHourKeys(state, curriculum),
     [state, curriculum]
   );
+
+  const legacyHolidayViolations = useMemo(
+    () => findLegacyHolidayViolations(state, curriculum),
+    [state, curriculum]
+  );
+
+  const legacyLessonViolationMap = useMemo(() => {
+    const map = new Map<string, LegacyHolidayViolation>();
+    legacyHolidayViolations.forEach((v) => {
+      if (v.kind === 'lesson') map.set(`${v.classId}|${v.refId}`, v);
+    });
+    return map;
+  }, [legacyHolidayViolations]);
+
+  const legacyFreeViolationMap = useMemo(() => {
+    const map = new Map<string, LegacyHolidayViolation>();
+    legacyHolidayViolations.forEach((v) => {
+      if (v.kind === 'free') map.set(v.refId, v);
+    });
+    return map;
+  }, [legacyHolidayViolations]);
+
+  const handleMigrateLegacyViolation = (v: LegacyHolidayViolation) => {
+    if (!v.nextValid) {
+      onToast?.('تعذر العثور على موعد صالح بعد العطلة لهذا القسم');
+      return;
+    }
+    const target = v.nextValid;
+    onUpdateState((prev) => {
+      if (v.kind === 'lesson') {
+        const key = `${v.classId}|${v.refId}`;
+        const existing = prev.real[key];
+        if (!existing) return prev;
+        const copy = { ...existing, date: target.date };
+        delete copy.actualHours;
+        delete copy.sessionHours;
+        return { ...prev, real: { ...prev.real, [key]: copy } };
+      }
+      return {
+        ...prev,
+        freeSessions: prev.freeSessions.map((fs) =>
+          fs.id === v.refId
+            ? { ...fs, date: target.date, duration: target.durationHours }
+            : fs
+        ),
+      };
+    });
+    onToast?.(
+      `تم ترحيل الحصة إلى ${target.dayName} ${formatDateFR(target.date)} (${target.rangeLabel})`
+    );
+  };
+
+  const handleMigrateAllLegacyViolations = () => {
+    const migratable = legacyHolidayViolations.filter((v) => Boolean(v.nextValid));
+    if (!migratable.length) return;
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      const freeTargetMap = new Map<string, NonNullable<LegacyHolidayViolation['nextValid']>>();
+      for (const v of migratable) {
+        if (!v.nextValid) continue;
+        if (v.kind === 'lesson') {
+          const key = `${v.classId}|${v.refId}`;
+          const existing = nextReal[key];
+          if (existing) {
+            const copy = { ...existing, date: v.nextValid.date };
+            delete copy.actualHours;
+            delete copy.sessionHours;
+            nextReal[key] = copy;
+          }
+        } else {
+          freeTargetMap.set(v.refId, v.nextValid);
+        }
+      }
+      return {
+        ...prev,
+        real: nextReal,
+        freeSessions: freeTargetMap.size
+          ? prev.freeSessions.map((fs) => {
+              const tgt = freeTargetMap.get(fs.id);
+              return tgt ? { ...fs, date: tgt.date, duration: tgt.durationHours } : fs;
+            })
+          : prev.freeSessions,
+      };
+    });
+    onToast?.(`تم ترحيل ${migratable.length} سجل إلى أقرب حصص صالحة بعد العطل`);
+  };
 
   const handleSyncHoursToOfficial = () => {
     if (!mismatchedHourKeys.length) return;
@@ -312,6 +412,9 @@ export const BookView: React.FC<BookViewProps> = ({
         if (field === 'date' && value && !updated.status) {
           updated.status = 'done' as LogStatus;
         }
+        if (field === 'date' && !value) {
+          delete updated.slotStart;
+        }
       }
 
       const nextReal = { ...prev.real };
@@ -327,6 +430,119 @@ export const BookView: React.FC<BookViewProps> = ({
         nextReal[key] = updated;
       }
       return { ...prev, real: nextReal };
+    });
+  };
+
+  const handleCellDateChange = (
+    classId: string,
+    itemId: string,
+    nextDate: string,
+    options?: {
+      allowUnscheduled?: boolean;
+      explicitSessionHours?: number;
+      explicitSlotStart?: string;
+    }
+  ) => {
+    const cellKey = `${classId}|${itemId}`;
+    const clean = nextDate.trim();
+    if (!clean) {
+      setPendingDateWarningByCell((prev) => {
+        if (!(cellKey in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[cellKey];
+        return copy;
+      });
+      updateCell(classId, itemId, 'date', '');
+      return;
+    }
+
+    const evalRes = evaluateSessionDate(state, classId, clean);
+    if (evalRes.isBlocked) {
+      setPendingDateWarningByCell((prev) => ({
+        ...prev,
+        [cellKey]: { attemptedDate: clean, evaluation: evalRes },
+      }));
+      onToast?.(evalRes.blockMessage || 'ممنوع تسجيل حصة في يوم عطلة');
+      return;
+    }
+
+    if (
+      evalRes.scheduleStatus === 'unscheduled_day' &&
+      evalRes.hasConfiguredTimetable &&
+      !options?.allowUnscheduled
+    ) {
+      setPendingDateWarningByCell((prev) => ({
+        ...prev,
+        [cellKey]: { attemptedDate: clean, evaluation: evalRes },
+      }));
+      return;
+    }
+
+    setPendingDateWarningByCell((prev) => {
+      if (!(cellKey in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[cellKey];
+      return copy;
+    });
+
+    onUpdateState((prev) => {
+      const existing = prev.real[cellKey] || {};
+      const dateChanged = existing.date !== clean;
+      const updated = {
+        ...existing,
+        date: clean,
+        status: existing.status || ('done' as LogStatus),
+      };
+
+      if (options?.explicitSlotStart !== undefined) {
+        if (options.explicitSlotStart) updated.slotStart = options.explicitSlotStart;
+        else delete updated.slotStart;
+      } else if (dateChanged) {
+        if (evalRes.scheduleStatus === 'single_slot' && evalRes.scheduledSlots[0]) {
+          updated.slotStart = evalRes.scheduledSlots[0].startH;
+        } else if (evalRes.scheduleStatus === 'multiple_slots' && evalRes.defaultSlot) {
+          updated.slotStart = evalRes.defaultSlot.startH;
+        } else {
+          delete updated.slotStart;
+        }
+      }
+
+      if (options?.explicitSessionHours !== undefined) {
+        const whole = Math.min(12, Math.max(1, Math.round(options.explicitSessionHours)));
+        updated.sessionHours = whole;
+        const sameDateSiblings = curriculum.items.filter(
+          (other) => other.id !== itemId && prev.real[`${classId}|${other.id}`]?.date === clean
+        ).length;
+        if (sameDateSiblings === 0) {
+          updated.actualHours = whole;
+        } else {
+          delete updated.actualHours;
+        }
+      } else if (dateChanged) {
+        if (evalRes.scheduleStatus === 'single_slot') {
+          delete updated.actualHours;
+          delete updated.sessionHours;
+        } else if (evalRes.scheduleStatus === 'multiple_slots' && evalRes.defaultSlot) {
+          const whole = Math.min(12, Math.max(1, Math.round(evalRes.defaultSlot.durationHours)));
+          updated.sessionHours = whole;
+          const sameDateSiblings = curriculum.items.filter(
+            (other) => other.id !== itemId && prev.real[`${classId}|${other.id}`]?.date === clean
+          ).length;
+          if (sameDateSiblings === 0) {
+            updated.actualHours = whole;
+          } else {
+            delete updated.actualHours;
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        real: {
+          ...prev.real,
+          [cellKey]: updated,
+        },
+      };
     });
   };
 
@@ -461,6 +677,18 @@ export const BookView: React.FC<BookViewProps> = ({
               >
                 <RotateCcw className="w-3.5 h-3.5 text-teal-800" />
                 مطابقة مدد الحصص ({mismatchedHourKeys.length})
+              </button>
+            )}
+
+            {legacyHolidayViolations.length > 0 && (
+              <button
+                type="button"
+                onClick={handleMigrateAllLegacyViolations}
+                className="no-print print:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 text-red-900 bg-red-50 hover:bg-red-100/80 font-semibold transition-colors"
+                title="ترحيل الحصص المسجلة سابقاً في أيام العطل إلى أقرب حصة صالحة دون حذفها"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-red-700" />
+                ترحيل حصص صادفت عطلة ({legacyHolidayViolations.length})
               </button>
             )}
 
@@ -1652,6 +1880,7 @@ export const BookView: React.FC<BookViewProps> = ({
                                     </td>
 
                                     {state.config.classes.map((cls) => {
+                                      const cellKey = `${cls.id}|${it.id}`;
                                       const v = getLogEntry(state, cls.id, it.id);
                                       const sug = suggestedItemDate(
                                         state,
@@ -1660,8 +1889,14 @@ export const BookView: React.FC<BookViewProps> = ({
                                         it,
                                         slotsByClass[cls.id]
                                       );
-                                      const bgState =
-                                        v.status === 'in_progress'
+                                      const pendingWarn = pendingDateWarningByCell[cellKey];
+                                      const legacyViolation = legacyLessonViolationMap.get(cellKey);
+                                      const savedDateEval = v.date
+                                        ? evaluateSessionDate(state, cls.id, v.date)
+                                        : null;
+                                      const bgState = legacyViolation
+                                        ? 'bg-red-50/45'
+                                        : v.status === 'in_progress'
                                           ? 'bg-amber-50/40'
                                           : v.date
                                             ? 'bg-emerald-50/35'
@@ -1677,14 +1912,25 @@ export const BookView: React.FC<BookViewProps> = ({
                                               type="date"
                                               value={v.date || ''}
                                               onChange={(e) =>
-                                                updateCell(cls.id, it.id, 'date', e.target.value)
+                                                handleCellDateChange(cls.id, it.id, e.target.value)
                                               }
-                                              className="ltr-inline font-mono-num text-xs border border-slate-300 rounded px-2 py-1 bg-white flex-1 min-w-0"
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && pendingWarn?.evaluation.isBlocked) {
+                                                  e.preventDefault();
+                                                }
+                                              }}
+                                              className={`ltr-inline font-mono-num text-xs border rounded px-2 py-1 bg-white flex-1 min-w-0 ${
+                                                pendingWarn?.evaluation.isBlocked || legacyViolation
+                                                  ? 'border-red-400 focus:border-red-600'
+                                                  : 'border-slate-300'
+                                              }`}
                                             />
                                             {!v.date && sug && (
                                               <button
                                                 type="button"
-                                                onClick={() => updateCell(cls.id, it.id, 'date', sug)}
+                                                onClick={() =>
+                                                  handleCellDateChange(cls.id, it.id, sug)
+                                                }
                                                 title={`اعتماد التاريخ المقترح ${formatDateFR(sug)}`}
                                                 className="p-1 text-teal-800 hover:bg-teal-50 border border-slate-200 rounded"
                                               >
@@ -1693,11 +1939,177 @@ export const BookView: React.FC<BookViewProps> = ({
                                             )}
                                           </div>
 
+                                          {pendingWarn && (
+                                            <div
+                                              role="alert"
+                                              className={`no-print print:hidden rounded-md border p-2 text-2xs space-y-1.5 ${
+                                                pendingWarn.evaluation.isBlocked
+                                                  ? 'border-red-300 bg-red-50 text-red-950'
+                                                  : 'border-amber-300 bg-amber-50 text-amber-950'
+                                              }`}
+                                            >
+                                              <div className="flex items-start justify-between gap-1.5">
+                                                <span className="font-semibold leading-snug">
+                                                  {pendingWarn.evaluation.isBlocked
+                                                    ? pendingWarn.evaluation.holidayConflict?.reason === 'sunday'
+                                                      ? 'ممنوع: يصادف يوم الأحد (عطلة أسبوعية)'
+                                                      : `ممنوع: يصادف عطلة «${pendingWarn.evaluation.holidayConflict?.label}»`
+                                                    : `القسم لا يدرس يوم ${pendingWarn.evaluation.dayName} (${formatDateFR(pendingWarn.attemptedDate)})`}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPendingDateWarningByCell((prev) => {
+                                                      const copy = { ...prev };
+                                                      delete copy[cellKey];
+                                                      return copy;
+                                                    })
+                                                  }
+                                                  aria-label="إغلاق التنبيه"
+                                                  className="opacity-65 hover:opacity-100 shrink-0"
+                                                >
+                                                  <X className="w-3 h-3" />
+                                                </button>
+                                              </div>
+                                              <div className="flex flex-wrap items-center gap-1">
+                                                {pendingWarn.evaluation.nextValidSession && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      handleCellDateChange(
+                                                        cls.id,
+                                                        it.id,
+                                                        pendingWarn.evaluation.nextValidSession!.date,
+                                                        {
+                                                          explicitSessionHours:
+                                                            pendingWarn.evaluation.nextValidSession!
+                                                              .durationHours,
+                                                          explicitSlotStart:
+                                                            pendingWarn.evaluation.nextValidSession!
+                                                              .startH,
+                                                        }
+                                                      )
+                                                    }
+                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold text-white ${
+                                                      pendingWarn.evaluation.isBlocked
+                                                        ? 'bg-red-700 hover:bg-red-800'
+                                                        : 'bg-teal-900 hover:bg-teal-950'
+                                                    }`}
+                                                  >
+                                                    <ArrowLeft className="w-3 h-3" />
+                                                    <span>
+                                                      {formatDateFR(
+                                                        pendingWarn.evaluation.nextValidSession.date
+                                                      )}{' '}
+                                                      ·{' '}
+                                                      <span className="ltr-inline font-mono-num">
+                                                        {pendingWarn.evaluation.nextValidSession.startH}
+                                                      </span>
+                                                    </span>
+                                                  </button>
+                                                )}
+                                                {!pendingWarn.evaluation.isBlocked && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      handleCellDateChange(
+                                                        cls.id,
+                                                        it.id,
+                                                        pendingWarn.attemptedDate,
+                                                        { allowUnscheduled: true }
+                                                      )
+                                                    }
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-400 bg-white text-amber-950 font-semibold hover:bg-amber-100"
+                                                  >
+                                                    <Sparkles className="w-3 h-3 text-amber-700" />
+                                                    حصة استدراك/دعم
+                                                  </button>
+                                                )}
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {legacyViolation && (
+                                            <div className="no-print print:hidden rounded-md border border-red-300 bg-red-50 px-2 py-1.5 text-2xs text-red-950 space-y-1">
+                                              <div className="flex items-center gap-1 font-semibold">
+                                                <AlertTriangle className="w-3 h-3 text-red-700 shrink-0" />
+                                                <span className="truncate">
+                                                  تاريخ قديم يصادف: {legacyViolation.holiday.label}
+                                                </span>
+                                              </div>
+                                              {legacyViolation.nextValid && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleMigrateLegacyViolation(legacyViolation)
+                                                  }
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-700 text-white font-semibold hover:bg-red-800"
+                                                >
+                                                  <ArrowLeft className="w-3 h-3" />
+                                                  ترحيل إلى {formatDateFR(legacyViolation.nextValid.date)}
+                                                </button>
+                                              )}
+                                            </div>
+                                          )}
+
                                           {!v.date && sug && (
                                             <div className="text-2xs text-slate-500 font-mono-num">
                                               مقترح: <span className="ltr-inline">{formatDateFR(sug)}</span>
                                             </div>
                                           )}
+
+                                          {v.date &&
+                                            savedDateEval &&
+                                            !savedDateEval.isBlocked &&
+                                            savedDateEval.scheduledSlots.length === 1 && (
+                                              <div className="inline-flex items-center gap-1 text-2xs text-teal-800 font-mono-num">
+                                                <Clock className="w-3 h-3 shrink-0" />
+                                                <span className="ltr-inline">
+                                                  {savedDateEval.scheduledSlots[0].rangeLabel}
+                                                </span>
+                                              </div>
+                                            )}
+
+                                          {v.date &&
+                                            savedDateEval &&
+                                            savedDateEval.scheduleStatus === 'multiple_slots' && (
+                                              <div className="no-print print:hidden flex flex-wrap items-center gap-1">
+                                                {savedDateEval.scheduledSlots.map((slot) => {
+                                                  const active = v.slotStart
+                                                    ? v.slotStart === slot.startH
+                                                    : v.sessionHours === slot.durationHours ||
+                                                      (v.sessionHours === undefined &&
+                                                        savedDateEval.defaultSlot?.startH ===
+                                                          slot.startH);
+                                                  return (
+                                                    <button
+                                                      key={slot.startH}
+                                                      type="button"
+                                                      onClick={() =>
+                                                        handleCellDateChange(
+                                                          cls.id,
+                                                          it.id,
+                                                          v.date!,
+                                                          {
+                                                            explicitSessionHours:
+                                                              slot.durationHours,
+                                                            explicitSlotStart: slot.startH,
+                                                          }
+                                                        )
+                                                      }
+                                                      className={`px-1.5 py-0.5 rounded border text-2xs font-mono-num transition-colors ${
+                                                        active
+                                                          ? 'bg-teal-800 text-white border-teal-800 font-semibold'
+                                                          : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-50'
+                                                      }`}
+                                                    >
+                                                      <span className="ltr-inline">{slot.startH}</span> (
+                                                      {slot.durationHours}س)
+                                                    </button>
+                                                  );
+                                                })}
+                                              </div>
+                                            )}
 
                                           {v.date && (() => {
                                             const officialDayHours = getOfficialClassDateHours(
@@ -1879,10 +2291,15 @@ export const BookView: React.FC<BookViewProps> = ({
                         {chapterFreeSessions.map((fs) => {
                           const clsName =
                             state.config.classes.find((c) => c.id === fs.classId)?.nom || fs.classId;
+                          const fsViolation = legacyFreeViolationMap.get(fs.id);
                           return (
                             <div
                               key={fs.id}
-                              className="flex items-center justify-between gap-2 text-xs bg-white border border-slate-200 rounded-lg px-3 py-2"
+                              className={`flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg px-3 py-2 border ${
+                                fsViolation
+                                  ? 'bg-red-50/60 border-red-300'
+                                  : 'bg-white border-slate-200'
+                              }`}
                             >
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                 <span className="font-semibold text-teal-800">{fs.kind}</span>
@@ -1908,19 +2325,37 @@ export const BookView: React.FC<BookViewProps> = ({
                                     </span>
                                   </>
                                 )}
+                                {fsViolation && (
+                                  <span className="inline-flex items-center gap-1 text-2xs font-semibold text-red-800 bg-red-100 border border-red-200 rounded px-1.5 py-0.5">
+                                    <AlertTriangle className="w-3 h-3" />
+                                    يصادف عطلة: {fsViolation.holiday.label}
+                                  </span>
+                                )}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onUpdateState((prev) => ({
-                                    ...prev,
-                                    freeSessions: prev.freeSessions.filter((x) => x.id !== fs.id),
-                                  }))
-                                }
-                                className="text-red-600 hover:text-red-800 p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {fsViolation?.nextValid && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleMigrateLegacyViolation(fsViolation)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-red-700 text-white text-2xs font-semibold hover:bg-red-800"
+                                  >
+                                    <ArrowLeft className="w-3 h-3" />
+                                    ترحيل ({formatDateFR(fsViolation.nextValid.date)})
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateState((prev) => ({
+                                      ...prev,
+                                      freeSessions: prev.freeSessions.filter((x) => x.id !== fs.id),
+                                    }))
+                                  }
+                                  className="text-red-600 hover:text-red-800 p-1"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                           );
                         })}

@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   BookCheck,
   CalendarDays,
@@ -50,7 +51,6 @@ import {
   getOfficialClassDefaultSessionHours,
   getPendingHomeworkReminder,
   getSessionDisplayHours,
-  isHoliday,
   isItemCompleted,
   isoDate,
   parseIsoDate,
@@ -61,6 +61,15 @@ import {
   isSameFreeSession,
   prepareClonedFreeSessions,
 } from '../utils/schedule';
+import {
+  evaluateEvalDate,
+  evaluateSessionDate,
+  findLegacyHolidayViolations,
+  findNextValidClassSession,
+  getHolidayConflict,
+  type LegacyHolidayViolation,
+  type NextValidSessionSuggestion,
+} from '../utils/sessionValidation';
 import { LOST_REASONS } from '../utils/sanitize';
 import { blockIfReadOnly, isTabReadOnly } from '../utils/tabLock';
 import {
@@ -348,6 +357,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   );
 
   const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null);
+  const [allowUnscheduledManual, setAllowUnscheduledManual] = useState<boolean>(false);
   const pendingSlotStartRef = useRef<string | null>(null);
   const sessionLoggerRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollToLoggerRef = useRef<boolean>(false);
@@ -402,6 +412,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       });
     };
 
+    setAllowUnscheduledManual(false);
     const pendingStart = pendingSlotStartRef.current;
     if (pendingStart) {
       pendingSlotStartRef.current = null;
@@ -435,11 +446,102 @@ export const TodayView: React.FC<TodayViewProps> = ({
     [allDaySessions]
   );
 
-  const nextScheduledSession = useMemo(
-    () => findNextScheduledClassSession(state, activeClassId, activeDate),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.config, state.freeSessions, state.absences, activeClassId, activeDate]
+  const dateEval = useMemo(
+    () => evaluateSessionDate(state, activeClassId, activeDate, nowDate),
+    [state, activeClassId, activeDate, nowDate]
   );
+
+  const nextScheduledSession = dateEval.nextValidSession;
+  const holidayConflict = dateEval.holidayConflict;
+  const isHolidayBlocked = dateEval.isBlocked;
+  const isUnscheduledLocked =
+    !isHolidayBlocked &&
+    dateEval.scheduleStatus === 'unscheduled_day' &&
+    dateEval.hasConfiguredTimetable &&
+    !allowUnscheduledManual;
+  const isSaveBlocked = isHolidayBlocked || isUnscheduledLocked;
+
+  const activeClassLegacyViolations = useMemo(
+    () => findLegacyHolidayViolations(state, curriculum, activeClassId),
+    [state, curriculum, activeClassId]
+  );
+
+  const jumpToValidSuggestion = (suggestion: NextValidSessionSuggestion, customToast?: string) => {
+    pendingSlotStartRef.current = suggestion.startH;
+    setAllowUnscheduledManual(false);
+    setActiveDate(suggestion.date);
+    onToast(
+      customToast ||
+        `تم الضبط على أقرب حصة صالحة: ${suggestion.dayName} ${formatDateFR(suggestion.date)} (${suggestion.rangeLabel} · ${formatSessionDurationAR(suggestion.durationHours)})`
+    );
+  };
+
+  const handleMigrateLegacyViolation = (violation: LegacyHolidayViolation) => {
+    if (blockIfReadOnly(onToast)) return;
+    const target = violation.nextValid;
+    if (!target) {
+      onToast('تعذر العثور على موعد صالح بعد العطلة لهذا القسم');
+      return;
+    }
+    onUpdateState((prev) => {
+      if (violation.kind === 'lesson') {
+        const key = `${violation.classId}|${violation.refId}`;
+        const existing = prev.real[key];
+        if (!existing) return prev;
+        const nextEntry = { ...existing, date: target.date };
+        delete nextEntry.actualHours;
+        delete nextEntry.sessionHours;
+        return { ...prev, real: { ...prev.real, [key]: nextEntry } };
+      }
+      return {
+        ...prev,
+        freeSessions: prev.freeSessions.map((fs) =>
+          fs.id === violation.refId
+            ? { ...fs, date: target.date, duration: target.durationHours }
+            : fs
+        ),
+      };
+    });
+    onToast(
+      `تم ترحيل الحصة إلى ${target.dayName} ${formatDateFR(target.date)} (${target.rangeLabel})`
+    );
+  };
+
+  const handleMigrateAllActiveViolations = () => {
+    if (blockIfReadOnly(onToast)) return;
+    const migratable = activeClassLegacyViolations.filter((v) => Boolean(v.nextValid));
+    if (!migratable.length) return;
+    onUpdateState((prev) => {
+      const nextReal = { ...prev.real };
+      const freeUpdates = new Map<string, NextValidSessionSuggestion>();
+      for (const v of migratable) {
+        if (!v.nextValid) continue;
+        if (v.kind === 'lesson') {
+          const key = `${v.classId}|${v.refId}`;
+          const existing = nextReal[key];
+          if (existing) {
+            const copy = { ...existing, date: v.nextValid.date };
+            delete copy.actualHours;
+            delete copy.sessionHours;
+            nextReal[key] = copy;
+          }
+        } else {
+          freeUpdates.set(v.refId, v.nextValid);
+        }
+      }
+      return {
+        ...prev,
+        real: nextReal,
+        freeSessions: freeUpdates.size
+          ? prev.freeSessions.map((fs) => {
+              const tgt = freeUpdates.get(fs.id);
+              return tgt ? { ...fs, date: tgt.date, duration: tgt.durationHours } : fs;
+            })
+          : prev.freeSessions,
+      };
+    });
+    onToast(`تم ترحيل ${migratable.length} سجل إلى أقرب حصص صالحة بعد العطل`);
+  };
 
   const shiftActiveDate = (deltaDays: number) => {
     const d = parseIsoDate(activeDate);
@@ -448,7 +550,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   const dayOfWeek = DAYS_AR[parseIsoDate(activeDate).getDay()];
-  const holidayFlag = isHoliday(state, activeDate);
 
   const pendingItems = useMemo(
     () =>
@@ -767,6 +868,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleOpenExceptionalDrawer = () => {
     setFreeKind('تمارين ودعم');
     setFreeDuration(Math.min(4, Math.max(1, sessionHours || fallbackSessionHours)));
+    if (!dateEval.isBlocked && dateEval.scheduleStatus === 'unscheduled_day') {
+      setAllowUnscheduledManual(true);
+    }
     setShowFreeForm(true);
     requestAnimationFrame(() => {
       sessionLoggerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -940,6 +1044,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleConfirmSession = () => {
     // يبقى النص المكتوب في الخانات ليُحفظ بعد «العمل في هذا التبويب»
     if (blockIfReadOnly(onToast)) return;
+    if (dateEval.isBlocked) {
+      onToast(dateEval.blockMessage || 'ممنوع تسجيل حصة في يوم عطلة');
+      return;
+    }
+    if (isUnscheduledLocked) {
+      onToast(
+        'القسم لا يدرس في هذا اليوم — اضبط لأقرب حصة أو فعّل خيار «تسجيلها كحصة استدراك/دعم خارج استعمال الزمن»'
+      );
+      return;
+    }
     const candidateItems = [...dueItems, ...lateItems, ...upcomingItems];
     const seen = new Set<string>();
     const picked: Array<{ id: string; status: LogStatus; weightHours: number }> = [];
@@ -967,9 +1081,62 @@ export const TodayView: React.FC<TodayViewProps> = ({
       return;
     }
 
+    const validatedEvalMeta = new Map<
+      string,
+      { slotStart?: string; durationHours: number; outsideTimetable?: boolean }
+    >();
+    for (const ek of pickedEvals) {
+      const spec = curriculum.level.evals.find((e) => e.g === ek || e.c === ek);
+      if (!spec) continue;
+      const role = spec.c === ek ? 'correction' : 'exam';
+      const examDate =
+        role === 'correction'
+          ? state.ev[`${activeClassId}|${spec.g}`]?.date ||
+            (pickedEvals.includes(spec.g) ? activeDate : undefined)
+          : undefined;
+      const preferredDurationHours =
+        role === 'exam'
+          ? spec.type === 'DS'
+            ? (spec.durationHours ?? curriculum.level.dsDurationHours ?? 2)
+            : 1
+          : 1;
+      const evCheck = evaluateEvalDate(state, activeClassId, activeDate, {
+        role,
+        examDate,
+        preferredDurationHours,
+      });
+      if (evCheck.isStrictlyBlocked) {
+        onToast(
+          evCheck.blockMessage ||
+            'ممنوع تسجيل التصحيح قبل تاريخ الفرض أو في نفس يومه أو خلال عطلة'
+        );
+        return;
+      }
+      const chosenSlot =
+        selectedSlotKey !== 'ALL' && effectiveActiveSlot
+          ? effectiveActiveSlot
+          : evCheck.preferredSlot;
+      const isOutside =
+        evCheck.scheduleStatus === 'unscheduled_day' &&
+        evCheck.hasConfiguredTimetable &&
+        allowUnscheduledManual;
+      validatedEvalMeta.set(ek, {
+        slotStart: chosenSlot?.startH,
+        durationHours: Math.max(
+          1,
+          Math.round(chosenSlot?.durationHours ?? sessionHours ?? preferredDurationHours)
+        ),
+        ...(isOutside ? { outsideTimetable: true } : {}),
+      });
+    }
+
     const totalWeight = picked.reduce((acc, p) => acc + p.weightHours, 0) || 1;
     const matchesOfficialSlot =
       fullDayOfficialHours > 0 && Math.abs(sessionHours - fullDayOfficialHours) < 0.01;
+    const activeLessonSlotStart =
+      selectedSlotKey !== 'ALL' && effectiveActiveSlot
+        ? effectiveActiveSlot.startH
+        : dateEval.defaultSlot?.startH;
 
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
@@ -991,7 +1158,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           );
           allocatedSoFar += proportionalHours;
         }
-        const updatedEntry = {
+        const updatedEntry: LessonLogEntry = {
           ...existing,
           date: activeDate,
           status: p.status,
@@ -1004,6 +1171,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
               ? [existing.homework, homeworkNote.trim()].filter(Boolean).join(' — ')
               : existing.homework,
         };
+        if (activeLessonSlotStart) {
+          updatedEntry.slotStart = activeLessonSlotStart;
+        } else {
+          delete updatedEntry.slotStart;
+        }
         if (matchesOfficialSlot) {
           delete updatedEntry.actualHours;
           delete updatedEntry.sessionHours;
@@ -1017,7 +1189,22 @@ export const TodayView: React.FC<TodayViewProps> = ({
       const nextEv = { ...prev.ev };
       pickedEvals.forEach((ek) => {
         const key = `${activeClassId}|${ek}`;
-        nextEv[key] = { ...(nextEv[key] || {}), date: activeDate };
+        const meta = validatedEvalMeta.get(ek);
+        const nextRec = {
+          ...(nextEv[key] || {}),
+          date: activeDate,
+          ...(meta?.slotStart ? { slotStart: meta.slotStart } : {}),
+          ...(meta?.durationHours ? { durationHours: meta.durationHours } : {}),
+        };
+        if (meta?.outsideTimetable) {
+          nextRec.outsideTimetable = true;
+        } else {
+          delete nextRec.outsideTimetable;
+        }
+        if (!meta?.slotStart) {
+          delete nextRec.slotStart;
+        }
+        nextEv[key] = nextRec;
       });
 
       return { ...prev, real: nextReal, ev: nextEv };
@@ -1097,7 +1284,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         it,
         sug: suggestedItemDate(state, curriculum, activeClassId, it, classSlots),
       }))
-      .filter((x) => x.sug && x.sug < activeDate);
+      .filter((x) => x.sug && x.sug < activeDate && !getHolidayConflict(state, x.sug));
 
     const evalsToLog = Object.keys(curriculum.evUnit)
       .filter((k) => !state.ev[`${activeClassId}|${k}`]?.date)
@@ -1105,7 +1292,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
         k,
         sug: suggestedEvalDate(state, curriculum, activeClassId, k, classSlots),
       }))
-      .filter((x) => x.sug && x.sug < activeDate);
+      .filter((x) => x.sug && x.sug < activeDate && !getHolidayConflict(state, x.sug));
 
     onUpdateState((prev) => {
       const nextReal = { ...prev.real };
@@ -1137,8 +1324,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const suggestedCopyDates = useMemo(() => {
     const map: Record<string, string> = {};
     siblingClasses.forEach((cls) => {
-      const next = findNextScheduledClassSession(state, cls.id, activeDate);
-      map[cls.id] = next?.date || activeDate;
+      const next = findNextValidClassSession(state, cls.id, activeDate, {
+        includeFromDate: false,
+      });
+      map[cls.id] = next?.date || '';
     });
     return map;
   }, [siblingClasses, state, activeDate]);
@@ -1160,7 +1349,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
       ? freeSessionsToday.filter((fs) => selection.freeIds.has(fs.id))
       : freeSessionsToday;
     if (!itemsToCopy.length && !freeToCopy.length) return;
-    const targetDate = customTargetDate || suggestedCopyDates[targetClassId] || activeDate;
+    const targetDate = customTargetDate || suggestedCopyDates[targetClassId] || '';
+    const targetEval = evaluateSessionDate(state, targetClassId, targetDate);
+    if (!targetDate || targetEval.isBlocked) {
+      onToast(
+        targetEval.blockMessage ||
+          'تعذر الاستنساخ: التاريخ المستهدف يصادف يوم عطلة — يرجى اختيار تاريخ حصة صالح'
+      );
+      return;
+    }
 
     // فقرات سبق تسجيلها في القسم الهدف بمضمون أو تاريخ مختلف: تأكيد قبل الاستبدال
     const conflicts = itemsToCopy.filter((it) => {
@@ -1265,6 +1462,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const handleAddFreeSession = (e: React.FormEvent) => {
     e.preventDefault();
     if (blockIfReadOnly(onToast)) return;
+    if (dateEval.isBlocked) {
+      onToast(dateEval.blockMessage || 'ممنوع تسجيل حصة في يوم عطلة');
+      return;
+    }
+    if (isUnscheduledLocked) {
+      onToast(
+        'هذا اليوم غير مبرمج للقسم — اضبط لأقرب حصة أو فعّل خيار «حصة استدراك/دعم خارج استعمال الزمن» أولاً'
+      );
+      return;
+    }
     const isLostKind = freeKind === 'تغيب / تعليق';
     // الحصة الضائعة: الموضوع اختياري، يُكتب السبب مكانه
     const title =
@@ -1506,10 +1713,45 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
 
-        {holidayFlag ? (
-          <p className="text-xs text-amber-800 font-medium">
-            يوم عطلة رسمية — لا توجد حصص مبرمجة في هذا التاريخ.
-          </p>
+        {isHolidayBlocked && holidayConflict ? (
+          <div
+            role="alert"
+            className="no-print print:hidden rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-950 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold">
+                  {holidayConflict.reason === 'sunday'
+                    ? 'ممنوع تسجيل حصة: يصادف يوم الأحد (عطلة أسبوعية)'
+                    : `ممنوع تسجيل حصة: يصادف عطلة «${holidayConflict.label}»`}
+                </div>
+                <div className="text-2xs text-red-800 font-mono-num">
+                  النطاق المعتمد: <span className="ltr-inline">{holidayConflict.rangeLabel}</span> — تم تعطيل الحفظ تلقائياً في هذا التاريخ.
+                </div>
+              </div>
+            </div>
+            {nextScheduledSession && (
+              <button
+                type="button"
+                onClick={() => jumpToValidSuggestion(nextScheduledSession)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>
+                  الانتقال لأقرب حصة بعد العطلة ({nextScheduledSession.dayName}{' '}
+                  <span className="ltr-inline font-mono-num">
+                    {formatDateFR(nextScheduledSession.date)}
+                  </span>{' '}
+                  ·{' '}
+                  <span className="ltr-inline font-mono-num">
+                    {nextScheduledSession.startH}–{nextScheduledSession.endH}
+                  </span>
+                  )
+                </span>
+              </button>
+            )}
+          </div>
         ) : allDaySessions.length === 0 && dayScheduleOverview.standaloneExceptional.length === 0 ? (
           <p className="text-xs text-slate-500">
             لا توجد حصص مبرمجة في جدول الحصص لهذا اليوم ({dayOfWeek}). يمكنك اختيار يوم آخر أو تسجيل حصة استثنائية (دعم/تعويض) من الزر أعلاه.
@@ -1786,7 +2028,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
       {correctionDeadlines.length > 0 && (
         <div
           role="status"
-          className={`rounded-xl p-3.5 flex items-start gap-3 border ${
+          className={`no-print print:hidden rounded-xl p-3.5 flex items-start gap-3 border ${
             correctionDeadlines.some((d) => d.days > 10)
               ? 'bg-red-50/70 border-red-200'
               : 'bg-amber-50/70 border-amber-200'
@@ -1917,23 +2159,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     </span>
                   )}
                 </span>
-              ) : holidayFlag ? (
-                <span className="text-amber-700 font-medium">يوم عطلة رسمية</span>
+              ) : isHolidayBlocked && holidayConflict ? (
+                <span className="text-red-700 font-bold">
+                  {holidayConflict.reason === 'sunday'
+                    ? 'عطلة أسبوعية (الأحد)'
+                    : `عطلة: ${holidayConflict.label}`}
+                </span>
               ) : (
-                <span className="text-slate-500">لا توجد حصة مبرمجة اليوم</span>
+                <span className="text-amber-800 font-medium">غير مبرمج في استعمال الزمن</span>
               )}
             </div>
 
             {nextScheduledSession && (
               <button
                 type="button"
-                onClick={() => setActiveDate(nextScheduledSession.date)}
+                onClick={() => jumpToValidSuggestion(nextScheduledSession)}
                 className="inline-flex items-center gap-1 text-teal-800 font-medium hover:underline underline-offset-2 whitespace-nowrap"
               >
                 <ArrowLeft className="w-3 h-3" />
                 القادمة: {nextScheduledSession.dayName}{' '}
                 <span className="ltr-inline font-mono-num">
                   {formatDateFR(nextScheduledSession.date)}
+                </span>{' '}
+                <span className="ltr-inline font-mono-num text-2xs text-slate-500">
+                  ({nextScheduledSession.startH})
                 </span>
               </button>
             )}
@@ -1945,13 +2194,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </label>
               <select
                 id="session-hours-select"
+                disabled={isSaveBlocked}
                 value={sessionHours}
                 onChange={(e) => {
                   const nextH = Number(e.target.value);
                   setSessionHours(nextH);
                   setFreeDuration(Math.min(4, Math.max(1, nextH)));
                 }}
-                className="font-mono-num font-semibold text-slate-900 border border-slate-200 rounded-lg px-2 py-1 bg-slate-50/70 focus:bg-white focus:outline-none"
+                className="font-mono-num font-semibold text-slate-900 border border-slate-200 rounded-lg px-2 py-1 bg-slate-50/70 focus:bg-white focus:outline-none disabled:opacity-55 disabled:cursor-not-allowed"
               >
                 <option value={1}>ساعة واحدة</option>
                 <option value={2}>ساعتان</option>
@@ -2049,7 +2299,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         slot.d,
                         activeDate
                       );
-                      if (targetDate && targetDate !== activeDate) {
+                      if (!targetDate) {
+                        onToast('تعذر إيجاد تاريخ دراسي صالح لهذه الحصة ضمن الموسم الحالي');
+                        return;
+                      }
+                      if (targetDate !== activeDate) {
                         pendingSlotStartRef.current = slot.h;
                         setActiveDate(targetDate);
                       } else {
@@ -2080,6 +2334,142 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* Validation & Timetable Sync Strip inside Session Logger */}
+        {isHolidayBlocked && holidayConflict && (
+          <div
+            role="alert"
+            className="no-print print:hidden px-4 sm:px-5 py-3 bg-red-50 border-b border-red-200 text-xs text-red-950 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+              <span>
+                <strong>
+                  {holidayConflict.reason === 'sunday'
+                    ? 'ممنوع تسجيل حصة يوم الأحد:'
+                    : `ممنوع تسجيل حصة في عطلة «${holidayConflict.label}»:`}
+                </strong>{' '}
+                لا يمكن حفظ حصة دراسية أو مستقلة في أيام العطل.
+              </span>
+            </div>
+            {nextScheduledSession && (
+              <button
+                type="button"
+                onClick={() => jumpToValidSuggestion(nextScheduledSession)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition-colors whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                الانتقال لأقرب حصة بعد العطلة ({formatDateFR(nextScheduledSession.date)} ·{' '}
+                <span className="ltr-inline font-mono-num">{nextScheduledSession.startH}</span>)
+              </button>
+            )}
+          </div>
+        )}
+
+        {!isHolidayBlocked &&
+          dateEval.scheduleStatus === 'unscheduled_day' &&
+          dateEval.hasConfiguredTimetable && (
+            <div
+              role="status"
+              className={`no-print print:hidden px-4 sm:px-5 py-3 border-b text-xs flex flex-wrap items-center justify-between gap-2.5 ${
+                allowUnscheduledManual
+                  ? 'bg-sky-50/80 border-sky-200 text-sky-950'
+                  : 'bg-amber-50/90 border-amber-200 text-amber-950'
+              }`}
+            >
+              {allowUnscheduledManual ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-sky-700 shrink-0" />
+                    <span>
+                      <strong>تم فتح الإدخال اليدوي:</strong> تسجيل حصة استدراك/دعم خارج استعمال الزمن ليوم{' '}
+                      {dayOfWeek} ({formatDateFR(activeDate)}).
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nextScheduledSession && (
+                      <button
+                        type="button"
+                        onClick={() => jumpToValidSuggestion(nextScheduledSession)}
+                        className="px-2.5 py-1 rounded-md border border-sky-300 bg-white text-sky-900 font-semibold hover:bg-sky-100/70 whitespace-nowrap"
+                      >
+                        الانتقال لأقرب حصة رسمية ({formatDateFR(nextScheduledSession.date)})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setAllowUnscheduledManual(false)}
+                      className="text-sky-800 hover:underline font-semibold whitespace-nowrap"
+                    >
+                      إلغاء الوضع اليدوي
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      القسم <strong className="ltr-inline">{activeClassConfig?.nom}</strong> لا يدرس يوم{' '}
+                      <strong>{dayOfWeek}</strong> حسب استعمال الزمن.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {nextScheduledSession && (
+                      <button
+                        type="button"
+                        onClick={() => jumpToValidSuggestion(nextScheduledSession)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-900 text-white font-semibold hover:bg-teal-950 transition-colors whitespace-nowrap"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        ضبط لأقرب حصة في استعمال الزمن ({nextScheduledSession.dayName}{' '}
+                        <span className="ltr-inline font-mono-num">
+                          {formatDateFR(nextScheduledSession.date)}
+                        </span>{' '}
+                        ·{' '}
+                        <span className="ltr-inline font-mono-num">
+                          {nextScheduledSession.startH}
+                        </span>
+                        )
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setAllowUnscheduledManual(true)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-400 bg-white text-amber-950 font-semibold hover:bg-amber-100/70 transition-colors whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                      تسجيلها كحصة استدراك/دعم خارج استعمال الزمن
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+        {activeClassLegacyViolations.length > 0 && (
+          <div
+            role="status"
+            className="no-print print:hidden px-4 sm:px-5 py-2.5 bg-red-50/70 border-b border-red-200 text-xs text-red-950 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+              <span>
+                رُصدت{' '}
+                <strong className="tabular-nums">{activeClassLegacyViolations.length}</strong> حصة
+                مسجّلة سابقاً لهذا القسم تصادف يوم عطلة (لم تُحذف حفاظاً على معطياتك).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleMigrateAllActiveViolations}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-700 text-white font-semibold hover:bg-red-800 whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              ترحيل الكل لأقرب حصص صالحة
+            </button>
           </div>
         )}
 
@@ -2155,6 +2545,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 />
               </div>
             </div>
+            {isHolidayBlocked && holidayConflict && (
+              <div
+                role="alert"
+                className="no-print print:hidden rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {holidayConflict.reason === 'sunday'
+                    ? 'ممنوع تسجيل حصة مستقلة يوم الأحد.'
+                    : `ممنوع تسجيل حصة مستقلة: يصادف عطلة «${holidayConflict.label}».`}
+                </span>
+                {nextScheduledSession && (
+                  <button
+                    type="button"
+                    onClick={() => jumpToValidSuggestion(nextScheduledSession)}
+                    className="px-2.5 py-1 rounded bg-red-700 text-white font-semibold hover:bg-red-800 whitespace-nowrap"
+                  >
+                    الانتقال إلى {formatDateFR(nextScheduledSession.date)} ({nextScheduledSession.startH})
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-3">
               <input
                 type="text"
@@ -2165,7 +2576,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               />
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 whitespace-nowrap"
+                disabled={isSaveBlocked}
+                className="px-4 py-2 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 حفظ الحصة المستقلة
               </button>
@@ -2493,9 +2905,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </button>
               <button
                 type="button"
+                disabled={isSaveBlocked}
                 onClick={handleConfirmSession}
-                title="تأكيد وتسجيل الحصة (اختصار: Ctrl+S)"
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 transition-colors"
+                title={
+                  isHolidayBlocked
+                    ? dateEval.blockMessage || 'ممنوع التسجيل في يوم عطلة'
+                    : isUnscheduledLocked
+                      ? 'القسم لا يدرس في هذا اليوم — اضبط لأقرب حصة أو فعّل خيار حصة الاستدراك/الدعم'
+                      : 'تأكيد وتسجيل الحصة (اختصار: Ctrl+S)'
+                }
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold bg-teal-800 text-white rounded-lg hover:bg-teal-900 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
               >
                 <Check className="w-4 h-4" />
                 تأكيد وتسجيل الحصة
@@ -2567,12 +2986,81 @@ export const TodayView: React.FC<TodayViewProps> = ({
             if (!tgt) return null;
             const selItems = doneToday.filter((it) => clonePreview.items[it.id]);
             const selFree = freeSessionsToday.filter((fs) => clonePreview.free[fs.id]);
+            const cloneTargetEval = evaluateSessionDate(state, tgt.id, clonePreview.date);
             return (
               <div className="px-4 sm:px-5 py-3 bg-teal-50/50 border-b border-teal-200 text-xs space-y-2">
-                <div className="font-bold text-teal-950">
-                  معاينة الاستنساخ إلى القسم <span className="ltr-inline">{tgt.nom}</span> بتاريخ{' '}
-                  <span className="font-mono-num">{formatDateFR(clonePreview.date)}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-teal-950">
+                    معاينة الاستنساخ إلى القسم <span className="ltr-inline">{tgt.nom}</span> بتاريخ{' '}
+                    <span className="font-mono-num">{formatDateFR(clonePreview.date)}</span>
+                  </div>
+                  {cloneTargetEval.defaultSlot && !cloneTargetEval.isBlocked && (
+                    <span className="text-2xs font-semibold text-teal-900 bg-white border border-teal-200 rounded px-2 py-0.5 tabular-nums">
+                      الحصة المطابقة:{' '}
+                      <span className="ltr-inline font-mono-num">
+                        {cloneTargetEval.defaultSlot.rangeLabel}
+                      </span>{' '}
+                      · {formatSessionDurationAR(cloneTargetEval.defaultSlot.durationHours)}
+                    </span>
+                  )}
                 </div>
+                {cloneTargetEval.isBlocked && (
+                  <div
+                    role="alert"
+                    className="no-print print:hidden rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-900 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span>
+                      {cloneTargetEval.blockMessage || 'ممنوع الاستنساخ إلى يوم عطلة.'}
+                    </span>
+                    {cloneTargetEval.nextValidSession && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextDate = cloneTargetEval.nextValidSession!.date;
+                          setCopyDateByClass((prev) => ({ ...prev, [tgt.id]: nextDate }));
+                          setClonePreview((p) => (p ? { ...p, date: nextDate } : p));
+                        }}
+                        className="px-2.5 py-1 rounded bg-red-700 text-white font-semibold hover:bg-red-800 whitespace-nowrap"
+                      >
+                        ضبط إلى {formatDateFR(cloneTargetEval.nextValidSession.date)} (
+                        <span className="ltr-inline font-mono-num">
+                          {cloneTargetEval.nextValidSession.startH}
+                        </span>
+                        )
+                      </button>
+                    )}
+                  </div>
+                )}
+                {!cloneTargetEval.isBlocked &&
+                  cloneTargetEval.scheduleStatus === 'unscheduled_day' &&
+                  cloneTargetEval.hasConfiguredTimetable && (
+                    <div
+                      role="status"
+                      className="no-print print:hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-950 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span>
+                        تنبيه: القسم <strong className="ltr-inline">{tgt.nom}</strong> لا يدرس يوم{' '}
+                        <strong>{cloneTargetEval.dayName}</strong> حسب استعمال الزمن.
+                      </span>
+                      {cloneTargetEval.nextValidSession && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextDate = cloneTargetEval.nextValidSession!.date;
+                            setCopyDateByClass((prev) => ({ ...prev, [tgt.id]: nextDate }));
+                            setClonePreview((p) => (p ? { ...p, date: nextDate } : p));
+                          }}
+                          className="px-2.5 py-1 rounded bg-amber-700 text-white font-semibold hover:bg-amber-800 whitespace-nowrap"
+                        >
+                          ضبط لأقرب حصة ({formatDateFR(cloneTargetEval.nextValidSession.date)} ·{' '}
+                          <span className="ltr-inline font-mono-num">
+                            {cloneTargetEval.nextValidSession.startH}
+                          </span>
+                          )
+                        </button>
+                      )}
+                    </div>
+                  )}
                 <ul className="space-y-1">
                   {doneToday.map((it) => {
                     const src = state.real[`${activeClassId}|${it.id}`];
@@ -2638,7 +3126,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
-                    disabled={!selItems.length && !selFree.length}
+                    disabled={
+                      (!selItems.length && !selFree.length) || cloneTargetEval.isBlocked
+                    }
                     onClick={() => {
                       const p = clonePreview;
                       setClonePreview(null);
@@ -2705,14 +3195,38 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleUndoItem(it.id)}
-                    className="inline-flex items-center gap-1 text-xs text-red-700 hover:text-red-900 px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    إلغاء
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isHolidayBlocked && holidayConflict && nextScheduledSession && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleMigrateLegacyViolation({
+                            kind: 'lesson',
+                            classId: activeClassId,
+                            className: activeClassConfig?.nom || activeClassId,
+                            date: activeDate,
+                            holiday: holidayConflict,
+                            nextValid: nextScheduledSession,
+                            refId: it.id,
+                            title: it.ar,
+                          })
+                        }
+                        title={`ترحيل إلى أقرب حصة صالحة (${formatDateFR(nextScheduledSession.date)})`}
+                        className="inline-flex items-center gap-1 text-2xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-1.5 rounded-lg"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+                        ترحيل ({formatDateFR(nextScheduledSession.date)})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleUndoItem(it.id)}
+                      className="inline-flex items-center gap-1 text-xs text-red-700 hover:text-red-900 px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      إلغاء
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -2727,6 +3241,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     <span className="font-semibold text-sky-800">{fs.kind}</span>
                     <span className="mx-1.5">·</span>
                     <span className="tabular-nums">{fs.duration} س</span>
+                    {isHolidayBlocked && holidayConflict && (
+                      <span className="mr-2 inline-flex items-center gap-1 text-2xs font-semibold text-red-800 bg-red-100 border border-red-200 rounded px-1.5 py-0.5">
+                        <AlertTriangle className="w-3 h-3" />
+                        يصادف عطلة
+                      </span>
+                    )}
                   </div>
                   <div className="text-sm font-medium text-slate-900">{fs.title}</div>
                   {freeSessionDetail(fs, state.freeSessions) && (
@@ -2738,14 +3258,37 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     <div className="text-xs text-amber-800 mt-0.5">واجب: {fs.homework}</div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteFree(fs.id)}
-                  className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50"
-                  title="حذف الحصة"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {isHolidayBlocked && holidayConflict && nextScheduledSession && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleMigrateLegacyViolation({
+                          kind: 'free',
+                          classId: activeClassId,
+                          className: activeClassConfig?.nom || activeClassId,
+                          date: activeDate,
+                          holiday: holidayConflict,
+                          nextValid: nextScheduledSession,
+                          refId: fs.id,
+                          title: fs.title || fs.kind,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-2xs font-semibold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-1 rounded-lg"
+                    >
+                      <AlertTriangle className="w-3 h-3 text-amber-700" />
+                      ترحيل ({formatDateFR(nextScheduledSession.date)})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFree(fs.id)}
+                    className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50"
+                    title="حذف الحصة"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
